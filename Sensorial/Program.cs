@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Microsoft.Extensions.FileProviders;
@@ -10,6 +11,30 @@ using Sensorial.Repositories;
 using Sensorial.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var noRender = builder.Configuration.GetValue<bool>("RENDER");
+var porta = builder.Configuration["PORT"];
+
+if (noRender || porta is not null)
+{
+    if (!int.TryParse(porta ?? "10000", NumberStyles.None, CultureInfo.InvariantCulture, out var numeroPorta)
+        || numeroPorta is < 1 or > 65535)
+        throw new InvalidOperationException("PORT deve ser um número inteiro entre 1 e 65535.");
+
+    builder.WebHost.UseUrls($"http://0.0.0.0:{numeroPorta}");
+}
+
+if (noRender)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        // O Render recebe o tráfego público no proxy e termina o TLS antes de encaminhá-lo.
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
+builder.Services.AddHealthChecks();
 
 builder.Services.AddControllers(options => options.Filters.Add<UsuarioExceptionFilter>());
 builder.Services.AddOpenApi();
@@ -68,22 +93,28 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<JwtConfiguracao>();
+if (noRender)
+    app.UseForwardedHeaders();
+
 app.UseExceptionHandler();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.MapOpenApi();
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// O proxy do Render redireciona o tráfego público para HTTPS.
+if (!noRender)
+    app.UseHttpsRedirection();
 if (app.Environment.IsDevelopment())
     app.UseCors("AngularLocal");
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
 
 var browserPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "angular", "dist", "sensorial", "browser");
 if (File.Exists(Path.Combine(browserPath, "index.html")))

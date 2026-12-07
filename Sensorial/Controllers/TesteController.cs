@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sensorial.Data;
 
@@ -12,16 +11,21 @@ namespace Sensorial.Controllers
     {
 
         private readonly AppDbContext _context;
+        private readonly IWebHostEnvironment _environment;
 
-        public TesteController(AppDbContext context)
+        public TesteController(AppDbContext context, IWebHostEnvironment environment)
         {
             _context = context;
+            _environment = environment;
         }
 
         [HttpGet("conexao")]
         public async Task<IActionResult> TestarConexao()
         {
-            if(await _context.Database.CanConnectAsync())
+            if (!_environment.IsDevelopment())
+                return NotFound();
+
+            if (await _context.Database.CanConnectAsync())
             {
                 return Ok(new
                 {
@@ -40,6 +44,9 @@ namespace Sensorial.Controllers
         [HttpGet("tabelas")]
         public async Task<IActionResult> TestarTabelas()
         {
+            if (!_environment.IsDevelopment())
+                return NotFound();
+
             return Ok(new
             {
                 usuarios = await _context.Usuarios.CountAsync(),

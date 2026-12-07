@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Microsoft.Extensions.FileProviders;
 using Sensorial.Controllers;
 using Sensorial.Data;
 using Sensorial.Repositories;
@@ -81,6 +82,20 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+var browserPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "angular", "dist", "sensorial", "browser");
+if (File.Exists(Path.Combine(browserPath, "index.html")))
+{
+    var browserFiles = new PhysicalFileProvider(browserPath);
+    app.Lifetime.ApplicationStopped.Register(browserFiles.Dispose);
+    var browserOptions = new StaticFileOptions { FileProvider = browserFiles };
+
+    app.UseStaticFiles(browserOptions);
+    app.MapFallbackToFile("/", "index.html", browserOptions);
+    app.MapFallbackToFile("/login", "index.html", browserOptions);
+    app.MapFallbackToFile("/cadastro", "index.html", browserOptions);
+    app.MapFallbackToFile("/meu-perfil", "index.html", browserOptions);
+}
 
 app.Run();
 

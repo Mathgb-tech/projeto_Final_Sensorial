@@ -60,6 +60,9 @@ namespace Sensorial.Data
                     .HasDefaultValueSql("NOW()");
 
                 entity.HasIndex(u => u.Email).IsUnique();
+
+                // Usa a versão de linha nativa do PostgreSQL para proteger alterações de consentimento.
+                entity.Property<uint>("Versao").IsRowVersion();
             });
 
             // Local

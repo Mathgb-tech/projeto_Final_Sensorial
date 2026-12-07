@@ -1,6 +1,8 @@
 # Arquitetura
 
-Angular (futuro) → HTTP/JSON → Controllers → Services → Repositories → AppDbContext/EF Core → Npgsql → PostgreSQL/Supabase.
+Angular (Vercel) → HTTPS/JSON → Controllers → Services → Repositories → AppDbContext/EF Core → Npgsql → PostgreSQL/Supabase.
+
+A Web API ASP.NET Core roda no Render. O PostgreSQL continua no Supabase. A API permite as origens configuradas do front-end via CORS. Veja as [instruções de publicação](render.md).
 
 Projeto .NET 10 existente; mantenha versões instaladas compatíveis. Controllers lidam com HTTP; DTOs definem contratos e impedem exposição de entidades; Services validam regras; Repositories concentram consultas simples. Models representam as três tabelas existentes. Não há necessidade de arquitetura distribuída ou generic repository complexo.
 

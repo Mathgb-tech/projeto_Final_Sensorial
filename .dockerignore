@@ -1,5 +1,6 @@
 .git
 Sensorial.Tests
+Sensorial/wwwroot/angular
 **/bin
 **/obj
 **/node_modules

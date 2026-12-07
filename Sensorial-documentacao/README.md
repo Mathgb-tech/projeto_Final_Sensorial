@@ -17,3 +17,4 @@ Banco e três tabelas criados; Models, AppDbContext, pacotes e Program.cs config
 - [Arquitetura](docs/arquitetura.md)
 - [SQL de referência](docs/database.sql)
 - [Instruções para agentes](AGENTS.md)
+- [Publicação no Render com Docker](docs/render.md)

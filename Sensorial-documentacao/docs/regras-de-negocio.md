@@ -12,7 +12,7 @@
 - RN07: tipo Estabelecimento ou PontoSensorial.
 - RN08: latitude entre -90 e 90; longitude entre -180 e 180.
 - RN09: local pode existir sem avaliação.
-- RN10: impedir duplicidade de local (mesmo nome e tipo em coordenadas próximas; não bloquear pontos distintos de uma praça). Distância exata ainda a definir; não inventar sem registrar a decisão.
+- RN10: no MVP, um local é duplicado se tiver o mesmo tipo e nome (ignorando maiúsculas, minúsculas e espaços nas extremidades) e estiver a até 10 m de outro. A distância é calculada por Haversine com as coordenadas na precisão de seis casas decimais do banco. Pontos com nomes distintos ou fora da tolerância podem coexistir no mesmo espaço público.
 
 ## Avaliações
 - RN11: vinculada a usuário e local existentes.

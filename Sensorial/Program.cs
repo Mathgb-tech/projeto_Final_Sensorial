@@ -42,6 +42,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<JwtService>();
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<UsuarioService>();
+builder.Services.AddScoped<LocalRepository>();
+builder.Services.AddScoped<LocalService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer();

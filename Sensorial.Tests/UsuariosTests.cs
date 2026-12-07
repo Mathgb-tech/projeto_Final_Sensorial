@@ -5,13 +5,9 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using Sensorial.Data;
 using Sensorial.DTOs;
@@ -212,25 +208,5 @@ public class UsuariosTests
     {
         resposta.EnsureSuccessStatusCode();
         return (await resposta.Content.ReadFromJsonAsync<PerfilUsuario>())!;
-    }
-
-    private sealed class ApiDeTeste : WebApplicationFactory<Program>
-    {
-        private readonly string banco = Guid.NewGuid().ToString();
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Jwt:Key"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
-                ["ConnectionStrings:DefaultConnection"] = ""
-            }));
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-                services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(banco));
-            });
-        }
     }
 }

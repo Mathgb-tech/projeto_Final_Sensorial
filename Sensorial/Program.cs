@@ -13,6 +13,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers(options => options.Filters.Add<UsuarioExceptionFilter>());
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddCors(options => options.AddPolicy("AngularLocal", policy =>
+        policy.WithOrigins("http://localhost:4200")
+            .WithMethods("GET", "POST")
+            .WithHeaders("Accept", "Authorization", "Content-Type")));
+}
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -68,6 +75,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+    app.UseCors("AngularLocal");
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

@@ -1,0 +1,36 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { Component } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { provideRouter, RouterOutlet } from '@angular/router';
+import { authGuard, jwtInterceptor } from './app/auth';
+import { LoginPage } from './app/login';
+import { ProfilePage } from './app/profile';
+import { RegistrationPage } from './app/registration';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet],
+  template: `
+    <a class="skip-link" href="#conteudo" (click)="skip($event)">Ir para o conteúdo</a>
+    <router-outlet />
+  `,
+})
+class App {
+  skip(event: MouseEvent): void {
+    event.preventDefault();
+    document.getElementById('conteudo')?.focus();
+  }
+}
+
+bootstrapApplication(App, {
+  providers: [
+    provideHttpClient(withInterceptors([jwtInterceptor])),
+    provideRouter([
+      { path: '', pathMatch: 'full', redirectTo: 'login' },
+      { path: 'login', component: LoginPage, title: 'Entrar · Sensorial' },
+      { path: 'cadastro', component: RegistrationPage, title: 'Criar conta · Sensorial' },
+      { path: 'meu-perfil', component: ProfilePage, canActivate: [authGuard], title: 'Meu perfil · Sensorial' },
+      { path: '**', redirectTo: 'login' },
+    ]),
+  ],
+}).catch(console.error);

@@ -6,51 +6,60 @@ namespace Sensorial.Services;
 
 public class LocalService(LocalRepository locais, TimeProvider relogio)
 {
-    private const double ToleranciaMetros = 10;
-    private const double RaioTerrestreMetros = 6_371_008.8;
-    private const double RadianosPorGrau = Math.PI / 180;
-    private const decimal MargemLatitude = (decimal)(ToleranciaMetros / RaioTerrestreMetros / RadianosPorGrau);
-
-    public async Task<LocalResposta?> BuscarAsync(int id, CancellationToken ct)
-    {
-        var local = await locais.BuscarAsync(id, ct);
-        return local is null ? null : Mapear(local);
-    }
+    public Task<LocalResposta?> BuscarAsync(int id, CancellationToken ct) => locais.BuscarAsync(id, ct);
 
     public async Task<IReadOnlyList<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct) =>
-        (await locais.ListarAsync(filtro, ct)).Select(Mapear).ToArray();
+        await locais.ListarAsync(filtro, ct);
 
-    public async Task<LocalResposta?> CadastrarAsync(CadastroLocal entrada, CancellationToken ct)
+    public Task<IReadOnlyList<PossivelDuplicado>> ConsultarDuplicadosAsync(ConsultaDuplicidade entrada, CancellationToken ct) =>
+        VerificarAsync(entrada.Nome, entrada.Categoria, Arredondar(entrada.Latitude!.Value),
+            Arredondar(entrada.Longitude!.Value), ct);
+
+    public async Task<(LocalResposta? Local, IReadOnlyList<PossivelDuplicado> Candidatos)> CadastrarAsync(
+        CadastroLocal entrada, int usuarioId, CancellationToken ct)
     {
+        var agora = relogio.GetUtcNow().UtcDateTime;
         var local = new Local
         {
             Nome = entrada.Nome.Trim(),
             Tipo = entrada.Tipo,
             Categoria = entrada.Categoria.Trim(),
-            Endereco = string.IsNullOrWhiteSpace(entrada.Endereco) ? null : entrada.Endereco.Trim(),
-            Latitude = decimal.Round(entrada.Latitude!.Value, 6, MidpointRounding.AwayFromZero),
-            Longitude = decimal.Round(entrada.Longitude!.Value, 6, MidpointRounding.AwayFromZero),
-            DataCadastro = relogio.GetUtcNow().UtcDateTime
+            Endereco = TextoOpcional(entrada.Endereco),
+            Latitude = Arredondar(entrada.Latitude!.Value),
+            Longitude = Arredondar(entrada.Longitude!.Value),
+            Origem = "COMUNIDADE",
+            UsuarioId = usuarioId,
+            Cep = entrada.Cep is null ? null : CepLocal.Normalizar(entrada.Cep),
+            Numero = TextoOpcional(entrada.Numero),
+            Descricao = TextoOpcional(entrada.Descricao),
+            DataCadastro = agora,
+            DataAtualizacao = agora
         };
 
-        var cadastrado = await locais.CadastrarSeUnicoAsync(local, MargemLatitude,
-            (latitude, longitude) => DistanciaEmMetros(local, latitude, longitude) <= ToleranciaMetros, ct);
-        return cadastrado ? Mapear(local) : null;
+        var candidatos = await locais.CadastrarAsync(local,
+            token => VerificarAsync(local.Nome, local.Categoria, local.Latitude, local.Longitude, token),
+            entrada.ConfirmarLocalDistinto, ct);
+        return (candidatos.Count == 0 ? LocalRepository.Mapear(local) : null, candidatos);
     }
 
-    private static LocalResposta Mapear(Local local) =>
-        new(local.Id, local.Nome, local.Tipo, local.Categoria, local.Endereco,
-            local.Latitude, local.Longitude, local.DataCadastro);
-
-    private static double DistanciaEmMetros(Local local, decimal latitude, decimal longitude)
+    private async Task<IReadOnlyList<PossivelDuplicado>> VerificarAsync(
+        string nome, string categoria, decimal latitude, decimal longitude, CancellationToken ct)
     {
-        var lat1 = (double)local.Latitude * RadianosPorGrau;
-        var lat2 = (double)latitude * RadianosPorGrau;
-        var deltaLongitude = (double)(longitude - local.Longitude) * RadianosPorGrau;
-
-        // Haversine usa a menor distância sobre a esfera, inclusive perto do antimeridiano.
-        var a = Math.Pow(Math.Sin((lat2 - lat1) / 2), 2) +
-            Math.Cos(lat1) * Math.Cos(lat2) * Math.Pow(Math.Sin(deltaLongitude / 2), 2);
-        return 2 * RaioTerrestreMetros * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
+        var (minLat, maxLat, minLng, maxLng) = DuplicidadeLocal.Limites(latitude, longitude);
+        var vizinhos = await locais.BuscarProximosAsync(minLat, maxLat, minLng, maxLng, ct);
+        var nomeNormalizado = DuplicidadeLocal.Normalizar(nome);
+        var categoriaNormalizada = DuplicidadeLocal.Normalizar(categoria);
+        return vizinhos.Select(l => (Local: l, Distancia: DuplicidadeLocal.Distancia(latitude, longitude, l.Latitude, l.Longitude)))
+            .Where(item => item.Distancia <= DuplicidadeLocal.RaioMetros &&
+                DuplicidadeLocal.NomesSemelhantes(nomeNormalizado, DuplicidadeLocal.Normalizar(item.Local.Nome)))
+            .OrderBy(item => item.Distancia)
+            .ThenByDescending(item => DuplicidadeLocal.Normalizar(item.Local.Categoria) == categoriaNormalizada)
+            .ThenBy(item => item.Local.Id)
+            .Select(item => new PossivelDuplicado(item.Local.Id, item.Local.Nome, item.Local.Categoria,
+                item.Local.Endereco, item.Local.Bairro, Math.Round(item.Distancia, 2)))
+            .ToArray();
     }
+
+    private static decimal Arredondar(decimal valor) => decimal.Round(valor, 6, MidpointRounding.AwayFromZero);
+    private static string? TextoOpcional(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 }

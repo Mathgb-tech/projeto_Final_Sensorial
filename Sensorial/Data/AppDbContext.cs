@@ -19,6 +19,8 @@ namespace Sensorial.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.HasDefaultSchema("public");
+            modelBuilder.HasDbFunction(typeof(TextoBanco).GetMethod(nameof(TextoBanco.Traduzir))!)
+                .HasName("translate").IsBuiltIn();
 
             // Usuario
             modelBuilder.Entity<Usuario>(entity =>
@@ -76,6 +78,23 @@ namespace Sensorial.Data
                 entity.Property(l => l.Tipo).HasColumnName("tipo");
                 entity.Property(l => l.Categoria).HasColumnName("categoria");
                 entity.Property(l => l.Endereco).HasColumnName("endereco");
+
+                entity.Property(l => l.Origem).HasColumnName("origem").HasMaxLength(20).HasDefaultValue("COMUNIDADE");
+                entity.Property(l => l.OsmId).HasColumnName("osm_id");
+                entity.Property(l => l.OsmTipo).HasColumnName("osm_tipo").HasMaxLength(10);
+                entity.Property(l => l.UsuarioId).HasColumnName("usuario_id");
+                entity.Property(l => l.CodigoBairro).HasColumnName("codigo_bairro").HasMaxLength(20);
+                entity.Property(l => l.Bairro).HasColumnName("bairro").HasMaxLength(150);
+                entity.Property(l => l.Cep).HasColumnName("cep").HasMaxLength(8);
+                entity.Property(l => l.Numero).HasColumnName("numero").HasMaxLength(20);
+                entity.Property(l => l.Cidade).HasColumnName("cidade").HasMaxLength(100).HasDefaultValue("Salvador");
+                entity.Property(l => l.Uf).HasColumnName("uf").HasColumnType("char(2)").HasDefaultValue("BA");
+                entity.Property(l => l.Descricao).HasColumnName("descricao").HasMaxLength(500);
+                entity.Property(l => l.Ativo).HasColumnName("ativo").HasDefaultValue(true).HasSentinel(true);
+                entity.Property(l => l.DataAtualizacao).HasColumnName("data_atualizacao").HasDefaultValueSql("NOW()");
+
+                entity.HasOne<Usuario>().WithMany().HasForeignKey(l => l.UsuarioId).OnDelete(DeleteBehavior.SetNull);
+                entity.HasIndex(l => new { l.OsmTipo, l.OsmId }).IsUnique();
 
                 entity.Property(l => l.Latitude)
                     .HasColumnName("latitude")

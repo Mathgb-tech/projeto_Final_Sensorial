@@ -3,13 +3,18 @@
 | ID | Funcionalidade |
 |---|---|
 | RF01 | Cadastro e login; seleção de perfil, nível de suporte condicional e sensibilidades opcionais, com consentimento e atualização privada conforme RN38–45. |
-| RF02 | Mapa interativo com marcadores dos locais cadastrados. |
+| RF02 | Mapa interativo com MapTiler SDK JS, marcadores para locais ativos e carregamento pela região visível. |
 | RF03 | Localização atual com permissão do navegador; mapa utilizável sem permissão. |
-| RF04 | Cadastro autenticado de estabelecimentos e pontos sensoriais em coordenadas específicas. |
-| RF05 | Pesquisa de locais cadastrados. |
+| RF04 | Cadastro autenticado de estabelecimentos e pontos sensoriais, com posição escolhida no mapa e verificação de duplicidades. |
+| RF05 | Pesquisa pública por nome, CEP armazenado, bairro e endereço, combinável com categoria e tipo. |
 | RF06 | Registro, atualização e exclusão da própria avaliação, com comentário opcional. |
 | RF07 | Consulta pública dos detalhes do local, perfil sensorial e comentários. |
 | RF08 | Cálculo de médias individuais por estímulo e quantidade de avaliações válidas. |
+| RF09 | Base inicial de estabelecimentos do OpenStreetMap extraída via Overpass, com referência de origem e atribuição ODbL. |
+| RF10 | Validação territorial de Salvador e identificação de bairro no back-end a partir de polígonos do IBGE. |
+| RF11 | Consulta e complementação de endereço via ViaCEP. |
+
+A API de locais contempla a pesquisa, os limites de região e a verificação de duplicidades. A seleção e visualização pelo mapa, a validação territorial, a descoberta de bairro, a importação OSM, a consulta ViaCEP e as avaliações estão planejadas. Consulte o [guia de locais](locais.md).
 
 ## Fora do MVP (se houver tempo / versões futuras)
 Filtros sensoriais, resumo estatístico ampliado, geocodificação externa, avaliações por período, favoritos, denúncias, síntese de comentários por IA, mapas de calor, recomendações personalizadas, rotas adaptadas. O perfil cadastrado prepara o sistema para recomendações futuras; não implementar o algoritmo agora.

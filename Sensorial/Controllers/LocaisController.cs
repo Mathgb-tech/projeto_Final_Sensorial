@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sensorial.DTOs;
@@ -12,7 +14,7 @@ public class LocaisController(LocalService locais) : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     [EndpointSummary("Lista locais com filtros opcionais.")]
-    [EndpointDescription("Combine nome parcial, tipo e categoria. Para consultar uma região, informe os quatro limites inclusivos de latitude e longitude.")]
+    [EndpointDescription("Combine os filtros e use pagina e limite para paginar. Para consultar uma região, informe minLat, maxLat, minLng e maxLng.")]
     [ProducesResponseType<IReadOnlyList<LocalResposta>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<LocalResposta>>> Listar([FromQuery] FiltroLocais filtro, CancellationToken ct) =>
@@ -32,19 +34,30 @@ public class LocaisController(LocalService locais) : ControllerBase
         return Ok(local);
     }
 
+    [HttpPost("possiveis-duplicados")]
+    [Authorize]
+    [EndpointSummary("Consulta locais semelhantes em um raio de até 50 metros.")]
+    [ProducesResponseType<IReadOnlyList<PossivelDuplicado>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<PossivelDuplicado>>> ConsultarDuplicados(
+        ConsultaDuplicidade entrada, CancellationToken ct) =>
+        Ok(await locais.ConsultarDuplicadosAsync(entrada, ct));
+
     [HttpPost]
     [Authorize]
-    [EndpointSummary("Cadastra um estabelecimento ou ponto sensorial.")]
-    [EndpointDescription("Requer JWT. Um local do mesmo tipo e com o mesmo nome a até 10 metros gera conflito.")]
+    [EndpointSummary("Cadastra um estabelecimento ou ponto sensorial da comunidade.")]
+    [EndpointDescription("Com JWT, retorna candidatos em caso de possível duplicidade. Para cadastrar um local distinto, envie confirmarLocalDistinto=true.")]
     [ProducesResponseType<LocalResposta>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ConflitoLocal>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<LocalResposta>> Cadastrar(CadastroLocal entrada, CancellationToken ct)
     {
-        var local = await locais.CadastrarAsync(entrada, ct);
+        var usuarioId = int.Parse(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value, CultureInfo.InvariantCulture);
+        var (local, candidatos) = await locais.CadastrarAsync(entrada, usuarioId, ct);
         if (local is null)
-            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Já existe um local com esse nome e tipo a até 10 metros.");
+            return Conflict(new ConflitoLocal("Possível duplicidade de local.", candidatos));
 
         return CreatedAtAction(nameof(Consultar), new { id = local.Id }, local);
     }

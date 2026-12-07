@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
-using Microsoft.Extensions.FileProviders;
 using Sensorial.Controllers;
 using Sensorial.Data;
 using Sensorial.Repositories;
@@ -39,13 +38,22 @@ builder.Services.AddHealthChecks();
 builder.Services.AddControllers(options => options.Filters.Add<UsuarioExceptionFilter>());
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
-if (builder.Environment.IsDevelopment())
+var origensCors = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+foreach (var origem in origensCors)
 {
-    builder.Services.AddCors(options => options.AddPolicy("AngularLocal", policy =>
-        policy.WithOrigins("http://localhost:4200")
-            .WithMethods("GET", "POST")
-            .WithHeaders("Accept", "Authorization", "Content-Type")));
+    if (!Uri.TryCreate(origem, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+        || !string.Equals(origem, uri.GetLeftPart(UriPartial.Authority), StringComparison.Ordinal)
+        || !string.IsNullOrEmpty(uri.UserInfo))
+        throw new InvalidOperationException("Cors:AllowedOrigins deve conter origens HTTPS exatas, sem barra final.");
 }
+
+if (builder.Environment.IsDevelopment())
+    origensCors = [.. origensCors, "http://localhost:4200"];
+
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(origensCors)
+        .WithMethods("GET", "POST", "PUT")
+        .WithHeaders("Accept", "Authorization", "Content-Type")));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -108,27 +116,12 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
 // O proxy do Render redireciona o tráfego público para HTTPS.
 if (!noRender)
     app.UseHttpsRedirection();
-if (app.Environment.IsDevelopment())
-    app.UseCors("AngularLocal");
+app.UseCors();
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
-
-var browserPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "angular", "dist", "sensorial", "browser");
-if (File.Exists(Path.Combine(browserPath, "index.html")))
-{
-    var browserFiles = new PhysicalFileProvider(browserPath);
-    app.Lifetime.ApplicationStopped.Register(browserFiles.Dispose);
-    var browserOptions = new StaticFileOptions { FileProvider = browserFiles };
-
-    app.UseStaticFiles(browserOptions);
-    app.MapFallbackToFile("/", "index.html", browserOptions);
-    app.MapFallbackToFile("/login", "index.html", browserOptions);
-    app.MapFallbackToFile("/cadastro", "index.html", browserOptions);
-    app.MapFallbackToFile("/meu-perfil", "index.html", browserOptions);
-}
 
 app.Run();
 

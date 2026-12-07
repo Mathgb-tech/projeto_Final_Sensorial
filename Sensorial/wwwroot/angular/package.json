@@ -2,7 +2,7 @@
   "name": "sensorial-frontend",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "ng serve", "build": "ng build" },
+  "scripts": { "start": "ng serve", "build": "node scripts/build.mjs" },
   "dependencies": {
     "@angular/common": "~21.2.0",
     "@angular/compiler": "~21.2.0",

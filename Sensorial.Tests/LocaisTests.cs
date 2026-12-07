@@ -5,6 +5,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Sensorial.Data;
+using Sensorial.Models;
 using Sensorial.DTOs;
 using Sensorial.Services;
 using Xunit;
@@ -46,6 +49,7 @@ public class LocaisTests
     [InlineData("latitude", -91)]
     [InlineData("longitude", 181)]
     [InlineData("longitude", -181)]
+    [InlineData("cep", "4002x-000")]
     public async Task CadastroRejeitaCamposInvalidos(string campo, object? valor)
     {
         using var app = new ApiDeTeste();
@@ -74,17 +78,25 @@ public class LocaisTests
     }
 
     [Fact]
-    public async Task BloqueiaMesmoNomeETipoAteDezMetrosSemBloquearOutrosPontos()
+    public async Task DetectaNomesSemelhantesAteCinquentaMetrosEPermiteConfirmacao()
     {
         using var app = new ApiDeTeste();
         using var client = CriarAutenticado(app, CriarCliente(app));
-        var centro = new CadastroLocal("Banco sombreado", Ponto, "Descanso", null, 0, 0);
-        await Cadastrar(client, centro);
-        var duplicado = centro with { Nome = " BANCO SOMBREADO ", Longitude = 0.00005m, Categoria = "Praça" };
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(Url, duplicado)).StatusCode);
+        var centro = new CadastroLocal("Café da Praça", Ponto, "Descanso", null, 0, 0);
+        var original = await Cadastrar(client, centro);
+        var duplicado = centro with { Nome = " CAFE--DA   PRACA ", Longitude = 0.00044m, Categoria = "Praça" };
+        var consulta = new ConsultaDuplicidade("Cafe da Praca", "Cultura", 0, 0.00044m);
+        using var previa = await client.PostAsJsonAsync(Url + "/possiveis-duplicados", consulta);
+        var candidato = Assert.Single((await previa.Content.ReadFromJsonAsync<PossivelDuplicado[]>())!);
+        Assert.Equal(original.Id, candidato.Id);
+        Assert.InRange(candidato.DistanciaMetros, 48.9, 49.0);
+
+        using var conflito = await client.PostAsJsonAsync(Url, duplicado with { Nome = "Cafe da Praco" });
+        Assert.Equal(HttpStatusCode.Conflict, conflito.StatusCode);
+        Assert.Equal(candidato, Assert.Single((await conflito.Content.ReadFromJsonAsync<ConflitoLocal>())!.Candidatos));
         await Cadastrar(client, centro with { Nome = "Fonte de água" });
-        await Cadastrar(client, centro with { Tipo = Estabelecimento });
-        await Cadastrar(client, centro with { Longitude = 0.00011m });
+        await Cadastrar(client, centro with { Longitude = -0.00045m });
+        await Cadastrar(client, duplicado with { ConfirmarLocalDistinto = true });
 
         Assert.Equal(4, (await client.GetFromJsonAsync<LocalResposta[]>(Url))!.Length);
     }
@@ -109,7 +121,7 @@ public class LocaisTests
         var dentro = await Cadastrar(client, baseLocal);
         await Cadastrar(client, baseLocal with { Nome = "Praça do lago", Latitude = -23.56m });
         await Cadastrar(client, baseLocal with { Nome = "Praça do coreto", Longitude = -46.63m });
-        await Cadastrar(client, baseLocal with { Tipo = Estabelecimento });
+        await Cadastrar(client, baseLocal with { Tipo = Estabelecimento, ConfirmarLocalDistinto = true });
         await Cadastrar(client, baseLocal with { Nome = "Praça central", Categoria = "Cultura" });
         await Cadastrar(client, baseLocal with { Nome = "Banco sombreado" });
         client.DefaultRequestHeaders.Authorization = null;
@@ -127,6 +139,14 @@ public class LocaisTests
     [InlineData("?latitudeMin=-91&latitudeMax=1&longitudeMin=0&longitudeMax=1")]
     [InlineData("?latitudeMin=0&latitudeMax=1&longitudeMin=0&longitudeMax=181")]
     [InlineData("?tipo=Pra%C3%A7a")]
+    [InlineData("?minLat=-13&maxLat=-12&minLng=-39")]
+    [InlineData("?minLat=-12&maxLat=-13&minLng=-39&maxLng=-38")]
+    [InlineData("?minLat=-13&maxLat=-12&minLng=-39&maxLng=181")]
+    [InlineData("?minLat=-13&latitudeMin=-12&maxLat=-12&minLng=-39&maxLng=-38")]
+    [InlineData("?cep=4002000")]
+    [InlineData("?cep=40020-00X0")]
+    [InlineData("?limite=201")]
+    [InlineData("?pagina=0")]
     public async Task ConsultaRejeitaFiltrosInvalidos(string filtro)
     {
         using var app = new ApiDeTeste();
@@ -147,6 +167,97 @@ public class LocaisTests
         Assert.True(cadastro.GetProperty("security")[0].TryGetProperty("Bearer", out _));
         Assert.True(cadastro.GetProperty("responses").TryGetProperty("409", out _));
         Assert.True(lista.TryGetProperty("description", out _));
+    }
+
+    [Fact]
+    public async Task CadastroGravaOrigemAutoriaEtimestampsSemAceitarCamposControladosPeloServidor()
+    {
+        using var app = new ApiDeTeste();
+        using var client = CriarAutenticado(app, CriarCliente(app));
+        var entrada = new
+        {
+            nome = "Museu Teste", tipo = Estabelecimento, categoria = "Cultura",
+            latitude = -12.98m, longitude = -38.46m, cep = "40.020-000",
+            origem = "OPENSTREETMAP", usuarioId = 999, osmId = 42, osmTipo = "way",
+            codigoBairro = "123", bairro = "Bairro enviado pelo cliente", ativo = false
+        };
+
+        using var resposta = await client.PostAsJsonAsync(Url, entrada);
+        Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
+        using var json = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync());
+        Assert.False(json.RootElement.TryGetProperty("usuarioId", out _));
+
+        using var scope = app.Services.CreateScope();
+        var registro = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Locais.SingleAsync();
+        Assert.Equal("COMUNIDADE", registro.Origem);
+        Assert.Equal(1, registro.UsuarioId);
+        Assert.Null(registro.OsmId);
+        Assert.Null(registro.OsmTipo);
+        Assert.Null(registro.Bairro);
+        Assert.Null(registro.CodigoBairro);
+        Assert.True(registro.Ativo);
+        Assert.Equal("40020000", registro.Cep);
+        Assert.Equal(registro.DataCadastro, registro.DataAtualizacao);
+    }
+
+    [Theory]
+    [InlineData("?nome=CAFE+DA")]
+    [InlineData("?cep=40.020-000")]
+    [InlineData("?bairro=VITORIA")]
+    [InlineData("?endereco=PRACA")]
+    [InlineData("?categoria=ALIMENTACAO&tipo=Estabelecimento")]
+    [InlineData("?nome=cafe&cep=40020000&bairro=vitOria&endereco=PRACA&minLat=-13&maxLat=-12&minLng=-39&maxLng=-38")]
+    public async Task PesquisaSomenteAtivosComFiltrosTextuaisEGeograficos(string filtro)
+    {
+        using var app = new ApiDeTeste();
+        using var client = CriarCliente(app);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var importado = new Local
+        {
+            Nome = "Café da Vitória", Bairro = "Vitória", Endereco = "Rua da Praça", Cep = "40020000",
+            Categoria = "Alimentação", Tipo = Estabelecimento, Origem = "OPENSTREETMAP", OsmTipo = "way", OsmId = 3,
+            Latitude = -12.98m, Longitude = -38.46m
+        };
+        var inativo = new Local
+        {
+            Nome = importado.Nome, Bairro = importado.Bairro, Endereco = importado.Endereco, Cep = importado.Cep,
+            Categoria = importado.Categoria, Tipo = Estabelecimento, Ativo = false,
+            Latitude = importado.Latitude, Longitude = importado.Longitude
+        };
+        db.Locais.AddRange(importado, inativo, new Local { Nome = "Outro local", Tipo = Ponto, Categoria = "Outros" });
+        await db.SaveChangesAsync();
+
+        var resultado = Assert.Single((await client.GetFromJsonAsync<LocalResposta[]>(Url + filtro))!);
+        Assert.Equal(importado.Id, resultado.Id);
+        Assert.Equal("OPENSTREETMAP", resultado.Origem);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Url}/{inativo.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ListaPaginaPorNomeEIdEIncluiRegistrosAntigosSemAutoria()
+    {
+        using var app = new ApiDeTeste();
+        using var client = CriarCliente(app);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Locais.AddRange(
+            new Local { Id = 20, Nome = "Café", Tipo = Ponto },
+            new Local { Id = 10, Nome = "Café", Tipo = Ponto },
+            new Local { Id = 5, Nome = "Outro", Tipo = Ponto });
+        await db.SaveChangesAsync();
+
+        Assert.Equal(10, Assert.Single((await client.GetFromJsonAsync<LocalResposta[]>(Url + "?limite=1"))!).Id);
+        Assert.Equal(20, Assert.Single((await client.GetFromJsonAsync<LocalResposta[]>(Url + "?limite=1&pagina=2"))!).Id);
+    }
+
+    [Fact]
+    public async Task ConsultaDeDuplicidadeExigeJwt()
+    {
+        using var app = new ApiDeTeste();
+        using var client = CriarCliente(app);
+        var resposta = await client.PostAsJsonAsync(Url + "/possiveis-duplicados", new ConsultaDuplicidade("Museu", "Cultura", 0, 0));
+        Assert.Equal(HttpStatusCode.Unauthorized, resposta.StatusCode);
     }
 
     private static HttpClient CriarCliente(ApiDeTeste app) =>

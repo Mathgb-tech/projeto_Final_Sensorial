@@ -12,3 +12,6 @@ Leia README.md, docs/requisitos.md, docs/regras-de-negocio.md, docs/arquitetura.
 - Valide entradas e restrições no serviço/API; trate conflitos de unicidade também no banco. Retorne HTTP 400, 401, 403, 404, 409 conforme apropriado; não exponha detalhes internos de exceções.
 - Não implemente recomendações automáticas, IA, mapas de calor, rotas, chat, pagamentos ou outras funcionalidades futuras sem pedido explícito. Não inicie o front-end numa tarefa exclusivamente de back-end.
 - Execute dotnet build e testes disponíveis; acrescente testes relevantes isolados, sem usar dados reais. Não afirme ter executado testes que não executou. Informe arquivos alterados, decisões, resultados, limitações e passos manuais. Não faça push ou merge sem solicitação.
+
+- Consulte docs/locais.md antes de alterar a API de locais. Use bounds somente para consulta, nunca para validar o território de Salvador. A validação definitiva e a identificação de bairros dependem dos polígonos do IBGE no back-end.
+- Preserve a procedência, a atribuição ODbL e o identificador interno estável dos locais importados. Cadastros públicos gravam origem COMUNIDADE e obtêm a autoria do JWT. Preserve registros antigos com autoria nula.

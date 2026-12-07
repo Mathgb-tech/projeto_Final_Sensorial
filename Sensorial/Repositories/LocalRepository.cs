@@ -1,4 +1,5 @@
 using System.Data;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Sensorial.Data;
 using Sensorial.DTOs;
@@ -8,16 +9,45 @@ namespace Sensorial.Repositories;
 
 public class LocalRepository(AppDbContext db)
 {
-    public Task<Local?> BuscarAsync(int id, CancellationToken ct) =>
-        db.Locais.AsNoTracking().SingleOrDefaultAsync(local => local.Id == id, ct);
+    private IQueryable<Local> Ativos => db.Locais.AsNoTracking().Where(local => local.Ativo);
 
-    public Task<List<Local>> ListarAsync(FiltroLocais filtro, CancellationToken ct)
+    private static readonly Expression<Func<Local, LocalResposta>> Projecao = local =>
+        new LocalResposta(local.Id, local.Nome, local.Tipo, local.Categoria, local.Endereco,
+            local.Latitude, local.Longitude, local.DataCadastro, local.Origem, local.OsmId, local.OsmTipo,
+            local.CodigoBairro, local.Bairro, local.Cep, local.Numero, local.Cidade, local.Uf, local.Descricao, local.DataAtualizacao);
+
+    internal static readonly Func<Local, LocalResposta> Mapear = Projecao.Compile();
+
+    public Task<LocalResposta?> BuscarAsync(int id, CancellationToken ct) =>
+        Ativos.Where(local => local.Id == id).Select(Projecao).SingleOrDefaultAsync(ct);
+
+    public Task<List<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct)
     {
-        var consulta = db.Locais.AsNoTracking();
+        var consulta = Ativos;
         if (!string.IsNullOrWhiteSpace(filtro.Nome))
         {
-            var nome = filtro.Nome.Trim().ToLowerInvariant();
-            consulta = consulta.Where(local => local.Nome.ToLower().Contains(nome));
+            var nome = NormalizarBusca(filtro.Nome);
+            consulta = consulta.Where(l => TextoBanco.Traduzir(l.Nome.ToLower(), TextoBanco.Acentuados, TextoBanco.Simples).Contains(nome));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Bairro))
+        {
+            var bairro = NormalizarBusca(filtro.Bairro);
+            consulta = consulta.Where(l => l.Bairro != null &&
+                TextoBanco.Traduzir(l.Bairro.ToLower(), TextoBanco.Acentuados, TextoBanco.Simples).Contains(bairro));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Endereco))
+        {
+            var endereco = NormalizarBusca(filtro.Endereco);
+            consulta = consulta.Where(l => l.Endereco != null &&
+                TextoBanco.Traduzir(l.Endereco.ToLower(), TextoBanco.Acentuados, TextoBanco.Simples).Contains(endereco));
+        }
+
+        if (filtro.Cep is not null)
+        {
+            var cep = CepLocal.Normalizar(filtro.Cep);
+            consulta = consulta.Where(l => l.Cep == cep);
         }
 
         if (filtro.Tipo is not null)
@@ -25,45 +55,58 @@ public class LocalRepository(AppDbContext db)
 
         if (!string.IsNullOrWhiteSpace(filtro.Categoria))
         {
-            var categoria = filtro.Categoria.Trim().ToLowerInvariant();
-            consulta = consulta.Where(local => local.Categoria.ToLower() == categoria);
+            var categoria = NormalizarBusca(filtro.Categoria);
+            consulta = consulta.Where(l => TextoBanco.Traduzir(l.Categoria.ToLower(), TextoBanco.Acentuados, TextoBanco.Simples) == categoria);
         }
 
-        if (filtro.LatitudeMin.HasValue)
+        var (minLat, maxLat, minLng, maxLng) = filtro.Limites();
+        if (minLat.HasValue)
         {
             consulta = consulta.Where(local =>
-                local.Latitude >= filtro.LatitudeMin && local.Latitude <= filtro.LatitudeMax &&
-                local.Longitude >= filtro.LongitudeMin && local.Longitude <= filtro.LongitudeMax);
+                local.Latitude >= minLat && local.Latitude <= maxLat &&
+                local.Longitude >= minLng && local.Longitude <= maxLng);
         }
 
-        return consulta.OrderBy(local => local.Nome).ThenBy(local => local.Id).ToListAsync(ct);
+        return consulta.OrderBy(local => local.Nome).ThenBy(local => local.Id)
+            .Skip((filtro.Pagina - 1) * filtro.Limite).Take(filtro.Limite).Select(Projecao).ToListAsync(ct);
     }
 
-    public async Task<bool> CadastrarSeUnicoAsync(Local local, decimal margemLatitude,
-        Func<decimal, decimal, bool> estaProximo, CancellationToken ct)
+    public record Vizinho(int Id, string Nome, string Categoria, string? Endereco, string? Bairro, decimal Latitude, decimal Longitude);
+
+    public Task<List<Vizinho>> BuscarProximosAsync(
+        decimal minLat, decimal maxLat, decimal minLng, decimal maxLng, CancellationToken ct)
     {
-        // O lock transacional serializa cadastros do módulo entre instâncias da API.
-        await using var transacao = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
+        var consulta = Ativos.Where(l => l.Latitude >= minLat && l.Latitude <= maxLat);
+
+        // Um intervalo invertido aqui representa a passagem interna pelo antimeridiano.
+        consulta = minLng <= maxLng
+            ? consulta.Where(l => l.Longitude >= minLng && l.Longitude <= maxLng)
+            : consulta.Where(l => l.Longitude >= minLng || l.Longitude <= maxLng);
+        return consulta.Select(l => new Vizinho(l.Id, l.Nome, l.Categoria, l.Endereco, l.Bairro, l.Latitude, l.Longitude)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<PossivelDuplicado>> CadastrarAsync(Local local,
+        Func<CancellationToken, Task<IReadOnlyList<PossivelDuplicado>>> verificar,
+        bool confirmarLocalDistinto, CancellationToken ct)
+    {
+        // Mantém a checagem e a escrita serializadas entre instâncias da API.
+        await using var transacao = db.Database.IsNpgsql()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
         if (transacao is not null)
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(197001, 1)", ct);
 
-        var candidatos = await db.Locais.AsNoTracking()
-            .Where(existente => existente.Tipo == local.Tipo &&
-                existente.Latitude >= local.Latitude - margemLatitude &&
-                existente.Latitude <= local.Latitude + margemLatitude)
-            .Select(existente => new { existente.Nome, existente.Latitude, existente.Longitude })
-            .ToListAsync(ct);
-
-        if (candidatos.Any(existente =>
-            string.Equals(existente.Nome.Trim(), local.Nome, StringComparison.OrdinalIgnoreCase) &&
-            estaProximo(existente.Latitude, existente.Longitude)))
-            return false;
+        var candidatos = await verificar(ct);
+        if (candidatos.Count > 0 && !confirmarLocalDistinto)
+            return candidatos;
 
         db.Locais.Add(local);
         await db.SaveChangesAsync(ct);
         if (transacao is not null)
             await transacao.CommitAsync(ct);
 
-        return true;
+        return [];
     }
+
+    private static string NormalizarBusca(string texto) =>
+        TextoBanco.Traduzir(texto.Trim().Normalize().ToLowerInvariant(), TextoBanco.Acentuados, TextoBanco.Simples);
 }

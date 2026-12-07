@@ -1,0 +1,69 @@
+# API de locais
+
+## Contratos
+
+| Rota | Acesso | Resultado |
+|---|---|---|
+| GET /api/locais | Público | Lista paginada de locais ativos |
+| GET /api/locais/{id} | Público | Local ativo ou 404 |
+| POST /api/locais/possiveis-duplicados | JWT | Lista de candidatos ativos ou lista vazia |
+| POST /api/locais | JWT | 201 com o local e cabeçalho Location, ou 409 com candidatos |
+
+Entradas inválidas retornam 400. Cadastros gravam `COMUNIDADE`, autoria do JWT, data de cadastro e data de atualização. Origem, identificadores OSM, autoria e bairro não fazem parte da entrada de cadastro. Em locais com autoria nula, o vínculo continua opcional no banco. O identificador do autor não é público. A API ainda não oferece edição, então a data de atualização é inicializada no cadastro.
+
+### Pesquisa e região
+
+- `nome`, `bairro` e `endereco` têm correspondência parcial. `categoria` tem correspondência exata, com opções atuais preservadas. `tipo` aceita `Estabelecimento` e `PontoSensorial`.
+- O PostgreSQL usa `lower` e `translate` para comparar os acentos comuns em português. Isso dispensa extensões, mas não é uma transliteração Unicode geral. Campos antigos gravados com letras e acentos decompostos podem comparar de forma diferente.
+- `cep` compara exatamente os oito dígitos armazenados. Ponto, hífen e espaços são removidos; outras entradas não numéricas são rejeitadas. Os CEPs existentes devem estar armazenados só com dígitos.
+- `minLat`, `maxLat`, `minLng`, `maxLng` são opcionais em conjunto, inclusivos e ordenados. Os nomes legados `latitudeMin`, `latitudeMax`, `longitudeMin`, `longitudeMax` continuam aceitos. Se um limite for repetido pelos dois nomes, os valores devem coincidir.
+- `pagina` começa em 1, com máximo 10000. `limite` tem padrão 100 e máximo 200. A lista mantém o formato de array e ordena primeiro por nome, depois por ID. A região e os filtros são aplicados no banco antes da paginação.
+
+```http
+GET /api/locais?bairro=Pituba&categoria=Alimentação&cep=40020-000
+GET /api/locais?minLat=-13.1&maxLat=-12.9&minLng=-38.6&maxLng=-38.3&limite=100&pagina=1
+```
+
+Os limites de região servem ao futuro carregamento do mapa. A API atual valida o intervalo numérico, mas ainda não verifica pertencimento a Salvador ou identifica bairros.
+
+### Duplicidades
+
+A API filtra os locais ativos em um retângulo que contém o raio em torno da coordenada, diretamente no banco. Em seguida, mede a distância com Haversine em metros, usando raio terrestre de 6.371.008,8 m. Só considera candidatos a até 50 m inclusive, após arredondar a entrada à precisão do banco (seis casas decimais).
+
+Os nomes são normalizados por decomposição Unicode, remoção de acentos, minúsculas e conversão de sequências de espaços e pontuação em um único espaço. Nomes normalizados iguais são candidatos. Para nomes com pelo menos cinco caracteres, a similaridade de Levenshtein precisa ser de pelo menos 85%, calculada como `1 - edições / comprimento maior`. Categoria igual desempata resultados à mesma distância. Categoria, origem e tipo não excluem candidatos. Diferentes locais próximos podem coexistir.
+
+Envie nome, categoria e coordenadas em `POST /api/locais/possiveis-duplicados`. O cadastro reaplica a mesma verificação, com bloqueio transacional no PostgreSQL. Um conflito tem a seguinte forma:
+
+```json
+{
+  "titulo": "Possível duplicidade de local.",
+  "candidatos": [
+    {
+      "id": 42, "nome": "Café da Praça", "categoria": "Alimentação",
+      "endereco": "Rua da Praça", "bairro": "Pituba", "distanciaMetros": 16.68
+    }
+  ]
+}
+```
+
+Para cadastrar um local realmente distinto após revisar os candidatos, repita o cadastro:
+
+```json
+{
+  "nome": "Café da Praça", "tipo": "Estabelecimento", "categoria": "Alimentação",
+  "latitude": -12.98, "longitude": -38.46,
+  "confirmarLocalDistinto": true
+}
+```
+
+### Categorias e próximas etapas
+
+Alimentação, Comércio, Saúde, Educação, Lazer, Cultura, Hospedagem e Outros são a referência para o futuro mapeamento dos dados OSM. A API continua aceitando as classificações existentes.
+
+MapTiler, validação territorial, GeoJSON de bairros, ViaCEP, Overpass, importação e avaliações ficam para etapas posteriores. O bairro pode permanecer nulo. Avaliações usarão o ID interno para qualquer origem, preservarão os critérios de cada estímulo e manterão médias independentes calculadas sobre avaliações ativas e válidas.
+
+## Esquema no Supabase
+
+`database.sql` descreve o esquema-alvo. Antes de publicar esta versão, confira no Supabase o esquema, especialmente se `public.locais.usuario_id` existe como `INTEGER` anulável e referencia `public.usuarios(id)` com `ON DELETE SET NULL`. O repositório anterior não comprova a existência dessa coluna no banco remoto. Use a parte de leitura de [locais-supabase.sql](locais-supabase.sql) e revise os comandos separados para o caso de ajustes.
+
+As consultas projetam os dados públicos sem ler a coluna de autoria. A gravação exige a coluna, para nunca publicar um novo cadastro sem autoria. Confirme também os campos adicionados manualmente, a unicidade do par OSM e a restrição de origem. Preserve os registros antigos com autoria nula. Nenhum ajuste é executado automaticamente.

@@ -12,7 +12,7 @@
 - RN07: tipo Estabelecimento ou PontoSensorial.
 - RN08: latitude entre -90 e 90; longitude entre -180 e 180.
 - RN09: local pode existir sem avaliação.
-- RN10: no MVP, um local é duplicado se tiver o mesmo tipo e nome (ignorando maiúsculas, minúsculas e espaços nas extremidades) e estiver a até 10 m de outro. A distância é calculada por Haversine com as coordenadas na precisão de seis casas decimais do banco. Pontos com nomes distintos ou fora da tolerância podem coexistir no mesmo espaço público.
+- RN10: a regra anterior de 10 m foi substituída pela verificação de possível duplicidade definida na RN63. Pontos distintos podem coexistir mesmo dentro do raio quando o usuário confirma que se trata de outro local.
 
 ## Avaliações
 - RN11: vinculada a usuário e local existentes.
@@ -62,3 +62,50 @@ Características: ruído, iluminação, aglomeração e odores (1–5 ou nulo); 
 - RN45: não diagnosticar nem atribuir nível de suporte automaticamente.
 
 Perfis aceitos: Autista, SensibilidadeSensorial, FamiliarCuidador, Colaborador, Outro, NaoInformado. Consentimento obrigatório antes de persistir perfil Autista/SensibilidadeSensorial, nível ou qualquer intensidade de sensibilidade, conforme esquema. Não exigir divulgação de condição de saúde para abrir conta. Nível de suporte não equivale à intensidade da sensibilidade.
+
+## Delimitação geográfica
+- RN46: a área inicial de atendimento é o município de Salvador, Bahia.
+- RN47: todos os locais devem possuir coordenadas válidas e pertencer à área atendida.
+- RN48: a identificação de bairros é automática a partir das coordenadas e dos polígonos do GeoJSON do IBGE.
+- RN49: a validação territorial definitiva é responsabilidade do back-end.
+- RN50: a geolocalização atual do usuário é opcional e depende de autorização, conforme RN28–RN29.
+
+## Importação de locais preexistentes
+- RN51: a base inicial de estabelecimentos virá do OpenStreetMap.
+- RN52: cada local possui identificador interno único, independentemente da origem.
+- RN53: a origem é OPENSTREETMAP ou COMUNIDADE.
+- RN54: a importação preserva o identificador e o tipo do elemento original.
+- RN55: a combinação osm_tipo e osm_id é única. Os tipos OSM aceitos são node, way e relation.
+- RN56: locais importados podem existir sem usuário responsável.
+- RN57: locais recém-importados começam sem avaliações sensoriais.
+- RN58: importações posteriores preservam as avaliações da comunidade e o identificador interno dos locais.
+- RN59: preservam-se a atribuição ao OpenStreetMap, a procedência, a separabilidade dos dados importados e as obrigações aplicáveis da ODbL.
+
+## Cadastro colaborativo
+- RN60: somente usuários autenticados podem cadastrar novos locais.
+- RN61: o cadastro colaborativo destina-se a locais ainda ausentes na base.
+- RN62: o usuário seleciona a posição no mapa, sem digitar coordenadas.
+- RN63: a API verifica nomes semelhantes num raio de até 50 m. A categoria é complementar. Havendo candidatos, o cadastro exige confirmação explícita de que se trata de outro local.
+- RN64: nome, categoria, tipo e coordenadas são obrigatórios.
+- RN65: dados complementares de endereço podem ser opcionais.
+- RN66: novos locais comunitários são vinculados pelo back-end ao usuário autenticado. Registros legados podem ter autoria nula.
+- RN67: após a validação, o local fica disponível para consulta e avaliação.
+- RN68: podem ser cadastrados estabelecimentos e pontos sensoriais específicos em espaços públicos ou abertos.
+
+## Consulta e mapa
+- RN69: mapa e consultas de locais são públicos.
+- RN70: locais ativos são apresentados independentemente de origem ou da existência de avaliações.
+- RN71: a pesquisa aceita nome, CEP, bairro e endereço, combináveis com categoria e tipo.
+- RN72: o mapa envia automaticamente os limites da região visível. A pesquisa por texto também pode consultar toda a área atendida.
+- RN73: o mapa diferencia locais avaliados de locais ainda sem avaliações.
+- RN74: ao selecionar um local, o usuário consulta seus dados e, quando disponível, o perfil sensorial.
+- RN75: sem avaliações, a interface informa que ainda não há dados sensoriais, sem notas fictícias ou valores padrão.
+
+## Avaliações por local
+- RN76: qualquer local pode receber avaliações, independentemente da origem.
+- RN77: avaliações são associadas ao identificador interno do local.
+- RN78: cada média sensorial considera as avaliações ativas e válidas do respectivo local, segundo RN20–RN26.
+- RN79: as médias refletem cadastro, edição e exclusão de avaliações permitidos.
+- RN80: as avaliações são independentes dos dados externos de importação.
+
+O estado atual da implementação e os contratos da API estão no [guia de locais](locais.md).

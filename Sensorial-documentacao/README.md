@@ -3,13 +3,13 @@
 Plataforma colaborativa de mapeamento de características sensoriais de estabelecimentos e espaços públicos. Busca aumentar a previsibilidade de visitas para pessoas com sensibilidades sensoriais, autistas ou não, sem diagnosticar ou garantir conforto.
 
 ## Stack
-ASP.NET Core Web API (.NET 10), EF Core, Npgsql, PostgreSQL (Supabase), Swagger, JWT e BCrypt. Front-end previsto: Angular, Leaflet e OpenStreetMap.
+ASP.NET Core Web API (.NET 10), EF Core, Npgsql, PostgreSQL (Supabase), Swagger, JWT e BCrypt. Front-end Angular na Vercel e API no Render. Mapa planejado com MapTiler SDK JS, GeoJSON do IBGE para bairros de Salvador, base OpenStreetMap extraída por Overpass e complementação de endereços via ViaCEP.
 
 ## Execução local
-Na pasta que contém o `.csproj`, execute `dotnet restore`, `dotnet user-secrets init` (se necessário), configure `ConnectionStrings:DefaultConnection` por User Secrets e execute `dotnet run --launch-profile https` (ou o perfil HTTP existente). Acesse `/swagger` em uma das URLs informadas no terminal. A senha do banco nunca deve ser versionada. Em outros ambientes, use a variável `ConnectionStrings__DefaultConnection` e, quando a autenticação estiver implementada, `Jwt__Key`.
+Na pasta que contém o `.csproj`, execute `dotnet restore`, `dotnet user-secrets init` (se necessário), configure `ConnectionStrings:DefaultConnection` por User Secrets e execute `dotnet run --launch-profile https` (ou o perfil HTTP existente). Acesse `/swagger` em uma das URLs informadas no terminal. A senha do banco nunca deve ser versionada. Em outros ambientes, use a variável `ConnectionStrings__DefaultConnection` e `Jwt__Key`.
 
-## Estado informado pelo responsável
-Banco e três tabelas criados; Models, AppDbContext, pacotes e Program.cs configurados; build, Swagger e endpoints temporários de conexão e contagem confirmados manualmente. Operações de escrita ainda não validadas. O código do repositório deve ser inspecionado antes de implementar.
+## Estado do projeto
+Autenticação, perfil e telas iniciais Angular implementados. A API de locais oferece pesquisa e consulta por região e prepara os dados para a futura importação. A validação territorial, o mapa, as integrações geográficas e as avaliações estão planejados. Antes de publicar a nova API de locais, [confira o esquema do Supabase](docs/locais.md#esquema-no-supabase).
 
 ## Documentação
 - [Requisitos](docs/requisitos.md)
@@ -18,3 +18,4 @@ Banco e três tabelas criados; Models, AppDbContext, pacotes e Program.cs config
 - [SQL de referência](docs/database.sql)
 - [Instruções para agentes](AGENTS.md)
 - [Publicação no Render e na Vercel](docs/render.md)
+- [API de locais e adequação do Supabase](docs/locais.md)

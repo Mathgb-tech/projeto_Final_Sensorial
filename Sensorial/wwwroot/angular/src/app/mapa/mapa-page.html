@@ -20,6 +20,12 @@
       <p>Encontre estabelecimentos e pontos sensoriais pelo mapa ou pela pesquisa.</p>
     </div>
 
+    @if (cadastrando()) {
+      <p class="cadastro-contexto">Cadastro colaborativo</p>
+    } @else {
+      <button id="cadastrar-local" type="button" class="secondary novo-local" (click)="iniciarCadastro()">
+        <span aria-hidden="true">+</span> Cadastrar novo local
+      </button>
     <form class="search-form" (ngSubmit)="buscar()">
       <div class="search-fields">
         <div class="field">
@@ -56,16 +62,25 @@
         @for (opcao of categorias; track opcao) { <option [value]="opcao">{{ opcao }}</option> }
       </select>
     </div>
+    }
   </section>
 
-  <section class="explore-map" aria-label="Mapa e localização">
-    <app-mapa-canvas [locais]="locais()" [selecionado]="selecionado()"
+  <section id="mapa-selecao" tabindex="-1" class="explore-map" aria-label="Mapa e localização">
+    <app-mapa-canvas [locais]="pontosMapa()" [selecionado]="selecionado()"
+      [selecionandoPosicao]="cadastrando() && rascunho.etapa() === 1"
+      [posicaoTemporaria]="cadastrando() ? rascunho.ponto() : null"
+      (posicaoEscolhida)="rascunho.ponto.set($event)" (disponibilidade)="aoCarregarMapa($event)"
       (limitesAlterados)="atualizarLimites($event)" (movimentoIniciado)="moverMapa()"
       (localSelecionado)="selecionar($event)" />
   </section>
 
-  <section class="explore-results" [attr.aria-labelledby]="selecionado() !== null ? 'titulo-detalhe' : 'titulo-resultados'">
-    @if (selecionado() !== null) {
+  <section class="explore-results" [attr.aria-labelledby]="cadastrando() ? 'titulo-cadastro-local' : selecionado() !== null ? 'titulo-detalhe' : 'titulo-resultados'">
+    @if (sucessoCadastro()) { <p class="notice" role="status">{{ sucessoCadastro() }}</p> }
+    @if (cadastrando()) {
+      <app-cadastro-local [mapaDisponivel]="mapaDisponivel()"
+        (cancelado)="cancelarCadastro()" (existenteEscolhido)="usarLocalExistente($event)"
+        (concluido)="cadastroConcluido($event)" />
+    } @else if (selecionado() !== null) {
       <article class="local-detail">
         <button class="text-button back-results" type="button" (click)="fecharDetalhe()">← Voltar aos resultados</button>
         <h2 id="titulo-detalhe" tabindex="-1">{{ local()?.nome ?? 'Detalhes do local' }}</h2>

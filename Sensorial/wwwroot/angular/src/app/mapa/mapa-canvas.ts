@@ -1,12 +1,13 @@
 import { AfterViewInit, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import type { GeoJSONSource, Map as MapaSdk } from '@maptiler/sdk';
 import { environment } from '../../environments/environment';
-import { estaNaArea, geoJson, Limites, LocalResposta, NAVEGACAO, SALVADOR } from './locais-dados';
+import { Coordenada, estaNaArea, geoJson, Limites, LocalResposta, NAVEGACAO, SALVADOR } from './locais-dados';
 
 const FONTE = 'sensorial-locais';
 const GRUPO = 'sensorial-grupos';
 const CONTAGEM = 'sensorial-contagem';
 const PONTO = 'sensorial-pontos';
+const RASCUNHO = 'sensorial-ponto-cadastro';
 
 @Component({
   selector: 'app-mapa-canvas',
@@ -25,6 +26,11 @@ const PONTO = 'sensorial-pontos';
           <button type="button" class="map-action" aria-label="Afastar mapa" (click)="zoom(-1)">−</button>
         </div>
       </div>
+      @if (selecionandoPosicao()) {
+        <div class="pick-tools">
+          <button type="button" class="map-action location" (click)="escolherCentro()">Usar centro do mapa</button>
+        </div>
+      }
       @if (mensagemLocalizacao()) {
         <p class="location-message" role="status">{{ mensagemLocalizacao() }}</p>
       }
@@ -54,6 +60,10 @@ export class MapaCanvas implements AfterViewInit {
 
   readonly locais = input.required<readonly LocalResposta[]>();
   readonly selecionado = input<number | null>(null);
+  readonly selecionandoPosicao = input(false);
+  readonly posicaoTemporaria = input<Coordenada | null>(null);
+  readonly posicaoEscolhida = output<Coordenada>();
+  readonly disponibilidade = output<boolean>();
   readonly limitesAlterados = output<Limites>();
   readonly movimentoIniciado = output<void>();
   readonly localSelecionado = output<number>();
@@ -76,6 +86,16 @@ export class MapaCanvas implements AfterViewInit {
         ]);
       }
     });
+    effect(() => {
+      const ponto = this.posicaoTemporaria();
+      if (this.pronto()) this.mapa?.getSource<GeoJSONSource>(RASCUNHO)?.setData({
+        type: 'FeatureCollection',
+        features: ponto ? [{
+          type: 'Feature', properties: {},
+          geometry: { type: 'Point', coordinates: [ponto.longitude, ponto.latitude] },
+        }] : [],
+      });
+    });
     this.destroy.onDestroy(() => {
       this.tentativa++;
       this.liberar();
@@ -90,6 +110,7 @@ export class MapaCanvas implements AfterViewInit {
     const tentativa = ++this.tentativa;
     this.liberar();
     this.pronto.set(false);
+    this.disponibilidade.emit(false);
     this.erro.set('');
     this.localizando.set(false);
     this.mensagemLocalizacao.set('');
@@ -141,7 +162,12 @@ export class MapaCanvas implements AfterViewInit {
           this.instalarCamadas(mapa);
           clearTimeout(this.temporizador);
           this.pronto.set(true);
+          this.disponibilidade.emit(true);
           this.emitirLimites(mapa);
+          mapa.on('click', evento => {
+            if (this.selecionandoPosicao())
+              this.posicaoEscolhida.emit({ latitude: evento.lngLat.lat, longitude: evento.lngLat.lng });
+          });
           mapa.on('movestart', () => this.movimentoIniciado.emit());
           mapa.on('moveend', () => this.emitirLimites(mapa));
         } catch {
@@ -160,6 +186,12 @@ export class MapaCanvas implements AfterViewInit {
 
   zoom(delta: number): void {
     if (this.mapa) this.mover({ zoom: this.mapa.getZoom() + delta });
+  }
+
+  escolherCentro(): void {
+    const centro = this.mapa?.getCenter();
+    if (this.pronto() && centro)
+      this.posicaoEscolhida.emit({ latitude: centro.lat, longitude: centro.lng });
   }
 
   localizar(): void {
@@ -222,11 +254,19 @@ export class MapaCanvas implements AfterViewInit {
       id: PONTO, type: 'circle', source: FONTE, filter: ['!', ['has', 'point_count']],
       paint: { 'circle-color': '#286660', 'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' },
     });
+    mapa.addSource(RASCUNHO, { type: 'geojson', data: geoJson([]) });
+    mapa.addLayer({
+      id: RASCUNHO, type: 'circle', source: RASCUNHO,
+      paint: { 'circle-color': '#e2ac71', 'circle-radius': 11,
+        'circle-stroke-width': 3, 'circle-stroke-color': '#1b2928' },
+    });
     mapa.on('click', PONTO, evento => {
+      if (this.selecionandoPosicao()) return;
       const id = evento.features?.[0]?.properties?.['id'];
       if (typeof id === 'number') this.localSelecionado.emit(id);
     });
     mapa.on('click', GRUPO, evento => {
+      if (this.selecionandoPosicao()) return;
       const grupo = evento.features?.[0];
       const id = grupo?.properties?.['cluster_id'];
       if (typeof id !== 'number' || grupo?.geometry.type !== 'Point') return;
@@ -253,6 +293,7 @@ export class MapaCanvas implements AfterViewInit {
     if (this.pronto() && this.mapa) this.emitirLimites(this.mapa);
     this.tentativa++;
     this.pronto.set(false);
+    this.disponibilidade.emit(false);
     this.localizando.set(false);
     this.erro.set(mensagem);
     this.liberar();

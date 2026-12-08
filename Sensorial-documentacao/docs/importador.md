@@ -12,7 +12,7 @@
 
 A API usa NetTopologySuite 2.6.0 e NetTopologySuite.IO.GeoJSON 4.0.0. O serviço carrega a base incorporada uma vez por processo, prepara polígonos e multipolígonos e consulta um índice STRtree. A posição usa longitude como X e latitude como Y. Bordas são incluídas. Havendo mais de um bairro, prevalece o interior sobre a borda, seguido pelo menor código IBGE em ordem ordinal.
 
-A cobertura dos bairros do IBGE não equivale ao limite municipal. Na API, um cadastro comunitário fora da cobertura ainda pode retornar `201`, com `bairro` e `codigoBairro` nulos. O cadastro usa a autoria do JWT e ignora valores de bairro enviados pelo cliente. No importador, coordenadas sem bairro ficam em revisão e não são elegíveis para inserção. O limite municipal oficial continua pendente.
+A cobertura dos bairros do IBGE não equivale ao limite municipal. Na API, um novo cadastro comunitário fora da cobertura retorna `400` pela [política territorial provisória](cadastro-colaborativo.md#cobertura-provisória). O cadastro usa a autoria do JWT e ignora valores de bairro enviados pelo cliente. No importador, coordenadas sem bairro ficam em revisão e não são elegíveis para inserção. O limite municipal oficial continua pendente.
 
 ## Executar localmente
 

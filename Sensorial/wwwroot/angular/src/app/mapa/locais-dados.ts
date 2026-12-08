@@ -76,3 +76,21 @@ export function carregarPaginas(
     map(resultado => ({ ...resultado, locais: unicosPorId(resultado.locais) })),
   );
 }
+
+export type Coordenada = Pick<LocalResposta, 'latitude' | 'longitude'>;
+export type ConsultaDuplicidade = Coordenada & Pick<LocalResposta, 'nome' | 'categoria'>;
+export type CadastroLocal = ConsultaDuplicidade &
+  Pick<LocalResposta, 'tipo' | 'endereco' | 'cep' | 'numero' | 'descricao'> & {
+    confirmarLocalDistinto: boolean;
+  };
+
+export interface PossivelDuplicado {
+  id: number;
+  nome: string;
+  categoria: string;
+  endereco: string | null;
+  bairro: string | null;
+  distanciaMetros: number;
+}
+
+export type ConflitoLocal = { titulo: string; candidatos: PossivelDuplicado[] };

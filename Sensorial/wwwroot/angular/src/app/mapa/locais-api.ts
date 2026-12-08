@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { carregarPaginas, FiltroLocais, LocalResposta, TAMANHO_PAGINA } from './locais-dados';
+import { CadastroLocal, carregarPaginas, ConsultaDuplicidade, FiltroLocais, LocalResposta, PossivelDuplicado, TAMANHO_PAGINA } from './locais-dados';
 
 @Injectable({ providedIn: 'root' })
 export class LocaisApi {
@@ -14,6 +14,14 @@ export class LocaisApi {
 
   regiao(filtro: FiltroLocais) {
     return carregarPaginas(pagina => this.pagina(filtro, pagina, TAMANHO_PAGINA));
+  }
+
+  possiveisDuplicados(entrada: ConsultaDuplicidade) {
+    return this.http.post<PossivelDuplicado[]>(this.url + '/possiveis-duplicados', entrada);
+  }
+
+  cadastrar(entrada: CadastroLocal) {
+    return this.http.post<LocalResposta>(this.url, entrada);
   }
 
   detalhes(id: number) {

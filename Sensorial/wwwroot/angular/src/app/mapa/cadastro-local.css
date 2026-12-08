@@ -1,0 +1,33 @@
+.cadastro-painel { display: grid; gap: var(--space-3); }
+.passo-cadastro, .ajuda-cadastro, #status-cep:not(.field-error) { color: var(--muted); }
+.passo-cadastro { font-size: .85rem; font-weight: 650; }
+.cadastro-painel .notice { margin: 0; }
+.cancelar-cadastro { justify-self: start; }
+.campo-cep, .acoes-cadastro { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.campo-cep input { flex: 1 1 7rem; width: auto; min-width: 0; }
+.campo-cep button, .acoes-cadastro button { flex: 1 1 auto; padding-inline: var(--space-3); }
+#status-cep { font-size: .875rem; }
+textarea {
+  width: 100%; padding: var(--space-2) var(--space-3); resize: vertical; font: inherit; color: var(--ink);
+  border: 1px solid var(--outline); border-radius: var(--radius); background: var(--white);
+}
+.resumo-cadastro { margin: 0; display: grid; gap: var(--space-2); }
+.resumo-cadastro dt { font-weight: 650; }
+.resumo-cadastro dd { margin: 0; overflow-wrap: anywhere; }
+.candidatos-cadastro { background: var(--panel); padding: var(--space-3); border-radius: var(--radius); }
+.candidatos-cadastro h3 { font-size: 1rem; margin: 0 0 var(--space-1); }
+.candidatos-cadastro p { color: var(--muted); font-size: .875rem; }
+.candidatos-cadastro ul { padding: 0; list-style: none; margin: var(--space-2) 0; }
+.candidatos-cadastro li + li { margin-top: var(--space-1); }
+.candidato {
+  display: grid; min-height: 2.75rem; width: 100%; text-align: start; gap: var(--space-1);
+  border: 1px solid var(--divider); border-radius: var(--radius); background: var(--white);
+  color: var(--ink); padding: var(--space-2); overflow-wrap: anywhere;
+}
+.candidato:hover { border-color: var(--mineral); }
+.candidato span { font-size: .875rem; color: var(--muted); }
+.confirmar-distinto { display: flex; min-height: 2.75rem; align-items: center; gap: var(--space-2); cursor: pointer; }
+.confirmar-distinto input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--mineral); }
+.campos-cadastro { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--space-3); }
+
+.ir-mapa { display: inline-flex; align-items: center; min-height: 2.75rem; width: fit-content; }

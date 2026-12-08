@@ -1,0 +1,126 @@
+<article aria-labelledby="titulo-cadastro-local" class="cadastro-painel">
+  <p class="passo-cadastro">Etapa {{ rascunho.etapa() }} de 3</p>
+  <h2 id="titulo-cadastro-local" tabindex="-1">
+    {{ rascunho.etapa() === 1 ? 'Selecione a localização' : rascunho.etapa() === 2 ? 'Informações do local' : 'Revise o cadastro' }}
+  </h2>
+
+  @if (erro()) {
+    <p class="error-notice" role="alert" id="erro-cadastro-local" tabindex="-1">{{ erro() }}</p>
+  }
+
+  @switch (rascunho.etapa()) {
+    @case (1) {
+      @if (mapaDisponivel()) {
+        <p class="ajuda-cadastro">Escolha um ponto no mapa. Pelo teclado, mova o mapa e use o botão «Usar centro do mapa».</p>
+        <a class="ir-mapa" href="#mapa-selecao">Ir ao mapa</a>
+        @if (rascunho.ponto()) {
+          <p class="notice" role="status">Posição selecionada. O marcador dourado indica o ponto escolhido.</p>
+        }
+        <button type="button" class="primary" (click)="avancarLocalizacao()" [disabled]="!rascunho.ponto()">Confirmar posição</button>
+      } @else {
+        <p class="ajuda-cadastro" role="status">A seleção de localização precisa do mapa. Aguarde o carregamento ou tente novamente no painel do mapa.</p>
+      }
+    }
+    @case (2) {
+      <form [formGroup]="form" (ngSubmit)="revisar()">
+        <fieldset class="campos-cadastro" [disabled]="!!ocupacao()">
+        <div class="field">
+          <label for="novo-nome">Nome do local</label>
+          <input id="novo-nome" formControlName="nome" required maxlength="150"
+            [attr.aria-invalid]="form.controls.nome.touched && form.controls.nome.invalid" [attr.aria-describedby]="form.controls.nome.touched && form.controls.nome.invalid ? 'erro-nome-local' : null">
+          @if (form.controls.nome.touched && form.controls.nome.invalid) { <p id="erro-nome-local" class="field-error">Informe o nome do local.</p> }
+        </div>
+        <div class="field">
+          <label for="novo-tipo">Tipo</label>
+          <select id="novo-tipo" formControlName="tipo" required
+            [attr.aria-invalid]="form.controls.tipo.touched && form.controls.tipo.invalid" [attr.aria-describedby]="form.controls.tipo.touched && form.controls.tipo.invalid ? 'erro-tipo-local' : null">
+            <option value="">Selecione</option>
+            <option value="Estabelecimento">Estabelecimento</option>
+            <option value="PontoSensorial">Ponto sensorial</option>
+          </select>
+          @if (form.controls.tipo.touched && form.controls.tipo.invalid) { <p id="erro-tipo-local" class="field-error">Selecione o tipo.</p> }
+        </div>
+        <div class="field">
+          <label for="nova-categoria">Categoria</label>
+          <select id="nova-categoria" formControlName="categoria" required
+            [attr.aria-invalid]="form.controls.categoria.touched && form.controls.categoria.invalid" [attr.aria-describedby]="form.controls.categoria.touched && form.controls.categoria.invalid ? 'erro-categoria-local' : null">
+            <option value="">Selecione</option>
+            @for (categoria of categorias; track categoria) { <option [value]="categoria">{{ categoria }}</option> }
+          </select>
+          @if (form.controls.categoria.touched && form.controls.categoria.invalid) { <p id="erro-categoria-local" class="field-error">Selecione a categoria.</p> }
+        </div>
+        <div class="field">
+          <label for="novo-cep">CEP <span class="optional">opcional</span></label>
+          <div class="campo-cep">
+            <input id="novo-cep" formControlName="cep" inputmode="numeric" maxlength="20" aria-describedby="status-cep"
+              [attr.aria-invalid]="cepFora() || (form.controls.cep.touched && form.controls.cep.invalid)">
+            <button class="secondary" type="button" (click)="consultarCep()" [disabled]="buscandoCep() || !!ocupacao()">Consultar CEP</button>
+          </div>
+          <p id="status-cep" role="status" [class.field-error]="cepFora() || (form.controls.cep.touched && form.controls.cep.invalid)">
+            {{ buscandoCep() ? 'Consultando CEP…' : mensagemCep() || (form.controls.cep.touched && form.controls.cep.invalid ? 'O CEP precisa ter oito dígitos.' : '') }}
+          </p>
+        </div>
+        <div class="field">
+          <label for="novo-endereco">Endereço <span class="optional">opcional</span></label>
+          <input id="novo-endereco" formControlName="endereco" maxlength="250">
+        </div>
+        <div class="field">
+          <label for="novo-numero">Número <span class="optional">opcional</span></label>
+          <input id="novo-numero" formControlName="numero" maxlength="20">
+        </div>
+        <div class="field">
+          <label for="nova-descricao">Descrição <span class="optional">opcional</span></label>
+          <textarea id="nova-descricao" formControlName="descricao" maxlength="500" rows="3"></textarea>
+        </div>
+        </fieldset>
+        <div class="acoes-cadastro">
+          <button type="button" class="secondary" [disabled]="!!ocupacao()" (click)="voltar(1)">Ajustar posição</button>
+          <button class="primary" type="submit" [disabled]="!!ocupacao() || buscandoCep() || cepFora()">
+            {{ ocupacao() === 'verificando' ? 'Verificando…' : 'Revisar cadastro' }}
+          </button>
+        </div>
+      </form>
+    }
+    @case (3) {
+      @let dados = form.getRawValue();
+      <dl class="resumo-cadastro">
+        <div><dt>Nome</dt><dd>{{ dados.nome }}</dd></div>
+        <div><dt>Tipo</dt><dd>{{ dados.tipo === 'PontoSensorial' ? 'Ponto sensorial' : 'Estabelecimento' }}</dd></div>
+        <div><dt>Categoria</dt><dd>{{ dados.categoria }}</dd></div>
+        @if (dados.endereco) { <div><dt>Endereço</dt><dd>{{ dados.endereco }}</dd></div> }
+        @if (dados.numero) { <div><dt>Número</dt><dd>{{ dados.numero }}</dd></div> }
+        @if (dados.cep) { <div><dt>CEP</dt><dd>{{ dados.cep }}</dd></div> }
+        @if (dados.descricao) { <div><dt>Descrição</dt><dd>{{ dados.descricao }}</dd></div> }
+        <div><dt>Localização</dt><dd>Marcador dourado no mapa</dd></div>
+      </dl>
+      @if (candidatos().length) {
+        <section class="candidatos-cadastro" aria-labelledby="titulo-candidatos">
+          <h3 id="titulo-candidatos">Possíveis locais duplicados</h3>
+          <p>Confira se um destes locais já corresponde ao que você quer cadastrar.</p>
+          <ul>
+            @for (local of candidatos(); track local.id) {
+              <li>
+                <button type="button" class="candidato" [disabled]="!!ocupacao()" (click)="existenteEscolhido.emit(local.id)">
+                  <strong>{{ local.nome }}</strong>
+                  <span>{{ local.categoria }} · {{ local.distanciaMetros | number:'1.0-1' }} m</span>
+                  @if (local.bairro || local.endereco) { <span>{{ local.bairro }}{{ local.bairro && local.endereco ? ' · ' : '' }}{{ local.endereco }}</span> }
+                </button>
+              </li>
+            }
+          </ul>
+          <label class="confirmar-distinto">
+            <input type="checkbox" [checked]="distinto()" [disabled]="!!ocupacao()" (change)="distinto.set($any($event.target).checked)">
+            <span>Confirmei que se trata de outro local.</span>
+          </label>
+        </section>
+      }
+      <div class="acoes-cadastro">
+        <button type="button" class="secondary" (click)="voltar(2)" [disabled]="!!ocupacao()">Editar dados</button>
+        <button type="button" class="primary" (click)="gravar()" [disabled]="!!ocupacao() || (candidatos().length > 0 && !distinto())">
+          {{ ocupacao() === 'gravando' ? 'Cadastrando…' : 'Confirmar cadastro' }}
+        </button>
+      </div>
+    }
+  }
+  <button type="button" class="text-button cancelar-cadastro" [disabled]="!!ocupacao()" (click)="cancelado.emit()">Cancelar cadastro</button>
+</article>

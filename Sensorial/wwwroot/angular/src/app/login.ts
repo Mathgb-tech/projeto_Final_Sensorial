@@ -1,10 +1,11 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, requestError } from './auth';
 import { AuthLayout } from './auth-layout';
+import { INTENCAO_CADASTRO } from './auth-destino';
 import { focusFirstError, passwordBytes } from './forms';
 
 @Component({
@@ -17,6 +18,9 @@ import { focusFirstError, passwordBytes } from './forms';
       </header>
       @if (registered) {
         <p class="notice" role="status">Conta criada. Entre com seu e-mail e senha.</p>
+      }
+      @if (retomarCadastro) {
+        <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar o cadastro do local.' : 'Entre para cadastrar um novo local no mapa.' }}</p>
       }
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="field">
@@ -58,6 +62,8 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
+  readonly retomarCadastro = inject(ActivatedRoute).snapshot.queryParamMap.get('acao') === INTENCAO_CADASTRO;
+  readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
   readonly registered = this.router.currentNavigation()?.extras.state?.['registered'] === true;
   readonly form = this.fb.group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
@@ -80,7 +86,8 @@ export class LoginPage {
     const { email, password } = this.form.getRawValue();
     this.pending.set(true);
     this.auth.login(email.trim(), password).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
-      next: () => void this.router.navigate(['/']),
+      next: () => void this.router.navigate(['/'], this.retomarCadastro
+        ? { queryParams: { acao: INTENCAO_CADASTRO } } : undefined),
       error: error => this.error.set(requestError(error)),
     });
   }

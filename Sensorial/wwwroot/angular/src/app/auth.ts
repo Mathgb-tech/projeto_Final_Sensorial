@@ -1,8 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, tap, throwError } from 'rxjs';
 import { environment } from '../environments/environment';
+import { destinoProtegido, INTENCAO_CADASTRO } from './auth-destino';
 
 export const profiles = [
   ['NaoInformado', 'Prefiro não informar'],
@@ -68,15 +70,20 @@ export const authGuard: CanActivateFn = () =>
   inject(AuthService).token() ? true : inject(Router).createUrlTree(['/login']);
 
 export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!request.url.startsWith(environment.apiUrl + '/usuarios/')) return next(request);
+  const destino = destinoProtegido(request.url, request.method, environment.apiUrl, inject(DOCUMENT).baseURI);
+  if (!destino) return next(request);
   const auth = inject(AuthService);
   const router = inject(Router);
   const token = auth.token();
   const authorized = token ? request.clone({ setHeaders: { Authorization: 'Bearer ' + token } }) : request;
   return next(authorized).pipe(catchError(error => {
-    if (error instanceof HttpErrorResponse && error.status === 401 && auth.token() === token) {
-      auth.logout();
-      void router.navigate(['/login']);
+    if (error instanceof HttpErrorResponse && error.status === 401) {
+      const tokenAtual = auth.token();
+      if (tokenAtual === token || tokenAtual === null) {
+        auth.logout();
+        void router.navigate(['/login'], destino === 'cadastro'
+          ? { queryParams: { acao: INTENCAO_CADASTRO }, state: { sessaoExpirada: true } } : undefined);
+      }
     }
     return throwError(() => error);
   }));

@@ -81,3 +81,6 @@
   .account-link, .account-button { padding-inline: var(--space-2); }
   .explore-search, .explore-results { padding: var(--space-4); }
 }
+.novo-local { width: 100%; margin-bottom: var(--space-4); }
+.novo-local span { margin-right: var(--space-1); }
+.cadastro-contexto { color: var(--mineral-deep); font-weight: 650; }

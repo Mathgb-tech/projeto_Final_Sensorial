@@ -1,13 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../auth';
+import { INTENCAO_CADASTRO } from '../auth-destino';
+import { CadastroLocalPainel } from './cadastro-local';
+import { RascunhoLocal } from './rascunho-local';
 import { LocaisApi } from './locais-api';
 import { CampoPesquisa, CATEGORIAS, FiltroLocais, Limites, LocalResposta,
-  REGIAO_INICIAL, ResultadoLocais, TAMANHO_PESQUISA, unicosPorId } from './locais-dados';
+  MAX_PAGINAS, REGIAO_INICIAL, ResultadoLocais, TAMANHO_PAGINA, TAMANHO_PESQUISA, unicosPorId } from './locais-dados';
 import { MapaCanvas } from './mapa-canvas';
 
 interface Consulta {
@@ -17,13 +20,15 @@ interface Consulta {
 }
 
 @Component({
-  imports: [FormsModule, RouterLink, MapaCanvas],
+  imports: [FormsModule, RouterLink, MapaCanvas, CadastroLocalPainel],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
 })
 export class MapaPage {
   protected readonly auth = inject(AuthService);
   private readonly api = inject(LocaisApi);
+  private readonly router = inject(Router);
+  protected readonly rascunho = inject(RascunhoLocal);
   private readonly mapa = viewChild(MapaCanvas);
   private readonly consultas = new Subject<Consulta | null>();
   private readonly detalhes = new Subject<number | null>();
@@ -44,6 +49,16 @@ export class MapaPage {
   readonly selecionado = signal<number | null>(null);
   readonly local = signal<LocalResposta | null>(null);
   readonly erroDetalhe = signal('');
+  readonly cadastrando = signal(false);
+  readonly mapaDisponivel = signal(false);
+  readonly sucessoCadastro = signal('');
+  private readonly recemCadastrado = signal<LocalResposta | null>(null);
+
+  readonly pontosMapa = computed(() => {
+    const novo = this.recemCadastrado();
+    if (!novo || this.selecionado() !== novo.id) return this.locais();
+    return unicosPorId([novo, ...this.locais()]).slice(0, TAMANHO_PAGINA * MAX_PAGINAS);
+  });
 
   constructor() {
     this.consultas.pipe(
@@ -73,9 +88,64 @@ export class MapaPage {
     ).subscribe(({ local, erro }) => {
       this.local.set(local);
       this.erroDetalhe.set(erro);
+      if (local && !this.locais().some(item => item.id === local.id))
+        this.mapa()?.centralizar(local.latitude, local.longitude);
     });
 
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('acao') === INTENCAO_CADASTRO)
+      this.iniciarCadastro();
     this.atualizar();
+  }
+
+  iniciarCadastro(): void {
+    if (!this.auth.token()) {
+      void this.router.navigate(['/login'], { queryParams: { acao: INTENCAO_CADASTRO } });
+      return;
+    }
+
+    this.fecharDetalhe(false);
+    this.sucessoCadastro.set('');
+    this.cadastrando.set(true);
+    requestAnimationFrame(() => document.getElementById('titulo-cadastro-local')?.focus());
+  }
+
+  aoCarregarMapa(pronto: boolean): void {
+    this.mapaDisponivel.set(pronto);
+    const ponto = this.rascunho.ponto();
+    if (pronto && this.cadastrando() && ponto) this.mapa()?.centralizar(ponto.latitude, ponto.longitude);
+  }
+
+  cancelarCadastro(focar = true): void {
+    this.cadastrando.set(false);
+    this.rascunho.limpar();
+    if (this.router.parseUrl(this.router.url).queryParams['acao'] === INTENCAO_CADASTRO)
+      void this.router.navigate(['/'], { replaceUrl: true });
+    if (focar) requestAnimationFrame(() => document.getElementById('cadastrar-local')?.focus());
+  }
+
+  usarLocalExistente(id: number): void {
+    this.cancelarCadastro(false);
+    this.selecionar(id);
+  }
+
+  cadastroConcluido(local: LocalResposta): void {
+    const tinhaFiltros = !!(this.pesquisa() || this.categoria());
+    this.cancelarCadastro(false);
+    this.pesquisa.set(null);
+    this.categoria.set('');
+    this.texto.set('');
+    this.locais.set([]);
+    this.detalhes.next(null);
+    this.erroDetalhe.set('');
+    this.recemCadastrado.set(local);
+    this.selecionado.set(local.id);
+    this.local.set(local);
+    this.sucessoCadastro.set(tinhaFiltros
+      ? 'Local cadastrado. A busca e os filtros foram limpos para exibi-lo no mapa.'
+      : 'Local cadastrado com sucesso.');
+    this.mapa()?.centralizar(local.latitude, local.longitude);
+    this.atualizar();
+    requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
 
   buscar(): void {
@@ -145,6 +215,7 @@ export class MapaPage {
   }
 
   sair(): void {
+    if (this.cadastrando()) this.cancelarCadastro(false);
     this.auth.logout();
     requestAnimationFrame(() => document.getElementById('entrar-mapa')?.focus());
   }

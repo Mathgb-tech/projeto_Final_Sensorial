@@ -9,7 +9,7 @@
 | POST /api/locais/possiveis-duplicados | JWT | Lista de candidatos ativos ou lista vazia |
 | POST /api/locais | JWT | 201 com o local e cabeçalho Location, ou 409 com candidatos |
 
-Entradas inválidas retornam 400. Cadastros gravam `COMUNIDADE`, autoria do JWT, data de cadastro e data de atualização. Origem, identificadores OSM, autoria e bairro não fazem parte da entrada de cadastro. Em locais com autoria nula, o vínculo continua opcional no banco. O identificador do autor não é público. A API ainda não oferece edição, então a data de atualização é inicializada no cadastro.
+Entradas inválidas retornam 400. Nas duas rotas POST, pontos fora da cobertura de bairros retornam 400 com `errors.localizacao`. Cadastros gravam `COMUNIDADE`, autoria do JWT, data de cadastro e data de atualização. Origem, identificadores OSM, autoria e bairro não fazem parte da entrada de cadastro. Em locais com autoria nula, o vínculo continua opcional no banco. O identificador do autor não é público. A API ainda não oferece edição, então a data de atualização é inicializada no cadastro.
 
 ### Pesquisa e região
 
@@ -60,7 +60,7 @@ Para cadastrar um local realmente distinto após revisar os candidatos, repita o
 
 Alimentação, Comércio, Saúde, Educação, Lazer, Cultura, Hospedagem e Outros são a referência para o futuro mapeamento dos dados OSM. A API continua aceitando as classificações existentes.
 
-O serviço identifica bairros pelo GeoJSON do IBGE durante o cadastro. Fora dos polígonos conhecidos, o cadastro comunitário retorna o bairro e o código nulos. O limite municipal oficial, o mapa, ViaCEP e avaliações seguem planejados. A base OSM pode ser analisada offline com o [importador manual](importador.md). Avaliações usarão o ID interno para qualquer origem, preservarão os critérios de cada estímulo e manterão médias independentes calculadas sobre avaliações ativas e válidas.
+O serviço identifica bairros pelo GeoJSON do IBGE durante o cadastro. Fora dos polígonos conhecidos, novos cadastros são rejeitados pela [cobertura provisória](cadastro-colaborativo.md#cobertura-provisória). A malha municipal oficial e as avaliações seguem pendentes. O [cadastro colaborativo](cadastro-colaborativo.md) usa o mapa e o ViaCEP como auxílio de endereço. A base OSM pode ser analisada offline com o [importador manual](importador.md). Avaliações usarão o ID interno para qualquer origem, preservarão os critérios de cada estímulo e manterão médias independentes calculadas sobre avaliações ativas e válidas.
 
 ## Esquema no Supabase
 

@@ -28,3 +28,8 @@
 @media (max-width: 38rem) {
   .location-message { top: 4.5rem; left: var(--space-3); right: 4rem; max-width: calc(100% - 5rem); padding: var(--space-2); }
 }
+.pick-tools {
+  position: absolute; inset-inline: 0; bottom: 3.5rem;
+  display: flex; justify-content: center; pointer-events: none;
+}
+.pick-tools button { pointer-events: auto; box-shadow: 0 2px 8px #1b292820; }

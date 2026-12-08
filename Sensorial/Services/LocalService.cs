@@ -11,9 +11,13 @@ public class LocalService(LocalRepository locais, TimeProvider relogio, Geografi
     public async Task<IReadOnlyList<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct) =>
         await locais.ListarAsync(filtro, ct);
 
-    public Task<IReadOnlyList<PossivelDuplicado>> ConsultarDuplicadosAsync(ConsultaDuplicidade entrada, CancellationToken ct) =>
-        VerificarAsync(entrada.Nome, entrada.Categoria, Arredondar(entrada.Latitude!.Value),
-            Arredondar(entrada.Longitude!.Value), ct);
+    public Task<IReadOnlyList<PossivelDuplicado>> ConsultarDuplicadosAsync(ConsultaDuplicidade entrada, CancellationToken ct)
+    {
+        var latitude = Arredondar(entrada.Latitude!.Value);
+        var longitude = Arredondar(entrada.Longitude!.Value);
+        IdentificarBairroObrigatorio(latitude, longitude);
+        return VerificarAsync(entrada.Nome, entrada.Categoria, latitude, longitude, ct);
+    }
 
     public async Task<(LocalResposta? Local, IReadOnlyList<PossivelDuplicado> Candidatos)> CadastrarAsync(
         CadastroLocal entrada, int usuarioId, CancellationToken ct)
@@ -36,9 +40,9 @@ public class LocalService(LocalRepository locais, TimeProvider relogio, Geografi
             DataAtualizacao = agora
         };
 
-        var bairro = geografia.Identificar(local.Latitude, local.Longitude);
-        local.CodigoBairro = bairro?.Codigo;
-        local.Bairro = bairro?.Nome;
+        var bairro = IdentificarBairroObrigatorio(local.Latitude, local.Longitude);
+        local.CodigoBairro = bairro.Codigo;
+        local.Bairro = bairro.Nome;
 
         var candidatos = await locais.CadastrarAsync(local,
             token => VerificarAsync(local.Nome, local.Categoria, local.Latitude, local.Longitude, token),
@@ -64,6 +68,11 @@ public class LocalService(LocalRepository locais, TimeProvider relogio, Geografi
             .ToArray();
     }
 
+    private BairroIdentificado IdentificarBairroObrigatorio(decimal latitude, decimal longitude) =>
+        geografia.Identificar(latitude, longitude) ?? throw new LocalForaAreaException();
+
     private static decimal Arredondar(decimal valor) => decimal.Round(valor, 6, MidpointRounding.AwayFromZero);
     private static string? TextoOpcional(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 }
+
+public sealed class LocalForaAreaException : Exception;

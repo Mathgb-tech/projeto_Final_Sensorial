@@ -4,7 +4,7 @@ using Sensorial.Repositories;
 
 namespace Sensorial.Services;
 
-public class LocalService(LocalRepository locais, TimeProvider relogio)
+public class LocalService(LocalRepository locais, TimeProvider relogio, GeografiaSalvador geografia)
 {
     public Task<LocalResposta?> BuscarAsync(int id, CancellationToken ct) => locais.BuscarAsync(id, ct);
 
@@ -35,6 +35,10 @@ public class LocalService(LocalRepository locais, TimeProvider relogio)
             DataCadastro = agora,
             DataAtualizacao = agora
         };
+
+        var bairro = geografia.Identificar(local.Latitude, local.Longitude);
+        local.CodigoBairro = bairro?.Codigo;
+        local.Bairro = bairro?.Nome;
 
         var candidatos = await locais.CadastrarAsync(local,
             token => VerificarAsync(local.Nome, local.Categoria, local.Latitude, local.Longitude, token),

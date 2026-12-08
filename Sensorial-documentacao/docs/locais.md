@@ -24,7 +24,7 @@ GET /api/locais?bairro=Pituba&categoria=Alimentação&cep=40020-000
 GET /api/locais?minLat=-13.1&maxLat=-12.9&minLng=-38.6&maxLng=-38.3&limite=100&pagina=1
 ```
 
-Os limites de região servem ao futuro carregamento do mapa. A API atual valida o intervalo numérico, mas ainda não verifica pertencimento a Salvador ou identifica bairros.
+Os limites de região servem ao futuro carregamento do mapa. A API verifica os intervalos numéricos. A identificação de bairros durante o cadastro usa polígonos e a validação do município completo segue pendente.
 
 ### Duplicidades
 
@@ -60,7 +60,7 @@ Para cadastrar um local realmente distinto após revisar os candidatos, repita o
 
 Alimentação, Comércio, Saúde, Educação, Lazer, Cultura, Hospedagem e Outros são a referência para o futuro mapeamento dos dados OSM. A API continua aceitando as classificações existentes.
 
-MapTiler, validação territorial, GeoJSON de bairros, ViaCEP, Overpass, importação e avaliações ficam para etapas posteriores. O bairro pode permanecer nulo. Avaliações usarão o ID interno para qualquer origem, preservarão os critérios de cada estímulo e manterão médias independentes calculadas sobre avaliações ativas e válidas.
+O serviço identifica bairros pelo GeoJSON do IBGE durante o cadastro. Fora dos polígonos conhecidos, o cadastro comunitário retorna o bairro e o código nulos. O limite municipal oficial, o mapa, ViaCEP e avaliações seguem planejados. A base OSM pode ser analisada offline com o [importador manual](importador.md). Avaliações usarão o ID interno para qualquer origem, preservarão os critérios de cada estímulo e manterão médias independentes calculadas sobre avaliações ativas e válidas.
 
 ## Esquema no Supabase
 

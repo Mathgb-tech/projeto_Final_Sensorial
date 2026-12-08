@@ -3,9 +3,10 @@ using System.Text;
 
 namespace Sensorial.Services;
 
-internal static class DuplicidadeLocal
+public static class DuplicidadeLocal
 {
     public const double RaioMetros = 50;
+    public const string BloqueioCadastroSql = "SELECT pg_advisory_xact_lock(197001, 1)";
     private const double RaioTerrestreMetros = 6_371_008.8;
     private const double RadianosPorGrau = Math.PI / 180;
 

@@ -22,11 +22,18 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.*" />
+    <PackageReference Include="NetTopologySuite" Version="2.6.0" />
+    <PackageReference Include="NetTopologySuite.IO.GeoJSON" Version="4.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.*" />
   </ItemGroup>
 
   <ItemGroup>
     <Folder Include="Data\GeoJson\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data/GeoJson/salvador_bairros.geojson" LogicalName="Sensorial.Bairros.geojson" />
+    <None Update="Data/GeoJson/salvador_estabelecimentos.geojson" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
 </Project>

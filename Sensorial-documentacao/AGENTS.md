@@ -15,3 +15,5 @@ Leia README.md, docs/requisitos.md, docs/regras-de-negocio.md, docs/arquitetura.
 
 - Consulte docs/locais.md antes de alterar a API de locais. Use bounds somente para consulta, nunca para validar o território de Salvador. A validação definitiva e a identificação de bairros dependem dos polígonos do IBGE no back-end.
 - Preserve a procedência, a atribuição ODbL e o identificador interno estável dos locais importados. Cadastros públicos gravam origem COMUNIDADE e obtêm a autoria do JWT. Preserve registros antigos com autoria nula.
+
+- Consulte docs/importador.md para trabalhar com os GeoJSON. Preserve as bases originais. O importador é um console manual e separado do Render. Use somente o dry-run em tarefas de desenvolvimento. A execução de importações reais requer autorização expressa.

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Sensorial.Data;
 using Sensorial.DTOs;
 using Sensorial.Models;
+using Sensorial.Services;
 
 namespace Sensorial.Repositories;
 
@@ -93,7 +94,7 @@ public class LocalRepository(AppDbContext db)
         await using var transacao = db.Database.IsNpgsql()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct) : null;
         if (transacao is not null)
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(197001, 1)", ct);
+            await db.Database.ExecuteSqlRawAsync(DuplicidadeLocal.BloqueioCadastroSql, ct);
 
         var candidatos = await verificar(ct);
         if (candidatos.Count > 0 && !confirmarLocalDistinto)

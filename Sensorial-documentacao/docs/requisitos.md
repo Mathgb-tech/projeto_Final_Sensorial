@@ -14,7 +14,7 @@
 | RF10 | Validação territorial de Salvador e identificação de bairro no back-end a partir de polígonos do IBGE. |
 | RF11 | Consulta e complementação de endereço via ViaCEP. |
 
-A API de locais contempla a pesquisa, os limites de região e a verificação de duplicidades. A seleção e visualização pelo mapa, a validação territorial, a descoberta de bairro, a importação OSM, a consulta ViaCEP e as avaliações estão planejadas. Consulte o [guia de locais](locais.md).
+A API de locais contempla a pesquisa, os limites de região e a verificação de duplicidades. A identificação de bairros e o importador manual de GeoJSON OSM estão implementados. A seleção e a visualização pelo mapa, a validação completa do território, a consulta ViaCEP e as avaliações estão planejadas. Consulte o [guia de locais](locais.md).
 
 ## Fora do MVP (se houver tempo / versões futuras)
 Filtros sensoriais, resumo estatístico ampliado, geocodificação externa, avaliações por período, favoritos, denúncias, síntese de comentários por IA, mapas de calor, recomendações personalizadas, rotas adaptadas. O perfil cadastrado prepara o sistema para recomendações futuras; não implementar o algoritmo agora.

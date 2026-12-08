@@ -40,6 +40,7 @@ Importe o mesmo repositório e use:
 | Build Command | `npm run build` |
 | Output Directory | `dist/sensorial/browser`, relativa ao Root Directory |
 | Variável `API_BASE_URL` | Origem HTTPS pública do Render, por exemplo `https://sensorial-api.onrender.com` |
+| Variável `MAPTILER_API_KEY` | Chave pública do MapTiler para o mapa, com domínios autorizados no MapTiler Cloud. |
 
 Configure `API_BASE_URL` no escopo **Production**. Configure também em **Preview** se quiser gerar builds nessa modalidade. Informe a origem sem o sufixo `/api`. O build adiciona o sufixo e incorpora a URL pública ao JavaScript. Após mudar a URL, gere um novo deploy. A Vercel precisa somente dessa URL pública. Chaves JWT e credenciais do banco ficam no Render.
 
@@ -65,3 +66,5 @@ npm start
 Abra `http://localhost:4200/login`. O build de desenvolvimento chama `https://localhost:7201/api`. O Swagger local fica em `https://localhost:7201/swagger`.
 
 Para compilar o front-end de produção localmente, execute `API_BASE_URL=https://seu-backend.onrender.com npm run build` na pasta Angular, substituindo a origem pelo endereço real.
+
+Os detalhes da configuração do mapa estão no [guia do MapTiler](mapa.md).

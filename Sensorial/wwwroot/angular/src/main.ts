@@ -26,11 +26,11 @@ bootstrapApplication(App, {
   providers: [
     provideHttpClient(withInterceptors([jwtInterceptor])),
     provideRouter([
-      { path: '', pathMatch: 'full', redirectTo: 'login' },
+      { path: '', pathMatch: 'full', loadComponent: () => import('./app/mapa/mapa-page').then(m => m.MapaPage), title: 'Mapa de Salvador · Sensorial' },
       { path: 'login', component: LoginPage, title: 'Entrar · Sensorial' },
       { path: 'cadastro', component: RegistrationPage, title: 'Criar conta · Sensorial' },
       { path: 'meu-perfil', component: ProfilePage, canActivate: [authGuard], title: 'Meu perfil · Sensorial' },
-      { path: '**', redirectTo: 'login' },
+      { path: '**', redirectTo: '' },
     ]),
   ],
 }).catch(console.error);

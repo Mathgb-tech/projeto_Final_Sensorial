@@ -80,7 +80,7 @@ export class LoginPage {
     const { email, password } = this.form.getRawValue();
     this.pending.set(true);
     this.auth.login(email.trim(), password).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
-      next: () => void this.router.navigate(['/meu-perfil']),
+      next: () => void this.router.navigate(['/']),
       error: error => this.error.set(requestError(error)),
     });
   }

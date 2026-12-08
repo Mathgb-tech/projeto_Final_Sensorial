@@ -1,0 +1,127 @@
+<header class="explore-header">
+  <a class="explore-brand" routerLink="/" aria-label="Sensorial, mapa">
+    <img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="380" height="120">
+  </a>
+  <nav class="account-links" aria-label="Conta">
+    @if (auth.token()) {
+      <a class="account-link" routerLink="/meu-perfil">Meu perfil</a>
+      <button class="secondary account-button" type="button" (click)="sair()">Sair</button>
+    } @else {
+      <a class="account-link" id="entrar-mapa" routerLink="/login">Entrar</a>
+      <a class="primary account-button" routerLink="/cadastro">Criar conta</a>
+    }
+  </nav>
+</header>
+
+<main id="conteudo" tabindex="-1" class="explore-layout">
+  <section class="explore-search" aria-labelledby="titulo-mapa">
+    <div class="explore-title">
+      <h1 id="titulo-mapa">Explore Salvador</h1>
+      <p>Encontre estabelecimentos e pontos sensoriais pelo mapa ou pela pesquisa.</p>
+    </div>
+
+    <form class="search-form" (ngSubmit)="buscar()">
+      <div class="search-fields">
+        <div class="field">
+          <label for="tipo-busca">Pesquisar por</label>
+          <select id="tipo-busca" name="campo" [ngModel]="campo()" (ngModelChange)="campo.set($event)">
+            <option value="nome">Nome</option>
+            <option value="cep">CEP</option>
+            <option value="bairro">Bairro</option>
+            <option value="endereco">Endereço</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="busca-local">{{ campo() === 'nome' ? 'Nome do local' : campo() === 'cep' ? 'CEP' : campo() === 'bairro' ? 'Bairro' : 'Endereço' }}</label>
+          <input id="busca-local" name="pesquisa" type="search" autocomplete="off"
+            [attr.inputmode]="campo() === 'cep' ? 'numeric' : null" [attr.maxlength]="campo() === 'cep' ? 20 : campo() === 'endereco' ? 250 : 150"
+            [ngModel]="texto()" (ngModelChange)="texto.set($event)">
+        </div>
+      </div>
+      <button class="primary search-button" type="submit">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>
+        </svg>
+        Buscar locais
+      </button>
+      @if (pesquisa()) {
+        <button class="text-button clear-search" type="button" (click)="limpar()">Limpar pesquisa</button>
+      }
+    </form>
+
+    <div class="field category-filter">
+      <label for="categoria-local">Categoria</label>
+      <select id="categoria-local" name="categoria" [ngModel]="categoria()" (ngModelChange)="filtrar($event)">
+        <option value="">Todas</option>
+        @for (opcao of categorias; track opcao) { <option [value]="opcao">{{ opcao }}</option> }
+      </select>
+    </div>
+  </section>
+
+  <section class="explore-map" aria-label="Mapa e localização">
+    <app-mapa-canvas [locais]="locais()" [selecionado]="selecionado()"
+      (limitesAlterados)="atualizarLimites($event)" (movimentoIniciado)="moverMapa()"
+      (localSelecionado)="selecionar($event)" />
+  </section>
+
+  <section class="explore-results" [attr.aria-labelledby]="selecionado() !== null ? 'titulo-detalhe' : 'titulo-resultados'">
+    @if (selecionado() !== null) {
+      <article class="local-detail">
+        <button class="text-button back-results" type="button" (click)="fecharDetalhe()">← Voltar aos resultados</button>
+        <h2 id="titulo-detalhe" tabindex="-1">{{ local()?.nome ?? 'Detalhes do local' }}</h2>
+        @if (local(); as dados) {
+          <p class="local-category">{{ dados.categoria }} <span aria-hidden="true">·</span> {{ dados.tipo === 'PontoSensorial' ? 'Ponto sensorial' : 'Estabelecimento' }}</p>
+          <dl class="detail-fields">
+            <div><dt>Bairro</dt><dd>{{ dados.bairro || 'Não informado' }}</dd></div>
+            <div><dt>Endereço</dt><dd>{{ dados.endereco || 'Não informado' }}{{ dados.numero ? ', ' + dados.numero : '' }}</dd></div>
+            @if (dados.cep) { <div><dt>CEP</dt><dd>{{ dados.cep }}</dd></div> }
+          </dl>
+          @if (dados.descricao) { <p class="local-description">{{ dados.descricao }}</p> }
+          <div class="sensory-state">
+            <h3>Informações sensoriais</h3>
+            <p>Ainda não estão disponíveis para consulta.</p>
+          </div>
+        } @else if (erroDetalhe()) {
+          <p class="error-notice" role="alert">{{ erroDetalhe() }}</p>
+          <button class="secondary" type="button" (click)="carregarDetalhe()">Tentar novamente</button>
+        } @else {
+          <p class="results-state" role="status">Carregando detalhes…</p>
+        }
+      </article>
+    } @else {
+      <header class="results-heading">
+        <h2 id="titulo-resultados" tabindex="-1">{{ pesquisa() ? 'Resultados da pesquisa' : 'Locais na região' }}</h2>
+        @if (locais().length && (!erro() || pesquisa())) { <span class="result-total">{{ locais().length }} {{ locais().length === 1 ? 'local' : 'locais' }}</span> }
+      </header>
+      @if (pesquisa(); as busca) { <p class="search-term">Pesquisa por “{{ busca.texto }}” em Salvador</p> }
+      @if (carregando()) {
+        <p class="results-state" role="status">Carregando locais…</p>
+      } @else if (erro()) {
+        <p class="error-notice" role="alert">{{ erro() }}</p>
+        <button class="secondary" type="button" (click)="tentarNovamente()">Tentar novamente</button>
+      } @else if (!locais().length) {
+        <p class="results-state" role="status">{{ pesquisa() ? 'Nenhum local encontrado. Tente outro termo ou categoria.' : 'Nenhum local nesta região. Afaste o mapa ou ajuste o filtro.' }}</p>
+      } @else if (incompleto()) {
+        <p class="map-limit" role="status">Há mais locais nesta área. Aproxime o mapa para refinar os resultados.</p>
+      }
+      <ul class="local-list">
+        @for (item of locais(); track item.id) {
+          <li>
+            <button [id]="'resultado-' + item.id" type="button" class="local-result" (click)="selecionar(item.id)">
+              <span class="result-icon" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65">
+                  <path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>
+                </svg>
+              </span>
+              <span class="result-text"><strong>{{ item.nome }}</strong><span>{{ item.categoria }}{{ item.bairro ? ' · ' + item.bairro : '' }}</span></span>
+              <span class="result-arrow" aria-hidden="true">›</span>
+            </button>
+          </li>
+        }
+      </ul>
+      @if (maisDisponivel() && !erro()) {
+        <button type="button" class="secondary more-results" (click)="mais()" [disabled]="carregando()">Carregar mais locais</button>
+      }
+    }
+  </section>
+</main>

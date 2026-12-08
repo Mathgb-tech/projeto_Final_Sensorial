@@ -1,0 +1,78 @@
+import type { FeatureCollection, Point } from 'geojson';
+import { EMPTY, expand, map, Observable, reduce } from 'rxjs';
+
+export interface LocalResposta {
+  id: number;
+  nome: string;
+  tipo: 'Estabelecimento' | 'PontoSensorial';
+  categoria: string;
+  endereco: string | null;
+  latitude: number;
+  longitude: number;
+  dataCadastro: string;
+  origem: 'OPENSTREETMAP' | 'COMUNIDADE';
+  osmId: number | null;
+  osmTipo: 'node' | 'way' | 'relation' | null;
+  codigoBairro: string | null;
+  bairro: string | null;
+  cep: string | null;
+  numero: string | null;
+  cidade: string;
+  uf: string;
+  descricao: string | null;
+  dataAtualizacao: string;
+}
+
+export interface Limites {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}
+
+export type CampoPesquisa = 'nome' | 'cep' | 'bairro' | 'endereco';
+export type FiltroLocais = Partial<Record<CampoPesquisa | 'categoria' | 'tipo', string>> & Partial<Limites>;
+export type ResultadoLocais = { locais: LocalResposta[]; incompleto: boolean };
+export type PontosLocais = FeatureCollection<Point, { id: number }>;
+
+export const CATEGORIAS = ['Alimentação', 'Comércio', 'Saúde', 'Educação', 'Lazer', 'Cultura', 'Hospedagem', 'Outros'];
+export const SALVADOR = { latitude: -12.975, longitude: -38.47, zoom: 12.2 };
+export const NAVEGACAO: Limites = { minLat: -13.095, maxLat: -12.72, minLng: -38.76, maxLng: -38.26 };
+export const REGIAO_INICIAL: Limites = { minLat: -13.02, maxLat: -12.93, minLng: -38.53, maxLng: -38.41 };
+export const TAMANHO_PESQUISA = 50;
+export const TAMANHO_PAGINA = 200;
+export const MAX_PAGINAS = 3;
+
+export function estaNaArea(latitude: number, longitude: number): boolean {
+  return latitude >= NAVEGACAO.minLat && latitude <= NAVEGACAO.maxLat &&
+    longitude >= NAVEGACAO.minLng && longitude <= NAVEGACAO.maxLng;
+}
+
+export function geoJson(locais: readonly LocalResposta[]): PontosLocais {
+  return {
+    type: 'FeatureCollection',
+    features: locais.map(local => ({
+      type: 'Feature', id: local.id, properties: { id: local.id },
+      geometry: { type: 'Point', coordinates: [local.longitude, local.latitude] },
+    })),
+  };
+}
+
+export function unicosPorId(locais: readonly LocalResposta[]): LocalResposta[] {
+  return [...new Map(locais.map(local => [local.id, local])).values()];
+}
+
+export function carregarPaginas(
+  carregar: (pagina: number) => Observable<LocalResposta[]>,
+): Observable<ResultadoLocais> {
+  return carregar(1).pipe(
+    map(locais => ({ locais, pagina: 1 })),
+    expand(({ locais, pagina }) => locais.length < TAMANHO_PAGINA || pagina >= MAX_PAGINAS
+      ? EMPTY : carregar(pagina + 1).pipe(map(proximos => ({ locais: proximos, pagina: pagina + 1 })))),
+    reduce((resultado: ResultadoLocais, { locais, pagina }) => ({
+      locais: [...resultado.locais, ...locais],
+      incompleto: pagina === MAX_PAGINAS && locais.length === TAMANHO_PAGINA,
+    }), { locais: [], incompleto: false }),
+    map(resultado => ({ ...resultado, locais: unicosPorId(resultado.locais) })),
+  );
+}

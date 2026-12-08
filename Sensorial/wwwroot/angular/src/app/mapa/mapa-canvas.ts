@@ -1,0 +1,267 @@
+import { AfterViewInit, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import type { GeoJSONSource, Map as MapaSdk } from '@maptiler/sdk';
+import { environment } from '../../environments/environment';
+import { estaNaArea, geoJson, Limites, LocalResposta, NAVEGACAO, SALVADOR } from './locais-dados';
+
+const FONTE = 'sensorial-locais';
+const GRUPO = 'sensorial-grupos';
+const CONTAGEM = 'sensorial-contagem';
+const PONTO = 'sensorial-pontos';
+
+@Component({
+  selector: 'app-mapa-canvas',
+  template: `
+    <div #canvas class="canvas" aria-label="Mapa interativo de Salvador"></div>
+    @if (pronto()) {
+      <div class="map-tools">
+        <button type="button" class="map-action location" (click)="localizar()" [disabled]="localizando()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>
+          </svg>
+          {{ localizando() ? 'Localizando…' : 'Minha localização' }}
+        </button>
+        <div class="zoom-controls" aria-label="Zoom do mapa" role="group">
+          <button type="button" class="map-action" aria-label="Aproximar mapa" (click)="zoom(1)">+</button>
+          <button type="button" class="map-action" aria-label="Afastar mapa" (click)="zoom(-1)">−</button>
+        </div>
+      </div>
+      @if (mensagemLocalizacao()) {
+        <p class="location-message" role="status">{{ mensagemLocalizacao() }}</p>
+      }
+    } @else {
+      <div class="map-status">
+        <div class="map-status-card">
+          <img src="sensorial-logo-mark-mineral.svg" width="64" height="64" alt="">
+          @if (erro()) {
+            <h2>Mapa indisponível</h2>
+            <p role="status">{{ erro() }}</p>
+            @if (temChave) { <button type="button" class="secondary" (click)="iniciar()">Tentar carregar o mapa</button> }
+          } @else {
+            <p role="status">Carregando mapa de Salvador…</p>
+          }
+        </div>
+      </div>
+    }
+  `,
+  styleUrl: './mapa-canvas.css',
+})
+export class MapaCanvas implements AfterViewInit {
+  private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
+  private mapa?: MapaSdk;
+  private tentativa = 0;
+  private temporizador?: ReturnType<typeof setTimeout>;
+  private readonly destroy = inject(DestroyRef);
+
+  readonly locais = input.required<readonly LocalResposta[]>();
+  readonly selecionado = input<number | null>(null);
+  readonly limitesAlterados = output<Limites>();
+  readonly movimentoIniciado = output<void>();
+  readonly localSelecionado = output<number>();
+  readonly temChave = !!environment.maptilerApiKey;
+  readonly pronto = signal(false);
+  readonly erro = signal('');
+  readonly localizando = signal(false);
+  readonly mensagemLocalizacao = signal('');
+
+  constructor() {
+    effect(() => {
+      const dados = geoJson(this.locais());
+      if (this.pronto()) this.mapa?.getSource<GeoJSONSource>(FONTE)?.setData(dados);
+    });
+    effect(() => {
+      const id = this.selecionado();
+      if (this.pronto()) {
+        this.mapa?.setPaintProperty(PONTO, 'circle-radius', [
+          'case', ['==', ['get', 'id'], id ?? -1], 9, 6,
+        ]);
+      }
+    });
+    this.destroy.onDestroy(() => {
+      this.tentativa++;
+      this.liberar();
+    });
+  }
+
+  ngAfterViewInit(): void {
+    void this.iniciar();
+  }
+
+  async iniciar(): Promise<void> {
+    const tentativa = ++this.tentativa;
+    this.liberar();
+    this.pronto.set(false);
+    this.erro.set('');
+    this.localizando.set(false);
+    this.mensagemLocalizacao.set('');
+    if (!this.temChave) {
+      this.erro.set('A chave do MapTiler ainda não foi configurada. Você pode pesquisar e consultar locais na lista.');
+      return;
+    }
+
+    try {
+      const sdk = await import('@maptiler/sdk');
+      if (tentativa !== this.tentativa) return;
+      sdk.setWorkerUrl(new URL('maptiler/maplibre-gl-worker.mjs', document.baseURI).href);
+      const mapa = new sdk.Map({
+        apiKey: environment.maptilerApiKey,
+        container: this.canvas().nativeElement,
+        style: sdk.MapStyle.STREETS.PASTEL,
+        center: [SALVADOR.longitude, SALVADOR.latitude],
+        zoom: SALVADOR.zoom,
+        minZoom: 10,
+        maxZoom: 19,
+        maxBounds: [[NAVEGACAO.minLng, NAVEGACAO.minLat], [NAVEGACAO.maxLng, NAVEGACAO.maxLat]],
+        renderWorldCopies: false,
+        maptilerLogo: true,
+        navigationControl: false,
+        geolocateControl: false,
+        geolocate: false,
+        dragRotate: false,
+        touchPitch: false,
+        attributionControl: { compact: false },
+      });
+      this.mapa = mapa;
+      mapa.touchZoomRotate.disableRotation();
+      mapa.getCanvas().setAttribute('aria-label', 'Mapa de Salvador. Os locais também estão disponíveis na lista.');
+      this.temporizador = setTimeout(() => {
+        if (!this.pronto()) this.falhar('O mapa demorou para carregar. Você pode tentar novamente ou usar a lista.');
+      }, 18_000);
+      mapa.on('error', evento => {
+        if (tentativa !== this.tentativa) return;
+        const erro = evento.error as Error & { status?: number };
+        if (erro?.status === 401 || erro?.status === 403 || /API key|unauthorized|forbidden/i.test(erro?.message ?? '')) {
+          this.falhar('O MapTiler recusou a chave. Verifique a chave e os domínios autorizados.');
+        } else if (erro?.message?.startsWith('Worker failed to load')) {
+          this.falhar('Não foi possível carregar os recursos do mapa. Você pode continuar pela lista.');
+        }
+      });
+      mapa.once('load', () => {
+        if (tentativa !== this.tentativa) return;
+        try {
+          this.instalarCamadas(mapa);
+          clearTimeout(this.temporizador);
+          this.pronto.set(true);
+          this.emitirLimites(mapa);
+          mapa.on('movestart', () => this.movimentoIniciado.emit());
+          mapa.on('moveend', () => this.emitirLimites(mapa));
+        } catch {
+          this.falhar('Não foi possível desenhar o mapa. Você pode tentar novamente ou usar a lista.');
+        }
+      });
+    } catch {
+      if (tentativa === this.tentativa)
+        this.falhar('Não foi possível iniciar o mapa. Você pode tentar novamente ou usar a lista.');
+    }
+  }
+
+  centralizar(latitude: number, longitude: number, zoom = 16): void {
+    this.mover({ center: [longitude, latitude], zoom });
+  }
+
+  zoom(delta: number): void {
+    if (this.mapa) this.mover({ zoom: this.mapa.getZoom() + delta });
+  }
+
+  localizar(): void {
+    this.mensagemLocalizacao.set('');
+    if (!navigator.geolocation) {
+      this.mensagemLocalizacao.set('Este navegador não oferece acesso à localização.');
+      return;
+    }
+
+    const tentativa = this.tentativa;
+    this.localizando.set(true);
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (tentativa !== this.tentativa) return;
+      this.localizando.set(false);
+      if (!estaNaArea(coords.latitude, coords.longitude)) {
+        this.centralizar(SALVADOR.latitude, SALVADOR.longitude, SALVADOR.zoom);
+        this.mensagemLocalizacao.set('Sua localização está fora da área de navegação do mapa de Salvador.');
+        return;
+      }
+      this.centralizar(coords.latitude, coords.longitude);
+      this.mensagemLocalizacao.set('Mapa centralizado na sua localização.');
+    }, erro => {
+      if (tentativa !== this.tentativa) return;
+      this.localizando.set(false);
+      this.mensagemLocalizacao.set(erro.code === 1 ? 'Permissão de localização negada. O mapa continua disponível.'
+        : erro.code === 3 ? 'A localização demorou para responder. Tente novamente.'
+        : 'Sua localização está indisponível no momento.');
+    }, { timeout: 10_000, maximumAge: 0 });
+  }
+
+  private mover(opcoes: { center?: [number, number]; zoom: number }): void {
+    if (!this.pronto() || !this.mapa) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.mapa.jumpTo(opcoes);
+    else this.mapa.easeTo({ ...opcoes, duration: 300 });
+  }
+
+  private instalarCamadas(mapa: MapaSdk): void {
+    for (const camada of mapa.getStyle().layers) {
+      if (/^poi(?:[ _-]|$)/i.test(camada.id) ||
+        ('source-layer' in camada && camada['source-layer'] === 'poi')) {
+        mapa.setLayoutProperty(camada.id, 'visibility', 'none');
+      }
+    }
+
+    mapa.addSource(FONTE, { type: 'geojson', data: geoJson(this.locais()), cluster: true,
+      clusterRadius: 42, clusterMaxZoom: 15 });
+    mapa.addLayer({
+      id: GRUPO, type: 'circle', source: FONTE, filter: ['has', 'point_count'],
+      paint: { 'circle-color': '#286660', 'circle-radius': ['step', ['get', 'point_count'], 16, 25, 20, 100, 25],
+        'circle-stroke-color': '#f4f7f5', 'circle-stroke-width': 2 },
+    });
+    if (mapa.getStyle().glyphs) {
+      mapa.addLayer({
+        id: CONTAGEM, type: 'symbol', source: FONTE, filter: ['has', 'point_count'],
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-allow-overlap': true },
+        paint: { 'text-color': '#ffffff' },
+      });
+    }
+    mapa.addLayer({
+      id: PONTO, type: 'circle', source: FONTE, filter: ['!', ['has', 'point_count']],
+      paint: { 'circle-color': '#286660', 'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' },
+    });
+    mapa.on('click', PONTO, evento => {
+      const id = evento.features?.[0]?.properties?.['id'];
+      if (typeof id === 'number') this.localSelecionado.emit(id);
+    });
+    mapa.on('click', GRUPO, evento => {
+      const grupo = evento.features?.[0];
+      const id = grupo?.properties?.['cluster_id'];
+      if (typeof id !== 'number' || grupo?.geometry.type !== 'Point') return;
+      const [longitude, latitude] = grupo.geometry.coordinates;
+      void mapa.getSource<GeoJSONSource>(FONTE)?.getClusterExpansionZoom(id)
+        .then(zoom => { if (this.mapa === mapa) this.centralizar(latitude, longitude, zoom); })
+        .catch(() => { if (this.mapa === mapa) this.zoom(1); });
+    });
+    for (const camada of [PONTO, GRUPO]) {
+      mapa.on('mouseenter', camada, () => { mapa.getCanvas().style.cursor = 'pointer'; });
+      mapa.on('mouseleave', camada, () => { mapa.getCanvas().style.cursor = ''; });
+    }
+  }
+
+  private emitirLimites(mapa: MapaSdk): void {
+    const limites = mapa.getBounds();
+    this.limitesAlterados.emit({
+      minLat: Math.max(-90, limites.getSouth()), maxLat: Math.min(90, limites.getNorth()),
+      minLng: Math.max(-180, limites.getWest()), maxLng: Math.min(180, limites.getEast()),
+    });
+  }
+
+  private falhar(mensagem: string): void {
+    if (this.pronto() && this.mapa) this.emitirLimites(this.mapa);
+    this.tentativa++;
+    this.pronto.set(false);
+    this.localizando.set(false);
+    this.erro.set(mensagem);
+    this.liberar();
+  }
+
+  private liberar(): void {
+    clearTimeout(this.temporizador);
+    // Remove o mapa, seus eventos e os workers associados.
+    this.mapa?.remove();
+    this.mapa = undefined;
+  }
+}

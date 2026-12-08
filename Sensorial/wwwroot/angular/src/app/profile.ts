@@ -1,9 +1,10 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService, requestError } from './auth';
 
 @Component({
+  imports: [RouterLink],
   template: `
     <main id="conteudo" tabindex="-1" class="profile-page">
       <div>
@@ -17,6 +18,7 @@ import { AuthService, requestError } from './auth';
           <p role="status">Carregando seu perfil…</p>
         }
         <button class="primary" type="button" (click)="logout()">Sair da conta</button>
+        <p><a routerLink="/">Voltar ao mapa</a></p>
       </div>
     </main>
   `,
@@ -36,6 +38,6 @@ export class ProfilePage {
 
   logout(): void {
     this.auth.logout();
-    void this.router.navigate(['/login']);
+    void this.router.navigate(['/']);
   }
 }

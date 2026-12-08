@@ -11,7 +11,7 @@ Schema public; tabelas usuarios, locais, avaliacoes. Identidades inteiras, campo
 
 ## Arquitetura geográfica
 
-- **MapTiler SDK JS** renderizará o mapa no Angular e fornecerá os limites da região visível para a API. O usuário selecionará a posição dos cadastros no próprio mapa.
+- **MapTiler SDK JS** renderiza o mapa no Angular e fornece os limites da região visível para a API. O usuário selecionará a posição dos cadastros no próprio mapa.
 - **GeoJSON do IBGE** fornece os polígonos usados na identificação de bairros no back-end. A validação definitiva de Salvador exige uma base municipal oficial separada. Os limites retangulares do endpoint servem para consulta, e a validação territorial será feita por polígonos em etapa futura.
 - **OpenStreetMap e Overpass API** foram a fonte e o meio de extração da base inicial. O importador manual lê o GeoJSON versionado e preserva tipo/ID OSM, atribuição e procedência, manter os dados importados distinguíveis dos comunitários e observar a ODbL. Atualizações por tipo/ID OSM manterão o ID interno e as avaliações existentes.
 - **ViaCEP** complementará endereços em etapa posterior. A pesquisa atual usa o CEP armazenado em PostgreSQL.
@@ -22,4 +22,4 @@ Locais das duas origens compartilham o mesmo identificador interno e poderão re
 
 Implementados: cadastro e autenticação JWT, perfil privado, interface inicial Angular, API de locais comunitários, listagem e pesquisa de locais ativos, consulta paginada por região e detecção de possíveis duplicidades. A verificação do esquema local no Supabase é pré-requisito para publicar esta versão. Veja o [guia de locais](locais.md).
 
-A identificação de bairros no cadastro e o importador manual em .NET 10 estão implementados. Mapa, validação territorial completa, ViaCEP e avaliações continuam planejados. Consulte o [guia do importador](importador.md). O endpoint de saúde verifica o processo. Nenhum teste automatizado deve usar o banco remoto por padrão.
+A identificação de bairros no cadastro e o importador manual em .NET 10 estão implementados. O mapa público já oferece consulta e pesquisa. O cadastro pelo mapa, a validação territorial completa, o ViaCEP e as avaliações continuam planejados. Consulte o [guia do importador](importador.md). O endpoint de saúde verifica o processo. Nenhum teste automatizado deve usar o banco remoto por padrão.

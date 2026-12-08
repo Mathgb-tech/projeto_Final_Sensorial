@@ -14,8 +14,11 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "assets": [{ "glob": "**/*", "input": "public" }],
-            "styles": ["src/styles.css"],
+            "assets": [
+              { "glob": "**/*", "input": "public" },
+              { "glob": "maplibre-gl-worker.mjs", "input": "node_modules/@maptiler/sdk/dist/bundler", "output": "maptiler" }
+            ],
+            "styles": ["node_modules/@maptiler/sdk/dist/maptiler-sdk.css", "src/styles.css"],
             "outputPath": "dist/sensorial"
           },
           "configurations": {

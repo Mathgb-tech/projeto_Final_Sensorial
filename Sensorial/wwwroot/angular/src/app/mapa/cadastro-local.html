@@ -27,25 +27,27 @@
         <div class="field">
           <label for="novo-nome">Nome do local</label>
           <input id="novo-nome" formControlName="nome" required maxlength="150"
-            [attr.aria-invalid]="form.controls.nome.touched && form.controls.nome.invalid">
-          @if (form.controls.nome.touched && form.controls.nome.invalid) { <p class="field-error">Informe o nome do local.</p> }
+            [attr.aria-invalid]="form.controls.nome.touched && form.controls.nome.invalid" [attr.aria-describedby]="form.controls.nome.touched && form.controls.nome.invalid ? 'erro-nome-local' : null">
+          @if (form.controls.nome.touched && form.controls.nome.invalid) { <p id="erro-nome-local" class="field-error">Informe o nome do local.</p> }
         </div>
         <div class="field">
           <label for="novo-tipo">Tipo</label>
-          <select id="novo-tipo" formControlName="tipo" required>
+          <select id="novo-tipo" formControlName="tipo" required
+            [attr.aria-invalid]="form.controls.tipo.touched && form.controls.tipo.invalid" [attr.aria-describedby]="form.controls.tipo.touched && form.controls.tipo.invalid ? 'erro-tipo-local' : null">
             <option value="">Selecione</option>
             <option value="Estabelecimento">Estabelecimento</option>
             <option value="PontoSensorial">Ponto sensorial</option>
           </select>
-          @if (form.controls.tipo.touched && form.controls.tipo.invalid) { <p class="field-error">Selecione o tipo.</p> }
+          @if (form.controls.tipo.touched && form.controls.tipo.invalid) { <p id="erro-tipo-local" class="field-error">Selecione o tipo.</p> }
         </div>
         <div class="field">
           <label for="nova-categoria">Categoria</label>
-          <select id="nova-categoria" formControlName="categoria" required>
+          <select id="nova-categoria" formControlName="categoria" required
+            [attr.aria-invalid]="form.controls.categoria.touched && form.controls.categoria.invalid" [attr.aria-describedby]="form.controls.categoria.touched && form.controls.categoria.invalid ? 'erro-categoria-local' : null">
             <option value="">Selecione</option>
             @for (categoria of categorias; track categoria) { <option [value]="categoria">{{ categoria }}</option> }
           </select>
-          @if (form.controls.categoria.touched && form.controls.categoria.invalid) { <p class="field-error">Selecione a categoria.</p> }
+          @if (form.controls.categoria.touched && form.controls.categoria.invalid) { <p id="erro-categoria-local" class="field-error">Selecione a categoria.</p> }
         </div>
         <div class="field">
           <label for="novo-cep">CEP <span class="optional">opcional</span></label>

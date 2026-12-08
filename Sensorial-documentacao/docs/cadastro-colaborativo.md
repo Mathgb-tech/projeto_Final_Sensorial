@@ -12,7 +12,7 @@ Após o 201, a interface remove o marcador temporário, centraliza a vista, abre
 
 A base atual tem os polígonos do IBGE para bairros conhecidos, sem uma malha municipal oficial separada. Por enquanto, **POST /api/locais** e **POST /api/locais/possiveis-duplicados** só aceitam coordenadas cobertas pelos polígonos de bairros, inclusive suas bordas. Fora da cobertura retornam **400**, com a mensagem em `errors.localizacao`. Isso é uma restrição conservadora e pode rejeitar pontos que estejam dentro do município, mas fora dos polígonos disponíveis. A malha municipal oficial deve futuramente validar o território de forma independente da identificação do bairro.
 
-A validação ocorre na API e não altera locais existentes, inclusive registros com bairro nulo. A transação de prevenção de duplicidade, a origem comunitária e a autoria pelo sub do JWT continuam no servidor.
+A API valida o ponto selecionado antes de arredondar para as seis casas decimais do banco. A validação não altera locais existentes, inclusive registros com bairro nulo. A transação de prevenção de duplicidade, a origem comunitária e a autoria pelo sub do JWT continuam no servidor.
 
 ## Pendência de avaliações
 

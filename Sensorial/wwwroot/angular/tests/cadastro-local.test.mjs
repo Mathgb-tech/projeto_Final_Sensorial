@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { destinoProtegido } from '../src/app/auth-destino.ts';
-import { cepDeSalvador, normalizarCep } from '../src/app/mapa/cep.ts';
+import { cepDeSalvador, normalizarCep, situacaoViaCep } from '../src/app/mapa/cep.ts';
 
 const api = 'https://sensorial-api.example/api';
 const pagina = 'https://sensorial.example/';
@@ -34,4 +34,13 @@ test('ViaCEP recebe somente oito dígitos e distingue o município e a UF', () =
   assert.equal(cepDeSalvador({ localidade: ' Salvador ', uf: 'ba' }), true);
   assert.equal(cepDeSalvador({ localidade: 'Lauro de Freitas', uf: 'BA' }), false);
   assert.equal(cepDeSalvador({ localidade: 'Salvador', uf: 'SP' }), false);
+});
+
+test('ViaCEP distingue inexistente, resposta incompleta e CEP de outro município', () => {
+  assert.equal(situacaoViaCep({ erro: true }), 'nao-encontrado');
+  assert.equal(situacaoViaCep({ erro: 'true' }), 'nao-encontrado');
+  assert.equal(situacaoViaCep(null), 'incompleto');
+  assert.equal(situacaoViaCep({ localidade: 'Salvador' }), 'incompleto');
+  assert.equal(situacaoViaCep({ localidade: 'Camaçari', uf: 'BA' }), 'fora');
+  assert.equal(situacaoViaCep({ localidade: 'Salvador', uf: 'BA' }), 'salvador');
 });

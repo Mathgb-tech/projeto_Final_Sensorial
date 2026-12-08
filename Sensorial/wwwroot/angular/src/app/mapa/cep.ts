@@ -14,3 +14,10 @@ export function normalizarCep(valor: string): string | null {
 export function cepDeSalvador(endereco: EnderecoViaCep): boolean {
   return endereco.localidade?.trim().toLowerCase() === 'salvador' && endereco.uf?.trim().toUpperCase() === 'BA';
 }
+
+export function situacaoViaCep(endereco: EnderecoViaCep | null): 'nao-encontrado' | 'incompleto' | 'fora' | 'salvador' {
+  if (endereco?.erro === true || endereco?.erro === 'true') return 'nao-encontrado';
+  if (typeof endereco?.localidade !== 'string' || typeof endereco.uf !== 'string'
+      || !endereco.localidade.trim() || !endereco.uf.trim()) return 'incompleto';
+  return cepDeSalvador(endereco) ? 'salvador' : 'fora';
+}

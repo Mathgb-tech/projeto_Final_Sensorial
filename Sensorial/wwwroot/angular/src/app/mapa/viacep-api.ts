@@ -8,6 +8,6 @@ export class ViaCepApi {
   private readonly http = inject(HttpClient);
 
   consultar(cep: string) {
-    return this.http.get<EnderecoViaCep>('https://viacep.com.br/ws/' + cep + '/json/', { timeout: 8000 });
+    return this.http.get<EnderecoViaCep | null>('https://viacep.com.br/ws/' + cep + '/json/', { timeout: 8000 });
   }
 }

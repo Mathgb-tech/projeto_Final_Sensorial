@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Sensorial.Data;
 using Sensorial.Models;
@@ -155,6 +157,57 @@ public class LocaisTests
             "?nome=PRA%C3%87A&tipo=PontoSensorial&categoria=DESCANSO" +
             "&latitudeMin=-13.006687&latitudeMax=-13.005&longitudeMin=-38.526&longitudeMax=-38.524521");
         Assert.Equal(dentro.Id, Assert.Single(busca!).Id);
+    }
+
+    [Fact]
+    public async Task AceitaBordaIBGEAntesDeArredondarEConservaOsLocaisImportados()
+    {
+        using var geojson = new StringReader("""
+            {"type":"FeatureCollection","features":[{"type":"Feature","properties":{"CD_BAIRRO":"001","NM_BAIRRO":"Bairro teste"},
+            "geometry":{"type":"Polygon","coordinates":[[[-38.4999998,-13.2],[-38.4,-13.2],
+            [-38.4,-12.9],[-38.4999998,-12.9],[-38.4999998,-13.2]]]}}]}
+            """);
+        var geografia = GeografiaSalvador.Carregar(geojson);
+        using var app = new ApiDeTeste();
+        using var teste = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<GeografiaSalvador>();
+            services.AddSingleton(geografia);
+        }));
+        using var client = teste.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var token = teste.Services.GetRequiredService<JwtService>().Gerar(1);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+
+        using var scope = teste.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var osm = new Local
+        {
+            Nome = "Padaria Teste", Tipo = Estabelecimento, Categoria = "Alimentação", Endereco = "Rua fictícia",
+            Origem = "OPENSTREETMAP", OsmTipo = "way", OsmId = 321, Latitude = -13, Longitude = -38.4999m
+        };
+        db.Locais.Add(osm);
+        await db.SaveChangesAsync();
+
+        const decimal borda = -38.4999998m;
+        var consulta = new ConsultaDuplicidade(osm.Nome, osm.Categoria, -13, borda);
+        Assert.Equal(osm.Id, Assert.Single((await (await client.PostAsJsonAsync(Url + "/possiveis-duplicados", consulta))
+            .Content.ReadFromJsonAsync<PossivelDuplicado[]>())!).Id);
+        using var conflito = await client.PostAsJsonAsync(Url,
+            new CadastroLocal(osm.Nome, osm.Tipo, osm.Categoria, null, -13, borda));
+        Assert.Equal(HttpStatusCode.Conflict, conflito.StatusCode);
+        var novo = await Cadastrar(client, new CadastroLocal(osm.Nome, osm.Tipo, osm.Categoria, null,
+            -13, borda, ConfirmarLocalDistinto: true));
+
+        Assert.Equal("001", novo.CodigoBairro);
+        Assert.Equal("Bairro teste", novo.Bairro);
+        Assert.Equal(-38.5m, novo.Longitude);
+        var importado = await db.Locais.AsNoTracking().SingleAsync(l => l.Id == osm.Id);
+        Assert.Equal("OPENSTREETMAP", importado.Origem);
+        Assert.Equal("way", importado.OsmTipo);
+        Assert.Equal(321L, importado.OsmId);
+        Assert.Equal("Rua fictícia", importado.Endereco);
+        Assert.Null(importado.UsuarioId);
+        Assert.True(importado.Ativo);
     }
 
     [Theory]

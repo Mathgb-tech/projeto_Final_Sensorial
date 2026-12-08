@@ -7,11 +7,12 @@ import { Router } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
 import { AuthService } from '../auth';
 import { INTENCAO_CADASTRO } from '../auth-destino';
+import { focusFirstError } from '../forms';
 import { LocaisApi } from './locais-api';
 import { CadastroLocal, CATEGORIAS, ConflitoLocal, LocalResposta, PossivelDuplicado } from './locais-dados';
 import { RascunhoLocal } from './rascunho-local';
 import { ViaCepApi } from './viacep-api';
-import { cepDeSalvador, normalizarCep } from './cep';
+import { normalizarCep, situacaoViaCep } from './cep';
 
 @Component({
   selector: 'app-cadastro-local',
@@ -99,17 +100,18 @@ export class CadastroLocalPainel {
     ).subscribe({
       next: resposta => {
         this.cepVerificado = cep;
-        if (resposta.erro === true || resposta.erro === 'true') {
+        const situacao = situacaoViaCep(resposta);
+        if (situacao === 'nao-encontrado') {
           this.mensagemCep.set('CEP não encontrado. Você pode preencher o endereço manualmente.');
-        } else if (!resposta.localidade || !resposta.uf) {
+        } else if (situacao === 'incompleto') {
           this.mensagemCep.set('O ViaCEP retornou um endereço incompleto. Você pode preenchê-lo manualmente.');
-        } else if (!cepDeSalvador(resposta)) {
+        } else if (situacao === 'fora') {
           this.cepFora.set(true);
           this.mensagemCep.set('Este CEP pertence a outro município. Corrija ou remova o CEP para continuar.');
           return;
         } else {
-          const logradouro = resposta.logradouro?.trim() ?? '';
-          const bairro = resposta.bairro?.trim();
+          const logradouro = typeof resposta?.logradouro === 'string' ? resposta.logradouro.trim() : '';
+          const bairro = typeof resposta?.bairro === 'string' ? resposta.bairro.trim() : '';
           if (logradouro && this.form.controls.endereco.value === enderecoAnterior
               && (!aposConsulta || !enderecoAnterior.trim())) {
             this.form.controls.endereco.setValue(logradouro);
@@ -130,7 +132,10 @@ export class CadastroLocalPainel {
   revisar(): void {
     if (this.ocupacao() || this.buscandoCep()) return;
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.cepFora()) return;
+    if (this.form.invalid || this.cepFora()) {
+      focusFirstError();
+      return;
+    }
     const textoCep = this.form.controls.cep.value;
     if (textoCep && this.cepVerificado !== normalizarCep(textoCep)) {
       this.consultarCep(() => this.verificarDuplicados());

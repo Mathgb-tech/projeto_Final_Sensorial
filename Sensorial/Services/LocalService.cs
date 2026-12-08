@@ -13,15 +13,18 @@ public class LocalService(LocalRepository locais, TimeProvider relogio, Geografi
 
     public Task<IReadOnlyList<PossivelDuplicado>> ConsultarDuplicadosAsync(ConsultaDuplicidade entrada, CancellationToken ct)
     {
-        var latitude = Arredondar(entrada.Latitude!.Value);
-        var longitude = Arredondar(entrada.Longitude!.Value);
+        var latitude = entrada.Latitude!.Value;
+        var longitude = entrada.Longitude!.Value;
         IdentificarBairroObrigatorio(latitude, longitude);
-        return VerificarAsync(entrada.Nome, entrada.Categoria, latitude, longitude, ct);
+        return VerificarAsync(entrada.Nome, entrada.Categoria, Arredondar(latitude), Arredondar(longitude), ct);
     }
 
     public async Task<(LocalResposta? Local, IReadOnlyList<PossivelDuplicado> Candidatos)> CadastrarAsync(
         CadastroLocal entrada, int usuarioId, CancellationToken ct)
     {
+        var latitude = entrada.Latitude!.Value;
+        var longitude = entrada.Longitude!.Value;
+        var bairro = IdentificarBairroObrigatorio(latitude, longitude);
         var agora = relogio.GetUtcNow().UtcDateTime;
         var local = new Local
         {
@@ -29,8 +32,10 @@ public class LocalService(LocalRepository locais, TimeProvider relogio, Geografi
             Tipo = entrada.Tipo,
             Categoria = entrada.Categoria.Trim(),
             Endereco = TextoOpcional(entrada.Endereco),
-            Latitude = Arredondar(entrada.Latitude!.Value),
-            Longitude = Arredondar(entrada.Longitude!.Value),
+            Latitude = Arredondar(latitude),
+            Longitude = Arredondar(longitude),
+            CodigoBairro = bairro.Codigo,
+            Bairro = bairro.Nome,
             Origem = "COMUNIDADE",
             UsuarioId = usuarioId,
             Cep = entrada.Cep is null ? null : CepLocal.Normalizar(entrada.Cep),
@@ -39,10 +44,6 @@ public class LocalService(LocalRepository locais, TimeProvider relogio, Geografi
             DataCadastro = agora,
             DataAtualizacao = agora
         };
-
-        var bairro = IdentificarBairroObrigatorio(local.Latitude, local.Longitude);
-        local.CodigoBairro = bairro.Codigo;
-        local.Bairro = bairro.Nome;
 
         var candidatos = await locais.CadastrarAsync(local,
             token => VerificarAsync(local.Nome, local.Categoria, local.Latitude, local.Longitude, token),

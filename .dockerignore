@@ -1,5 +1,7 @@
 .git
 Sensorial.Tests
+Sensorial.Importer
+Sensorial/Data/GeoJson/salvador_estabelecimentos.geojson
 Sensorial/wwwroot/angular
 **/bin
 **/obj

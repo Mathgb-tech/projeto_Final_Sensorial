@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Sensorial/Sensorial.csproj" />
   <Project Path="Sensorial.Tests/Sensorial.Tests.csproj" />
+  <Project Path="Sensorial.Importer/Sensorial.Importer.csproj" />
 </Solution>

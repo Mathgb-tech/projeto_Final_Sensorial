@@ -47,7 +47,7 @@ public class LocaisController(LocalService locais) : ControllerBase
     [HttpPost]
     [Authorize]
     [EndpointSummary("Cadastra um estabelecimento ou ponto sensorial da comunidade.")]
-    [EndpointDescription("Com JWT, retorna candidatos em caso de possível duplicidade. Para cadastrar um local distinto, envie confirmarLocalDistinto=true.")]
+    [EndpointDescription("Com JWT, retorna candidatos em caso de possível duplicidade. Para cadastrar um local distinto, envie confirmarLocalDistinto=true. Quando a coordenada não pertence a um bairro conhecido, bairro e codigoBairro são nulos.")]
     [ProducesResponseType<LocalResposta>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

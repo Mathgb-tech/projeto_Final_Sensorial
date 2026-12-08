@@ -177,7 +177,7 @@ public class LocaisTests
         var entrada = new
         {
             nome = "Museu Teste", tipo = Estabelecimento, categoria = "Cultura",
-            latitude = -12.98m, longitude = -38.46m, cep = "40.020-000",
+            latitude = 0m, longitude = 0m, cep = "40.020-000",
             origem = "OPENSTREETMAP", usuarioId = 999, osmId = 42, osmTipo = "way",
             codigoBairro = "123", bairro = "Bairro enviado pelo cliente", ativo = false
         };

@@ -25,4 +25,8 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.*" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Data\GeoJson\" />
+  </ItemGroup>
+
 </Project>

@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, requestError } from './auth';
 import { AuthLayout } from './auth-layout';
-import { INTENCAO_CADASTRO } from './auth-destino';
+import { INTENCAO_CADASTRO, intencaoAvaliar, localDaIntencao } from './auth-destino';
 import { focusFirstError, passwordBytes } from './forms';
 
 @Component({
@@ -21,6 +21,9 @@ import { focusFirstError, passwordBytes } from './forms';
       }
       @if (retomarCadastro) {
         <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar o cadastro do local.' : 'Entre para cadastrar um novo local no mapa.' }}</p>
+      }
+      @if (localParaAvaliar !== null) {
+        <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar sua avaliação.' : 'Entre para avaliar o local que você selecionou.' }}</p>
       }
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="field">
@@ -62,7 +65,9 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
-  readonly retomarCadastro = inject(ActivatedRoute).snapshot.queryParamMap.get('acao') === INTENCAO_CADASTRO;
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  readonly retomarCadastro = this.query.get('acao') === INTENCAO_CADASTRO;
+  readonly localParaAvaliar = localDaIntencao(this.query.get('acao'), this.query.get('local'));
   readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
   readonly registered = this.router.currentNavigation()?.extras.state?.['registered'] === true;
   readonly form = this.fb.group({
@@ -86,8 +91,11 @@ export class LoginPage {
     const { email, password } = this.form.getRawValue();
     this.pending.set(true);
     this.auth.login(email.trim(), password).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
-      next: () => void this.router.navigate(['/'], this.retomarCadastro
-        ? { queryParams: { acao: INTENCAO_CADASTRO } } : undefined),
+      next: () => {
+        const queryParams = this.localParaAvaliar !== null ? intencaoAvaliar(this.localParaAvaliar)
+          : this.retomarCadastro ? { acao: INTENCAO_CADASTRO } : undefined;
+        void this.router.navigate(['/'], { queryParams });
+      },
       error: error => this.error.set(requestError(error)),
     });
   }

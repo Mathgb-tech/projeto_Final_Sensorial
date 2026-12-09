@@ -63,9 +63,6 @@
 .detail-fields dt { font-size: .82rem; color: var(--muted); font-weight: 650; }
 .detail-fields dd { margin: 0; overflow-wrap: anywhere; }
 .local-description { white-space: pre-wrap; overflow-wrap: anywhere; }
-.sensory-state { background: var(--panel); padding: var(--space-4); border-radius: var(--radius); margin-top: var(--space-5); }
-.sensory-state h3 { margin: 0 0 var(--space-1); font-size: 1rem; }
-.sensory-state p { font-size: .875rem; color: var(--muted); }
 
 @media (max-width: 56rem) {
   .explore-layout { display: flex; flex-direction: column; height: auto; min-height: 0; gap: var(--space-4); padding-block: var(--space-4); }

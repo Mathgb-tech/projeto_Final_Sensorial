@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { firstValueFrom, Observable, of } from 'rxjs';
-import { carregarPaginas, estaNaArea, geoJson, NAVEGACAO, TAMANHO_PAGINA } from '../src/app/mapa/locais-dados.ts';
+import { carregarPaginas, ContagensLocais, estaNaArea, geoJson, NAVEGACAO, TAMANHO_PAGINA } from '../src/app/mapa/locais-dados.ts';
 
-const local = (id, latitude = -12.975, longitude = -38.47) => ({ id, latitude, longitude });
+const local = (id, latitude = -12.975, longitude = -38.47) => ({ id, latitude, longitude, totalAvaliacoes: 0 });
 const paginaCompleta = inicio => Array.from({ length: TAMANHO_PAGINA }, (_, i) => local(inicio + i));
 
 test('GeoJSON usa longitude, latitude e o identificador interno', () => {
   const pontos = geoJson([local(51)]);
   assert.deepEqual(pontos.features, [{
-    type: 'Feature', id: 51, properties: { id: 51 },
+    type: 'Feature', id: 51, properties: { id: 51, totalAvaliacoes: 0 },
     geometry: { type: 'Point', coordinates: [-38.47, -12.975] },
   }]);
   assert.deepEqual(geoJson([]).features, []);
@@ -51,4 +51,21 @@ test('geolocalização é limitada à área de navegação, incluindo as bordas'
   assert.equal(estaNaArea(-12.975, -38.47), true);
   assert.equal(estaNaArea(NAVEGACAO.maxLat, NAVEGACAO.minLng), true);
   assert.equal(estaNaArea(-23.55, -46.63), false);
+});
+
+test('resposta antiga não restaura a contagem anterior após a primeira ou última avaliação', () => {
+  const contagens = new ContagensLocais();
+  const antesDaPrimeira = contagens.iniciarConsulta();
+  const original = local(51);
+  contagens.registrar(51, 1);
+  const comAvaliacao = contagens.aplicar(original, antesDaPrimeira);
+  assert.equal(geoJson([comAvaliacao]).features[0].properties.totalAvaliacoes, 1);
+  assert.equal(geoJson([original]).features[0].properties.totalAvaliacoes, 0);
+  assert.equal(contagens.aplicar(local(52), antesDaPrimeira).totalAvaliacoes, 0);
+
+  const antesDaUltima = contagens.iniciarConsulta();
+  contagens.registrar(51, 0);
+  assert.equal(geoJson([contagens.aplicar(comAvaliacao, antesDaUltima)]).features[0].properties.totalAvaliacoes, 0);
+  const depoisDaUltima = contagens.iniciarConsulta();
+  assert.equal(contagens.aplicar(comAvaliacao, depoisDaUltima).totalAvaliacoes, 1);
 });

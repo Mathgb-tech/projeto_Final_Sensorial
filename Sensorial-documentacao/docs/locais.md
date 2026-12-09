@@ -62,7 +62,7 @@ Para cadastrar um local realmente distinto após revisar os candidatos, repita o
 
 Alimentação, Comércio, Saúde, Educação, Lazer, Cultura, Hospedagem e Outros são a referência para o futuro mapeamento dos dados OSM. A API continua aceitando as classificações existentes.
 
-O serviço identifica bairros pelo GeoJSON do IBGE durante o cadastro. Fora dos polígonos conhecidos, novos cadastros são rejeitados pela [cobertura provisória](cadastro-colaborativo.md#cobertura-provisória). A malha municipal oficial e a interface de avaliações seguem pendentes. O [cadastro colaborativo](cadastro-colaborativo.md) usa o mapa e o ViaCEP como auxílio de endereço. A base OSM pode ser analisada offline com o [importador manual](importador.md). A [API de avaliações](avaliacoes.md) usa o ID interno para qualquer origem e calcula médias independentes por estímulo.
+O serviço identifica bairros pelo GeoJSON do IBGE durante o cadastro. Fora dos polígonos conhecidos, novos cadastros são rejeitados pela [cobertura provisória](cadastro-colaborativo.md#cobertura-provisória). A malha municipal oficial segue pendente. O [cadastro colaborativo](cadastro-colaborativo.md) usa o mapa e o ViaCEP como auxílio de endereço. A base OSM pode ser analisada offline com o [importador manual](importador.md). A [API de avaliações](avaliacoes.md) usa o ID interno para qualquer origem e calcula médias independentes por estímulo.
 
 ## Esquema no Supabase
 

@@ -1,6 +1,6 @@
 # API de avaliações sensoriais
 
-Locais ativos das duas origens podem receber avaliações pelo seu ID interno. Cada pessoa autenticada pode ter uma avaliação por local. A exclusão remove o registro e seu comentário, e libera um novo cadastro. O módulo de avaliações no Angular permanece planejado.
+Locais ativos das duas origens podem receber avaliações pelo seu ID interno. Cada pessoa autenticada pode ter uma avaliação por local. A exclusão remove o registro e seu comentário, e libera um novo cadastro. O painel de detalhes do mapa já oferece cadastro, edição, exclusão e consulta de avaliações.
 
 | Método e rota | Acesso | Sucesso |
 | --- | --- | --- |
@@ -92,3 +92,29 @@ docker stop sensorial-avaliacoes-pg
 ```
 
 Aguarde o `pg_isready` indicar que o servidor aceita conexões antes de carregar o esquema. Sem `SENSORIAL_TEST_POSTGRES`, o teste de PostgreSQL é ignorado. Ele grava dados fictícios e verifica identidade, unicidade sob concorrência, agregação e contagem.
+
+## Interface no mapa
+
+Ao selecionar um local na lista ou no mapa, o painel abre os dados básicos e consulta em paralelo o perfil sensorial e a primeira página de experiências. A troca de local cancela as consultas anteriores. Cada opinião pública apresenta o nome do autor, o horário da visita, as características informadas e o comentário, se houver. A opção **Carregar mais avaliações** solicita 20 itens. Uma falha no perfil ou na lista de experiências pode ser retentada sem fechar os detalhes do local.
+
+Um local sem avaliações tem mensagem própria. Para locais avaliados, as intensidades aparecem na escala de 1 a 5 com a quantidade de respostas. Características desconhecidas permanecem sem dados. Uma frequência de 0% significa que houve respostas e nenhuma indicou presença. A legenda do mapa descreve a disponibilidade de informação. O marcador preenchido tem um detalhe central, e o marcador neutro tem contorno. O marcador selecionado recebe um contorno maior. Os clusters mantêm a contagem de locais.
+
+**Avaliar este local** abre o login para visitantes e retorna ao ID selecionado. O painel consulta a avaliação própria antes de oferecer publicação ou edição. A autenticação mantém o JWT em memória e o envia apenas aos métodos protegidos na origem da API. Se a sessão expirar durante o preenchimento, o rascunho fica em memória até o retorno pelo login. A restauração exige a mesma conta, o mesmo local e a mesma avaliação, quando existente. A troca de conta e o logout descartam o contexto privado.
+
+O formulário exige uma característica e data e hora da visita. **Não sei informar** envia `null`; **Não** envia `false`. O navegador usa o fuso do dispositivo, indicado ao lado do campo, e envia o instante em UTC. A edição apresenta o horário da visita no fuso do dispositivo. Uma edição que conserva o horário original também conserva o instante original. Para um novo horário ambíguo por mudança sazonal, o navegador aplica o primeiro deslocamento possível. Horários inexistentes são rejeitados. O comentário opcional tem até 500 caracteres, e o painel avisa que nome e comentário serão públicos.
+
+Depois da confirmação do servidor, o painel atualiza a avaliação própria e consulta novamente o perfil e a primeira página de experiências. A contagem atualizada é aplicada à lista, ao local selecionado e à fonte GeoJSON. Respostas de listagem iniciadas antes de uma contagem nova não podem restaurar o valor anterior. O zoom, a região e os filtros continuam ativos.
+
+### Validação manual do Angular
+
+Use um ambiente de teste com dados fictícios. A [configuração local do Angular](mapa.md#configuração-local) descreve como iniciar a API e a interface.
+
+1. Abra o mapa sem autenticação. Selecione um local sem avaliações. Confira o estado vazio e escolha **Avaliar este local**.
+2. Entre na conta de teste e confirme que o formulário reabre no mesmo local. Envie uma visita passada com apenas **Não** para luzes piscantes e verifique o 0% no perfil. Repita a tentativa deixando tudo como **Não sei informar** em uma nova avaliação de teste e confira a mensagem que exige uma característica.
+3. Edite a avaliação própria. Verifique se a hora aparece no fuso do dispositivo, altere uma intensidade para 4 e limpe outra característica. Confira a média, as quantidades e o comentário atualizados.
+4. Exclua a única avaliação e confirme o retorno à contagem zero e ao marcador de contorno. Cancele uma confirmação de exclusão para verificar que a avaliação continua disponível.
+5. Use um local de teste com mais de 20 avaliações para conferir a paginação. Troque de local durante uma consulta e confirme que o painel exibe somente os dados da seleção atual.
+6. Simule um erro de sessão em ambiente de teste. Faça login com a mesma conta para retomar o rascunho e com outra conta para verificar que os dados anteriores não aparecem.
+7. Repita os fluxos com a largura de um celular, navegando pelo teclado. Verifique a busca, a categoria e o acesso ao cadastro colaborativo.
+
+Execute `npm test` e `API_BASE_URL=https://localhost:7201 npm run build` em `Sensorial/wwwroot/angular`. O SDK usa `MAPTILER_API_KEY` para renderizar o mapa. Sem a chave, a lista de locais continua disponível para consultar e avaliar.

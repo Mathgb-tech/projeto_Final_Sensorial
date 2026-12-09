@@ -21,6 +21,7 @@ export interface LocalResposta {
   uf: string;
   descricao: string | null;
   dataAtualizacao: string;
+  totalAvaliacoes: number;
 }
 
 export interface Limites {
@@ -33,7 +34,7 @@ export interface Limites {
 export type CampoPesquisa = 'nome' | 'cep' | 'bairro' | 'endereco';
 export type FiltroLocais = Partial<Record<CampoPesquisa | 'categoria' | 'tipo', string>> & Partial<Limites>;
 export type ResultadoLocais = { locais: LocalResposta[]; incompleto: boolean };
-export type PontosLocais = FeatureCollection<Point, { id: number }>;
+export type PontosLocais = FeatureCollection<Point, { id: number; totalAvaliacoes: number }>;
 
 export const CATEGORIAS = ['Alimentação', 'Comércio', 'Saúde', 'Educação', 'Lazer', 'Cultura', 'Hospedagem', 'Outros'];
 export const SALVADOR = { latitude: -12.975, longitude: -38.47, zoom: 12.2 };
@@ -52,7 +53,7 @@ export function geoJson(locais: readonly LocalResposta[]): PontosLocais {
   return {
     type: 'FeatureCollection',
     features: locais.map(local => ({
-      type: 'Feature', id: local.id, properties: { id: local.id },
+      type: 'Feature', id: local.id, properties: { id: local.id, totalAvaliacoes: local.totalAvaliacoes },
       geometry: { type: 'Point', coordinates: [local.longitude, local.latitude] },
     })),
   };
@@ -94,3 +95,23 @@ export interface PossivelDuplicado {
 }
 
 export type ConflitoLocal = { titulo: string; candidatos: PossivelDuplicado[] };
+
+// Sobrepõe contagens recebidas enquanto uma consulta de locais estava em andamento.
+export class ContagensLocais {
+  private revisao = 0;
+  private readonly atualizacoes = new Map<number, { revisao: number; total: number }>();
+
+  iniciarConsulta(): number {
+    return this.revisao;
+  }
+
+  registrar(id: number, total: number): void {
+    this.atualizacoes.set(id, { revisao: ++this.revisao, total });
+  }
+
+  aplicar(local: LocalResposta, revisaoConsulta: number): LocalResposta {
+    const atualizacao = this.atualizacoes.get(local.id);
+    return atualizacao && atualizacao.revisao > revisaoConsulta
+      ? { ...local, totalAvaliacoes: atualizacao.total } : local;
+  }
+}

@@ -1,0 +1,70 @@
+<form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+  <fieldset [disabled]="pendente()" class="campos">
+    <legend>Características sensoriais</legend>
+    <p class="ajuda">Informe pelo menos uma característica sobre o ambiente.</p>
+    @if (tentou() && form.hasError('semCaracteristica')) {
+      <p id="erro-caracteristicas" class="field-error" role="alert">Informe ao menos uma das seis características.</p>
+    }
+    <div class="caracteristicas">
+      @for (item of intensidades; track item.campo) {
+        @let semResposta = $first && form.hasError('semCaracteristica');
+        @let invalido = form.controls[item.campo].invalid;
+        <div class="field">
+          <label [for]="item.campo">{{ item.titulo }}</label>
+          <select [id]="item.campo" [formControlName]="item.campo"
+            [attr.aria-invalid]="tentou() && (invalido || semResposta)"
+            [attr.aria-describedby]="tentou() && invalido ? 'erro-' + item.campo : tentou() && semResposta ? 'erro-caracteristicas' : null">
+            <option [ngValue]="null">Não sei informar</option>
+            @for (nome of escala; track nome) {
+              <option [ngValue]="$index + 1">{{ $index + 1 }} · {{ nome }}</option>
+            }
+          </select>
+          @if (tentou() && invalido) {
+            <p [id]="'erro-' + item.campo" class="field-error">Escolha uma intensidade de 1 a 5.</p>
+          }
+        </div>
+      }
+    </div>
+    @for (item of frequencias; track item.campo) {
+      <div class="field">
+        <label [for]="item.campo">{{ item.pergunta }}</label>
+        <select [id]="item.campo" [formControlName]="item.campo"
+          [attr.aria-invalid]="tentou() && form.controls[item.campo].invalid"
+          [attr.aria-describedby]="tentou() && form.controls[item.campo].invalid ? 'erro-' + item.campo : null">
+          <option [ngValue]="null">Não sei informar</option>
+          <option [ngValue]="true">Sim</option>
+          <option [ngValue]="false">Não</option>
+        </select>
+        @if (tentou() && form.controls[item.campo].invalid) {
+          <p [id]="'erro-' + item.campo" class="field-error">Escolha uma das opções disponíveis.</p>
+        }
+      </div>
+    }
+    <div class="field">
+      <label for="avaliacao-visita">Data e hora da visita</label>
+      <input id="avaliacao-visita" type="datetime-local" step="1" [max]="dataMaxima" formControlName="dataVisita" required
+        [attr.aria-invalid]="tentou() && form.controls.dataVisita.invalid"
+        [attr.aria-describedby]="tentou() && form.controls.dataVisita.invalid ? 'avaliacao-fuso erro-visita' : 'avaliacao-fuso'">
+      <p id="avaliacao-fuso" class="ajuda">Horário do seu dispositivo ({{ fuso }}).</p>
+      @if (tentou() && form.controls.dataVisita.invalid) {
+        <p id="erro-visita" class="field-error">{{ form.controls.dataVisita.hasError('required')
+          ? 'Informe a data e a hora da visita.' : 'Informe uma data e hora válidas que já tenham ocorrido.' }}</p>
+      }
+    </div>
+    <div class="field">
+      <label for="avaliacao-comentario">Comentário <span class="ajuda">(opcional)</span></label>
+      <textarea id="avaliacao-comentario" formControlName="comentario" rows="3" maxlength="500"
+        [attr.aria-invalid]="tentou() && form.controls.comentario.invalid"
+        [attr.aria-describedby]="tentou() && form.controls.comentario.invalid ? 'avaliacao-privacidade avaliacao-contador erro-comentario' : 'avaliacao-privacidade avaliacao-contador'"></textarea>
+      <p class="ajuda" id="avaliacao-contador">{{ form.controls.comentario.value.length }} de 500 caracteres</p>
+      <p id="avaliacao-privacidade" class="ajuda">Descreva sua experiência sensorial. Seu nome e comentário serão públicos. Evite informações pessoais ou sensíveis.</p>
+      @if (tentou() && form.controls.comentario.invalid) {
+        <p id="erro-comentario" class="field-error">Use até 500 caracteres no comentário.</p>
+      }
+    </div>
+  </fieldset>
+  <div class="acoes">
+    <button class="primary" type="submit" [disabled]="pendente()">{{ pendente() ? 'Salvando…' : edicao() ? 'Salvar alterações' : 'Publicar avaliação' }}</button>
+    <button class="secondary" type="button" (click)="cancelar.emit()" [disabled]="pendente()">Cancelar</button>
+  </div>
+</form>

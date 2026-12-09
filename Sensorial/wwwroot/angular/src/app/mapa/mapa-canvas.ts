@@ -7,6 +7,7 @@ const FONTE = 'sensorial-locais';
 const GRUPO = 'sensorial-grupos';
 const CONTAGEM = 'sensorial-contagem';
 const PONTO = 'sensorial-pontos';
+const CENTRO_PONTO = 'sensorial-pontos-centro';
 const RASCUNHO = 'sensorial-ponto-cadastro';
 
 @Component({
@@ -26,6 +27,13 @@ const RASCUNHO = 'sensorial-ponto-cadastro';
           <button type="button" class="map-action" aria-label="Afastar mapa" (click)="zoom(-1)">−</button>
         </div>
       </div>
+      @if (!selecionandoPosicao()) {
+        <aside class="legenda" aria-label="Legenda dos locais no mapa">
+          <span><i class="avaliado" aria-hidden="true"></i> Com avaliações</span>
+          <span><i aria-hidden="true"></i> Sem avaliações</span>
+          <small>Indica a disponibilidade de informações sensoriais.</small>
+        </aside>
+      }
       @if (selecionandoPosicao()) {
         <div class="pick-tools">
           <button type="button" class="map-action location" (click)="escolherCentro()">Usar centro do mapa</button>
@@ -83,6 +91,13 @@ export class MapaCanvas implements AfterViewInit {
       if (this.pronto()) {
         this.mapa?.setPaintProperty(PONTO, 'circle-radius', [
           'case', ['==', ['get', 'id'], id ?? -1], 9, 6,
+        ]);
+        this.mapa?.setPaintProperty(PONTO, 'circle-stroke-width', [
+          'case', ['==', ['get', 'id'], id ?? -1], 3, 2,
+        ]);
+        this.mapa?.setPaintProperty(PONTO, 'circle-stroke-color', [
+          'case', ['==', ['get', 'id'], id ?? -1], '#1b2928',
+          ['>', ['number', ['get', 'totalAvaliacoes'], 0], 0], '#ffffff', '#50635e',
         ]);
       }
     });
@@ -252,7 +267,15 @@ export class MapaCanvas implements AfterViewInit {
     }
     mapa.addLayer({
       id: PONTO, type: 'circle', source: FONTE, filter: ['!', ['has', 'point_count']],
-      paint: { 'circle-color': '#286660', 'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' },
+      paint: {
+        'circle-color': ['case', ['>', ['number', ['get', 'totalAvaliacoes'], 0], 0], '#286660', '#f4f7f5'],
+        'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#50635e',
+      },
+    });
+    mapa.addLayer({
+      id: CENTRO_PONTO, type: 'circle', source: FONTE,
+      filter: ['all', ['!', ['has', 'point_count']], ['>', ['number', ['get', 'totalAvaliacoes'], 0], 0]],
+      paint: { 'circle-color': '#ffffff', 'circle-radius': 1.7 },
     });
     mapa.addSource(RASCUNHO, { type: 'geojson', data: geoJson([]) });
     mapa.addLayer({

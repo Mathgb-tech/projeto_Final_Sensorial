@@ -33,3 +33,14 @@
   display: flex; justify-content: center; pointer-events: none;
 }
 .pick-tools button { pointer-events: auto; box-shadow: 0 2px 8px #1b292820; }
+.legenda {
+  position: absolute; bottom: 2.65rem; left: var(--space-3); display: grid; gap: var(--space-1);
+  max-width: min(15rem, 65%); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius); border: 1px solid var(--outline); background: var(--white);
+  color: var(--ink); font-size: .78rem; pointer-events: none;
+}
+.legenda span { display: flex; align-items: center; gap: var(--space-2); }
+.legenda i { display: inline-grid; place-items: center; width: .9rem; height: .9rem; border: 2px solid var(--muted); border-radius: 50%; }
+.legenda .avaliado { background: var(--mineral); border-color: var(--mineral); }
+.legenda .avaliado::after { content: ''; width: .24rem; height: .24rem; border-radius: 50%; background: var(--white); }
+.legenda small { color: var(--muted); font-size: .72rem; line-height: 1.25; }

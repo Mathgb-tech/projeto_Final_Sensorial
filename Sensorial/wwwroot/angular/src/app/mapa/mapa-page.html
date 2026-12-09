@@ -23,7 +23,7 @@
     @if (cadastrando()) {
       <p class="cadastro-contexto">Cadastro colaborativo</p>
     } @else {
-      <button id="cadastrar-local" type="button" class="secondary novo-local" (click)="iniciarCadastro()">
+      <button id="cadastrar-local" type="button" class="secondary novo-local" (click)="iniciarCadastro()" [disabled]="salvandoAvaliacao()">
         <span aria-hidden="true">+</span> Cadastrar novo local
       </button>
     <form class="search-form" (ngSubmit)="buscar()">
@@ -44,20 +44,20 @@
             [ngModel]="texto()" (ngModelChange)="texto.set($event)">
         </div>
       </div>
-      <button class="primary search-button" type="submit">
+      <button class="primary search-button" type="submit" [disabled]="salvandoAvaliacao()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>
         </svg>
         Buscar locais
       </button>
       @if (pesquisa()) {
-        <button class="text-button clear-search" type="button" (click)="limpar()">Limpar pesquisa</button>
+        <button class="text-button clear-search" type="button" (click)="limpar()" [disabled]="salvandoAvaliacao()">Limpar pesquisa</button>
       }
     </form>
 
     <div class="field category-filter">
       <label for="categoria-local">Categoria</label>
-      <select id="categoria-local" name="categoria" [ngModel]="categoria()" (ngModelChange)="filtrar($event)">
+      <select id="categoria-local" name="categoria" [ngModel]="categoria()" (ngModelChange)="filtrar($event)" [disabled]="salvandoAvaliacao()">
         <option value="">Todas</option>
         @for (opcao of categorias; track opcao) { <option [value]="opcao">{{ opcao }}</option> }
       </select>
@@ -82,7 +82,7 @@
         (concluido)="cadastroConcluido($event)" />
     } @else if (selecionado() !== null) {
       <article class="local-detail">
-        <button class="text-button back-results" type="button" (click)="fecharDetalhe()">← Voltar aos resultados</button>
+        <button class="text-button back-results" type="button" (click)="fecharDetalhe()" [disabled]="salvandoAvaliacao()">← Voltar aos resultados</button>
         <h2 id="titulo-detalhe" tabindex="-1">{{ local()?.nome ?? 'Detalhes do local' }}</h2>
         @if (local(); as dados) {
           <p class="local-category">{{ dados.categoria }} <span aria-hidden="true">·</span> {{ dados.tipo === 'PontoSensorial' ? 'Ponto sensorial' : 'Estabelecimento' }}</p>
@@ -92,10 +92,10 @@
             @if (dados.cep) { <div><dt>CEP</dt><dd>{{ dados.cep }}</dd></div> }
           </dl>
           @if (dados.descricao) { <p class="local-description">{{ dados.descricao }}</p> }
-          <div class="sensory-state">
-            <h3>Informações sensoriais</h3>
-            <p>Ainda não estão disponíveis para consulta.</p>
-          </div>
+          @for (selecionado of [dados]; track selecionado.id) {
+            <app-avaliacoes [localId]="selecionado.id" [retomar]="retomarAvaliacao() === selecionado.id"
+              (contagem)="atualizarContagem($event)" />
+          }
         } @else if (erroDetalhe()) {
           <p class="error-notice" role="alert">{{ erroDetalhe() }}</p>
           <button class="secondary" type="button" (click)="carregarDetalhe()">Tentar novamente</button>
@@ -128,7 +128,9 @@
                   <path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>
                 </svg>
               </span>
-              <span class="result-text"><strong>{{ item.nome }}</strong><span>{{ item.categoria }}{{ item.bairro ? ' · ' + item.bairro : '' }}</span></span>
+              <span class="result-text"><strong>{{ item.nome }}</strong><span>{{ item.categoria }}{{ item.bairro ? ' · ' + item.bairro : '' }}</span>
+                <span>{{ item.totalAvaliacoes === 0 ? 'Sem avaliações' : item.totalAvaliacoes + (item.totalAvaliacoes === 1 ? ' avaliação' : ' avaliações') }}</span>
+              </span>
               <span class="result-arrow" aria-hidden="true">›</span>
             </button>
           </li>

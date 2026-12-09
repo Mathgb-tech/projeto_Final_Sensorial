@@ -5,11 +5,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../auth';
-import { INTENCAO_CADASTRO } from '../auth-destino';
+import { AvaliacoesPainel } from '../avaliacoes/avaliacoes-painel';
+import { INTENCAO_CADASTRO, localDaIntencao } from '../auth-destino';
 import { CadastroLocalPainel } from './cadastro-local';
 import { RascunhoLocal } from './rascunho-local';
 import { LocaisApi } from './locais-api';
-import { CampoPesquisa, CATEGORIAS, FiltroLocais, Limites, LocalResposta,
+import { CampoPesquisa, CATEGORIAS, ContagensLocais, FiltroLocais, Limites, LocalResposta,
   MAX_PAGINAS, REGIAO_INICIAL, ResultadoLocais, TAMANHO_PAGINA, TAMANHO_PESQUISA, unicosPorId } from './locais-dados';
 import { MapaCanvas } from './mapa-canvas';
 
@@ -20,7 +21,7 @@ interface Consulta {
 }
 
 @Component({
-  imports: [FormsModule, RouterLink, MapaCanvas, CadastroLocalPainel],
+  imports: [FormsModule, RouterLink, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
 })
@@ -30,11 +31,15 @@ export class MapaPage {
   private readonly router = inject(Router);
   protected readonly rascunho = inject(RascunhoLocal);
   private readonly mapa = viewChild(MapaCanvas);
+  private readonly avaliacoes = viewChild(AvaliacoesPainel);
+  readonly salvandoAvaliacao = computed(() => !!this.avaliacoes()?.ocupacao());
   private readonly consultas = new Subject<Consulta | null>();
   private readonly detalhes = new Subject<number | null>();
   private limites = REGIAO_INICIAL;
   private pagina = 1;
   private ultimaConsulta?: Consulta;
+  private readonly contagens = new ContagensLocais();
+  readonly retomarAvaliacao = signal<number | null>(null);
 
   readonly categorias = CATEGORIAS;
   readonly texto = signal('');
@@ -62,10 +67,14 @@ export class MapaPage {
 
   constructor() {
     this.consultas.pipe(
-      switchMap(consulta => consulta === null ? EMPTY : this.executar(consulta).pipe(
-        map(resultado => ({ consulta, resultado, erro: '' })),
-        catchError(erro => of({ consulta, resultado: null, erro: mensagemApi(erro) })),
-      )),
+      switchMap(consulta => {
+        if (consulta === null) return EMPTY;
+        const revisao = this.contagens.iniciarConsulta();
+        return this.executar(consulta).pipe(
+          map(resultado => ({ consulta, resultado, revisao, erro: '' })),
+          catchError(erro => of({ consulta, resultado: null, revisao, erro: mensagemApi(erro) })),
+        );
+      }),
       takeUntilDestroyed(),
     ).subscribe(resposta => {
       this.carregando.set(false);
@@ -74,16 +83,21 @@ export class MapaPage {
       if (!resultado) return;
       this.pagina = resposta.consulta.pagina;
       const anteriores = this.pagina <= 1 ? [] : this.locais();
-      this.locais.set(unicosPorId([...anteriores, ...resultado.locais]));
+      const recebidos = resultado.locais.map(local => this.contagens.aplicar(local, resposta.revisao));
+      this.locais.set(unicosPorId([...anteriores, ...recebidos]));
       this.incompleto.set(resposta.consulta.geografica && resultado.incompleto);
       this.maisDisponivel.set(!resposta.consulta.geografica && resultado.incompleto && this.pagina < 10000);
     });
 
     this.detalhes.pipe(
-      switchMap(id => id === null ? EMPTY : this.api.detalhes(id).pipe(
-        map(local => ({ local, erro: '' })),
-        catchError(erro => of({ local: null, erro: erro.status === 404 ? 'Este local não está mais disponível.' : mensagemApi(erro) })),
-      )),
+      switchMap(id => {
+        if (id === null) return EMPTY;
+        const revisao = this.contagens.iniciarConsulta();
+        return this.api.detalhes(id).pipe(
+          map(local => ({ local: this.contagens.aplicar(local, revisao), erro: '' })),
+          catchError(erro => of({ local: null, erro: erro.status === 404 ? 'Este local não está mais disponível.' : mensagemApi(erro) })),
+        );
+      }),
       takeUntilDestroyed(),
     ).subscribe(({ local, erro }) => {
       this.local.set(local);
@@ -92,12 +106,19 @@ export class MapaPage {
         this.mapa()?.centralizar(local.latitude, local.longitude);
     });
 
-    if (inject(ActivatedRoute).snapshot.queryParamMap.get('acao') === INTENCAO_CADASTRO)
-      this.iniciarCadastro();
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    if (query.get('acao') === INTENCAO_CADASTRO) this.iniciarCadastro();
+    const avaliar = localDaIntencao(query.get('acao'), query.get('local'));
+    if (avaliar !== null) {
+      this.selecionar(avaliar);
+      this.retomarAvaliacao.set(avaliar);
+      void this.router.navigate(['/'], { replaceUrl: true });
+    }
     this.atualizar();
   }
 
   iniciarCadastro(): void {
+    if (this.salvandoAvaliacao()) return;
     if (!this.auth.token()) {
       void this.router.navigate(['/login'], { queryParams: { acao: INTENCAO_CADASTRO } });
       return;
@@ -113,6 +134,10 @@ export class MapaPage {
     this.mapaDisponivel.set(pronto);
     const ponto = this.rascunho.ponto();
     if (pronto && this.cadastrando() && ponto) this.mapa()?.centralizar(ponto.latitude, ponto.longitude);
+    else if (pronto && this.retomarAvaliacao() !== null && this.retomarAvaliacao() === this.selecionado()) {
+      const local = this.local();
+      if (local) this.mapa()?.centralizar(local.latitude, local.longitude);
+    }
   }
 
   cancelarCadastro(focar = true): void {
@@ -149,6 +174,7 @@ export class MapaPage {
   }
 
   buscar(): void {
+    if (this.salvandoAvaliacao()) return;
     const texto = this.texto().trim();
     this.pesquisa.set(texto ? { texto, campo: this.campo() } : null);
     this.fecharDetalhe(false);
@@ -164,6 +190,7 @@ export class MapaPage {
   }
 
   filtrar(categoria: string): void {
+    if (this.salvandoAvaliacao()) return;
     this.categoria.set(categoria);
     this.fecharDetalhe(false);
     this.locais.set([]);
@@ -191,6 +218,12 @@ export class MapaPage {
   }
 
   selecionar(id: number): void {
+    if (this.salvandoAvaliacao()) return;
+    if (this.selecionado() === id && this.local()) {
+      requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
+      return;
+    }
+    this.retomarAvaliacao.set(null);
     this.selecionado.set(id);
     const item = this.locais().find(local => local.id === id);
     if (item) this.mapa()?.centralizar(item.latitude, item.longitude);
@@ -206,7 +239,18 @@ export class MapaPage {
     this.detalhes.next(id);
   }
 
+  atualizarContagem({ id, total }: { id: number; total: number }): void {
+    this.contagens.registrar(id, total);
+    const atualizar = (local: LocalResposta): LocalResposta => local.id === id && local.totalAvaliacoes !== total
+      ? { ...local, totalAvaliacoes: total } : local;
+    this.locais.update(locais => locais.some(local => local.id === id && local.totalAvaliacoes !== total) ? locais.map(atualizar) : locais);
+    this.local.update(local => local ? atualizar(local) : null);
+    this.recemCadastrado.update(local => local ? atualizar(local) : null);
+  }
+
   fecharDetalhe(focar = true): void {
+    if (this.salvandoAvaliacao()) return;
+    this.retomarAvaliacao.set(null);
     const id = this.selecionado();
     this.detalhes.next(null);
     this.selecionado.set(null);

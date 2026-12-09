@@ -1,0 +1,15 @@
+:host { display: block; }
+.bloco { border-top: 1px solid var(--divider); padding-top: var(--space-4); margin-top: var(--space-4); }
+.bloco h3 { font: 400 1.45rem/1.15 var(--font-display); margin-bottom: var(--space-3); }
+.bloco h4 { margin: var(--space-2) 0 var(--space-3); }
+.estado, .visita { color: var(--muted); font-size: .84rem; }
+.acoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.confirmacao { padding: var(--space-3); background: var(--panel); border-radius: var(--radius); }
+.confirmacao p { margin-bottom: var(--space-3); }
+.error-notice, .notice { overflow-wrap: anywhere; margin-bottom: var(--space-3); }
+.error-notice ul { padding-inline-start: var(--space-4); }
+.experiencias { display: grid; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.experiencias > li { padding: var(--space-3); border: 1px solid var(--divider); border-radius: var(--radius); overflow-wrap: anywhere; }
+.comentario { margin-top: var(--space-2); white-space: pre-wrap; }
+.indicadores { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.indicadores li { background: var(--panel); color: var(--mineral-deep); padding: .2rem .45rem; border-radius: .35rem; font-size: .8rem; }

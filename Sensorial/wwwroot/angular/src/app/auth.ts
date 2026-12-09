@@ -1,10 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, tap, throwError } from 'rxjs';
 import { environment } from '../environments/environment';
-import { destinoProtegido, INTENCAO_CADASTRO } from './auth-destino';
+import { destinoProtegido, INTENCAO_CADASTRO, sujeitoJwt } from './auth-destino';
 
 export const profiles = [
   ['NaoInformado', 'Prefiro não informar'],
@@ -38,11 +38,17 @@ export function sensitiveProfile(profile: ProfileType): boolean {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private session: Session | null = null;
+  private readonly session = signal<Session | null>(null);
+  private readonly identidadePrivada = signal<{ sub: string | null } | null>(null);
+  readonly identidade = this.identidadePrivada.asReadonly();
 
   login(email: string, senha: string) {
     return this.http.post<Session>(environment.apiUrl + '/auth/login', { email, senha })
-      .pipe(tap(session => this.session = session));
+      .pipe(tap(session => {
+        const sub = sujeitoJwt(session.accessToken);
+        if (!sub || this.identidade()?.sub !== sub) this.identidadePrivada.set({ sub });
+        this.session.set(session);
+      }));
   }
 
   register(data: Registration) {
@@ -54,15 +60,20 @@ export class AuthService {
   }
 
   token(): string | null {
-    if (!this.session || !(Date.parse(this.session.expiresAt) > Date.now())) {
-      this.logout();
-      return null;
-    }
-    return this.session.accessToken;
+    const session = this.session();
+    return session && Date.parse(session.expiresAt) > Date.now() ? session.accessToken : null;
+  }
+
+  expirarSessao(token: string | null): boolean {
+    const atual = this.token();
+    if (atual !== null && atual !== token) return false;
+    this.session.set(null);
+    return true;
   }
 
   logout(): void {
-    this.session = null;
+    this.session.set(null);
+    this.identidadePrivada.set(null);
   }
 }
 
@@ -78,8 +89,7 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   const authorized = token ? request.clone({ setHeaders: { Authorization: 'Bearer ' + token } }) : request;
   return next(authorized).pipe(catchError(error => {
     if (error instanceof HttpErrorResponse && error.status === 401) {
-      const tokenAtual = auth.token();
-      if (tokenAtual === token || tokenAtual === null) {
+      if (auth.expirarSessao(token) && destino !== 'avaliacao') {
         auth.logout();
         void router.navigate(['/login'], destino === 'cadastro'
           ? { queryParams: { acao: INTENCAO_CADASTRO }, state: { sessaoExpirada: true } } : undefined);

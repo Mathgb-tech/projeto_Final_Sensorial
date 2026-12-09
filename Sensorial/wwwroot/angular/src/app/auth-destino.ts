@@ -1,4 +1,4 @@
-export function destinoProtegido(url: string, metodo: string, apiUrl: string, base: string): 'usuarios' | 'cadastro' | null {
+export function destinoProtegido(url: string, metodo: string, apiUrl: string, base: string): 'usuarios' | 'cadastro' | 'avaliacao' | null {
   let api: URL;
   let destino: URL;
   try {
@@ -17,7 +17,34 @@ export function destinoProtegido(url: string, metodo: string, apiUrl: string, ba
     return 'usuarios';
   if (metodo === 'PUT' && (caminho === raiz + '/usuarios/me/sensibilidades' || caminho === raiz + '/usuarios/me/consentimento'))
     return 'usuarios';
+  if (caminho.startsWith(raiz + '/locais/')) {
+    const sufixo = caminho.slice((raiz + '/locais/').length);
+    if (metodo === 'POST' && /^[1-9]\d*\/avaliacoes$/.test(sufixo)) return 'avaliacao';
+    if (['GET', 'PUT', 'DELETE'].includes(metodo) && /^[1-9]\d*\/avaliacoes\/minha$/.test(sufixo)) return 'avaliacao';
+  }
   return null;
 }
 
 export const INTENCAO_CADASTRO = 'cadastrar-local';
+
+export const INTENCAO_AVALIAR = 'avaliar-local';
+
+export function localDaIntencao(acao: string | null, local: string | null): number | null {
+  if (acao !== INTENCAO_AVALIAR || !local || !/^[1-9]\d*$/.test(local)) return null;
+  const id = Number(local);
+  return id <= 2147483647 ? id : null;
+}
+
+export function intencaoAvaliar(id: number) {
+  return { acao: INTENCAO_AVALIAR, local: id };
+}
+
+export function sujeitoJwt(token: string): string | null {
+  try {
+    // Usado apenas para isolar rascunhos em memória. A API valida o JWT.
+    const corpo = JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')));
+    return typeof corpo.sub === 'string' && /^[1-9]\d*$/.test(corpo.sub) ? corpo.sub : null;
+  } catch {
+    return null;
+  }
+}

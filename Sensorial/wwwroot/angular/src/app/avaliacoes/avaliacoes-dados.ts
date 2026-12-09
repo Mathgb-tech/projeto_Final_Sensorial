@@ -76,18 +76,19 @@ export function temCaracteristica(dados: DadosAvaliacao): boolean {
 export function dataVisitaLocal(instante: Date): string {
   const dois = (valor: number) => String(valor).padStart(2, '0');
   return `${String(instante.getFullYear()).padStart(4, '0')}-${dois(instante.getMonth() + 1)}-${dois(instante.getDate())}T` +
-    `${dois(instante.getHours())}:${dois(instante.getMinutes())}:${dois(instante.getSeconds())}`;
+    `${dois(instante.getHours())}:${dois(instante.getMinutes())}`;
 }
 
 export function visitaEmUtc(valor: string, agora = Date.now(), original?: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(valor) || valor.startsWith('0000')) return null;
-  const horario = valor.length === 16 ? valor + ':00' : valor;
-  const anterior = original ? new Date(original) : null;
-  if (original && anterior && anterior.getTime() <= agora && dataVisitaLocal(anterior) === horario)
-    return original;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(valor) || valor.startsWith('0000')) return null;
+  if (original) {
+    const anterior = new Date(original);
+    if (dataVisitaLocal(anterior) === valor) return anterior.getTime() <= agora ? original : null;
+  }
   const instante = new Date(valor);
-  if (!Number.isFinite(instante.getTime()) || dataVisitaLocal(instante) !== horario ||
+  if (!Number.isFinite(instante.getTime()) || dataVisitaLocal(instante) !== valor ||
       instante.getTime() > agora) return null;
+  instante.setUTCSeconds(0, 0);
   return instante.toISOString();
 }
 

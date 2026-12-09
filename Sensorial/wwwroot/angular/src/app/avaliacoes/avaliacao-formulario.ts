@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   DadosAvaliacao, dataVisitaLocal, ESCALA, FREQUENCIAS, INTENSIDADES, intensidadeValida,
@@ -23,7 +23,9 @@ export class AvaliacaoFormulario implements OnInit {
   readonly frequencias = FREQUENCIAS;
   readonly escala = ESCALA;
   readonly fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  readonly dataMaxima = dataVisitaLocal(new Date());
+  readonly dataMaxima = signal('');
+  private readonly destroy = inject(DestroyRef);
+  private atualizarLimite?: ReturnType<typeof setTimeout>;
   readonly tentou = signal(false);
   readonly form = new FormGroup({
     nivelRuido: this.intensidade(),
@@ -38,8 +40,18 @@ export class AvaliacaoFormulario implements OnInit {
   }, control => temCaracteristica(control.value as DadosAvaliacao) ? null : { semCaracteristica: true });
 
   ngOnInit(): void {
+    this.atualizarDataMaxima();
+    this.destroy.onDestroy(() => clearTimeout(this.atualizarLimite));
     const dados = this.inicial();
     if (dados) this.form.setValue({ ...dados, comentario: dados.comentario ?? '' });
+    else this.form.controls.dataVisita.setValue(this.dataMaxima());
+  }
+
+  atualizarDataMaxima(): void {
+    clearTimeout(this.atualizarLimite);
+    const agora = Date.now();
+    this.dataMaxima.set(dataVisitaLocal(new Date(agora)));
+    this.atualizarLimite = setTimeout(() => this.atualizarDataMaxima(), 60_000 - agora % 60_000);
   }
 
   dadosLocais(): DadosAvaliacao {
@@ -48,6 +60,7 @@ export class AvaliacaoFormulario implements OnInit {
 
   enviar(): void {
     if (this.pendente()) return;
+    this.atualizarDataMaxima();
     this.tentou.set(true);
     const dados = this.dadosLocais();
     const dataVisita = visitaEmUtc(dados.dataVisita, Date.now(), this.visitaOriginal());

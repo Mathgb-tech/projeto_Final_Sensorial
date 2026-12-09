@@ -15,7 +15,7 @@ public class LocalRepository(AppDbContext db)
     private static readonly Expression<Func<Local, LocalResposta>> Projecao = local =>
         new LocalResposta(local.Id, local.Nome, local.Tipo, local.Categoria, local.Endereco,
             local.Latitude, local.Longitude, local.DataCadastro, local.Origem, local.OsmId, local.OsmTipo,
-            local.CodigoBairro, local.Bairro, local.Cep, local.Numero, local.Cidade, local.Uf, local.Descricao, local.DataAtualizacao);
+            local.CodigoBairro, local.Bairro, local.Cep, local.Numero, local.Cidade, local.Uf, local.Descricao, local.DataAtualizacao, local.Avaliacoes.Count);
 
     internal static readonly Func<Local, LocalResposta> Mapear = Projecao.Compile();
 

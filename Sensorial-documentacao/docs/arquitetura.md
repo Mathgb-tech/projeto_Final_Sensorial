@@ -7,7 +7,7 @@ A Web API ASP.NET Core roda no Render. O PostgreSQL continua no Supabase. A API 
 Projeto .NET 10 existente; mantenha versões instaladas compatíveis. Controllers lidam com HTTP; DTOs definem contratos e impedem exposição de entidades; Services validam regras; Repositories concentram consultas simples. Models representam as três tabelas existentes. Não há necessidade de arquitetura distribuída ou generic repository complexo.
 
 ## Banco
-Schema public; tabelas usuarios, locais, avaliacoes. Identidades inteiras, campos SMALLINT mapeados como short?, coordenadas decimal(9,6), timestamps UTC, booleanos anuláveis. Unicidade usuario_id/local_id. Vínculos de avaliações preservam as regras existentes. A autoria de locais comunitários admite nulos e usa ON DELETE SET NULL. Média não persistida. RLS e revogação de acesso anon/authenticated previstos; conexão administrativa pode ignorar RLS, portanto autorização na API é indispensável. Para produção, usar credencial de menor privilégio apropriada e validar TLS com CA confiável. Não modificar configuração remota automaticamente.
+Schema public; tabelas usuarios, locais, avaliacoes. Identidades inteiras, campos SMALLINT mapeados como short?, coordenadas decimal(9,6), timestamps UTC, booleanos anuláveis. A tabela de avaliações usa a identidade inteira `id` como chave primária e uma restrição única em `(usuario_id, local_id)`. Vínculos de avaliações preservam as regras existentes. A autoria de locais comunitários admite nulos e usa ON DELETE SET NULL. Média não persistida. RLS e revogação de acesso anon/authenticated previstos; conexão administrativa pode ignorar RLS, portanto autorização na API é indispensável. Para produção, usar credencial de menor privilégio apropriada e validar TLS com CA confiável. Não modificar configuração remota automaticamente.
 
 ## Arquitetura geográfica
 
@@ -16,10 +16,10 @@ Schema public; tabelas usuarios, locais, avaliacoes. Identidades inteiras, campo
 - **OpenStreetMap e Overpass API** foram a fonte e o meio de extração da base inicial. O importador manual lê o GeoJSON versionado e preserva tipo/ID OSM, atribuição e procedência, manter os dados importados distinguíveis dos comunitários e observar a ODbL. Atualizações por tipo/ID OSM manterão o ID interno e as avaliações existentes.
 - **ViaCEP** complementa endereços no Angular, mantendo o bairro definitivo sob responsabilidade do back-end. A pesquisa atual usa o CEP armazenado em PostgreSQL.
 
-Locais das duas origens compartilham o mesmo identificador interno e poderão receber avaliações pela mesma associação. As médias serão calculadas por estímulo, sob demanda, sobre avaliações válidas e ativas.
+Locais das duas origens compartilham o mesmo identificador interno e recebem avaliações pela mesma associação. O PostgreSQL calcula os agregados por estímulo sob demanda, e a consulta de locais projeta a contagem de avaliações. A exclusão de uma avaliação remove o registro.
 
 ## Estado da implementação
 
 Implementados: cadastro e autenticação JWT, perfil privado, interface inicial Angular, API de locais comunitários, listagem e pesquisa de locais ativos, consulta paginada por região e detecção de possíveis duplicidades. A verificação do esquema local no Supabase é pré-requisito para publicar esta versão. Veja o [guia de locais](locais.md).
 
-A identificação de bairros no cadastro e o importador manual em .NET 10 estão implementados. O mapa público já oferece consulta e pesquisa. O cadastro pelo mapa usa ViaCEP para sugerir endereço. A validação territorial definitiva e as avaliações continuam planejadas. Consulte o [guia do importador](importador.md). O endpoint de saúde verifica o processo. Nenhum teste automatizado deve usar o banco remoto por padrão.
+A identificação de bairros no cadastro e o importador manual em .NET 10 estão implementados. O mapa público já oferece consulta e pesquisa. O cadastro pelo mapa usa ViaCEP para sugerir endereço. A [API de avaliações](avaliacoes.md) está implementada. A validação territorial definitiva e a interface de avaliações continuam planejadas. Consulte o [guia do importador](importador.md). O endpoint de saúde verifica o processo. Nenhum teste automatizado deve usar o banco remoto por padrão.

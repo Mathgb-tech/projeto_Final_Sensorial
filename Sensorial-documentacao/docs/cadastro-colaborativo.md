@@ -14,6 +14,6 @@ A base atual tem os polígonos do IBGE para bairros conhecidos, sem uma malha mu
 
 A API valida o ponto selecionado antes de arredondar para as seis casas decimais do banco. A validação não altera locais existentes, inclusive registros com bairro nulo. A transação de prevenção de duplicidade, a origem comunitária e a autoria pelo sub do JWT continuam no servidor.
 
-## Pendência de avaliações
+## Avaliações
 
-A referência `database.sql` define `avaliacoes.id` como chave primária inteira independente, com unicidade em `(usuario_id, local_id)`. O EF atual usa `UsuarioId` como chave, configuração incompatível com múltiplos locais por usuário. Antes de mudar o mapeamento, confirme no Supabase as colunas, chaves, relacionamentos e índices executando apenas as consultas de [avaliacoes-supabase.sql](avaliacoes-supabase.sql). O esquema remoto não foi confirmado nesta etapa. Modelo e mapeamento aguardam essa confirmação.
+A [API de avaliações](avaliacoes.md) atende locais comunitários e importados. O EF usa `avaliacoes.id` como identidade inteira e `(usuario_id, local_id)` como par único. As consultas de [avaliacoes-supabase.sql](avaliacoes-supabase.sql) podem ser usadas para conferir o esquema remoto sem escrita.

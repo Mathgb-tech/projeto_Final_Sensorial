@@ -52,7 +52,7 @@ if (builder.Environment.IsDevelopment())
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(origensCors)
-        .WithMethods("GET", "POST", "PUT")
+        .WithMethods("GET", "POST", "PUT", "DELETE")
         .WithHeaders("Accept", "Authorization", "Content-Type")));
 
 builder.Services.AddEndpointsApiExplorer();
@@ -77,6 +77,8 @@ builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<UsuarioService>();
 builder.Services.AddScoped<LocalRepository>();
 builder.Services.AddScoped<LocalService>();
+builder.Services.AddScoped<AvaliacaoRepository>();
+builder.Services.AddScoped<AvaliacaoService>();
 builder.Services.AddSingleton(_ => GeografiaSalvador.CarregarPadrao());
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

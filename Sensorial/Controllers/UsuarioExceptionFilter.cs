@@ -15,6 +15,10 @@ public class UsuarioExceptionFilter : IExceptionFilter
             ConsentimentoObrigatorioException => StatusCodes.Status403Forbidden,
             UsuarioNaoEncontradoException => StatusCodes.Status404NotFound,
             UsuarioConflitoException => StatusCodes.Status409Conflict,
+            AvaliacaoException { Falha: FalhaAvaliacao.Invalida } => StatusCodes.Status400BadRequest,
+            AvaliacaoException { Falha: FalhaAvaliacao.AutorInexistente } => StatusCodes.Status401Unauthorized,
+            AvaliacaoException { Falha: FalhaAvaliacao.NaoEncontrada } => StatusCodes.Status404NotFound,
+            AvaliacaoException { Falha: FalhaAvaliacao.Duplicada } => StatusCodes.Status409Conflict,
             _ => 0
         };
 

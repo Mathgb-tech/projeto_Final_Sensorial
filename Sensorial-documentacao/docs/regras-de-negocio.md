@@ -22,7 +22,7 @@
 - RN15: comentário textual opcional.
 - RN16: data/hora de visita e data de registro obrigatórias.
 - RN17: visita não pode ser futura.
-- RN18: uma avaliação ativa por usuário/local, atualizável.
+- RN18: uma avaliação por usuário e local, atualizável. A restrição única garante a regra inclusive em cadastros concorrentes. A exclusão remove o registro e permite um novo cadastro.
 - RN19: somente autor pode editar ou excluir sua avaliação.
 
 Características: ruído, iluminação, aglomeração e odores (1–5 ou nulo); luzes piscantes e espaço tranquilo (sim, não ou desconhecido).
@@ -104,7 +104,7 @@ Perfis aceitos: Autista, SensibilidadeSensorial, FamiliarCuidador, Colaborador, 
 ## Avaliações por local
 - RN76: qualquer local pode receber avaliações, independentemente da origem.
 - RN77: avaliações são associadas ao identificador interno do local.
-- RN78: cada média sensorial considera as avaliações ativas e válidas do respectivo local, segundo RN20–RN26.
+- RN78: cada média sensorial considera as respostas válidas informadas para aquela característica nas avaliações existentes do local, segundo RN20–RN26.
 - RN79: as médias refletem cadastro, edição e exclusão de avaliações permitidos.
 - RN80: as avaliações são independentes dos dados externos de importação.
 

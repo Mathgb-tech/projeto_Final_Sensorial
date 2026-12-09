@@ -97,7 +97,7 @@ public record LocalResposta(
     int Id, string Nome, string Tipo, string Categoria, string? Endereco,
     decimal Latitude, decimal Longitude, DateTime DataCadastro,
     string Origem, long? OsmId, string? OsmTipo, string? CodigoBairro, string? Bairro,
-    string? Cep, string? Numero, string Cidade, string Uf, string? Descricao, DateTime DataAtualizacao);
+    string? Cep, string? Numero, string Cidade, string Uf, string? Descricao, DateTime DataAtualizacao, int TotalAvaliacoes = 0);
 
 public record PossivelDuplicado(int Id, string Nome, string Categoria, string? Endereco, string? Bairro, double DistanciaMetros);
 public record ConflitoLocal(string Titulo, IReadOnlyList<PossivelDuplicado> Candidatos);

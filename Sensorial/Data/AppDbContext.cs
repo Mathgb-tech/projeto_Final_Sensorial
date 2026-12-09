@@ -113,9 +113,9 @@ namespace Sensorial.Data
             modelBuilder.Entity<Avaliacao>(entity =>
             {
                 entity.ToTable("avaliacoes");
-                entity.HasKey(a => a.UsuarioId);
+                entity.HasKey(a => a.Id);
 
-                entity.Property(a => a.UsuarioId).HasColumnName("id");
+                entity.Property(a => a.Id).HasColumnName("id").UseIdentityByDefaultColumn();
 
                 entity.Property(a => a.UsuarioId)
                     .HasColumnName("usuario_id");
@@ -124,31 +124,31 @@ namespace Sensorial.Data
                     .HasColumnName("local_id");
 
                 entity.Property(a => a.NivelRuido)
-                    .HasColumnName("nivel_ruido");
+                    .HasColumnName("nivel_ruido").HasColumnType("smallint");
 
                 entity.Property(a => a.NivelIluminacao)
-                    .HasColumnName("nivel_iluminacao");
+                    .HasColumnName("nivel_iluminacao").HasColumnType("smallint");
 
                 entity.Property(a => a.NivelAglomeracao)
-                    .HasColumnName("nivel_aglomeracao");
+                    .HasColumnName("nivel_aglomeracao").HasColumnType("smallint");
 
                 entity.Property(a => a.NivelOdores)
-                    .HasColumnName("nivel_odores");
+                    .HasColumnName("nivel_odores").HasColumnType("smallint");
 
                 entity.Property(a => a.LuzesPiscantes)
-                    .HasColumnName("luzes_piscantes");
+                    .HasColumnName("luzes_piscantes").HasColumnType("boolean");
 
                 entity.Property(a => a.EspacoTranquilo)
-                    .HasColumnName("espaco_tranquilo");
+                    .HasColumnName("espaco_tranquilo").HasColumnType("boolean");
 
                 entity.Property(a => a.Comentario)
-                    .HasColumnName("comentario");
+                    .HasColumnName("comentario").HasMaxLength(500);
 
                 entity.Property(a => a.DataVisita)
-                    .HasColumnName("data_visita");
+                    .HasColumnName("data_visita").HasColumnType("timestamp with time zone");
 
                 entity.Property(a => a.DataRegistro)
-                    .HasColumnName("data_registro")
+                    .HasColumnName("data_registro").HasColumnType("timestamp with time zone")
                     .HasDefaultValueSql("NOW()");
 
                 // Relacionamento com Usuario

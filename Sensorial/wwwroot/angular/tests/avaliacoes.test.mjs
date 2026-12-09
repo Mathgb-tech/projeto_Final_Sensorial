@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { destinoProtegido, intencaoAvaliar, localDaIntencao, sujeitoJwt } from '../src/app/auth-destino.ts';
 import {
-  carregarMaisAvaliacoes, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
+  carregarMaisAvaliacoes, dataVisitaLocal, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
   temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
 } from '../src/app/avaliacoes/avaliacoes-dados.ts';
 
@@ -11,7 +11,7 @@ const site = 'https://sensorial.example/';
 const url = api + '/locais/12';
 const dados = {
   nivelRuido: null, nivelIluminacao: null, nivelAglomeracao: null, nivelOdores: null,
-  luzesPiscantes: null, espacoTranquilo: null, comentario: null, dataVisita: '2025-06-01T13:30:45Z',
+  luzesPiscantes: null, espacoTranquilo: null, comentario: null, dataVisita: '2025-06-01T13:30:45.123456Z',
 };
 
 test('o JWT é enviado somente aos métodos privados de avaliações na origem e no caminho da API', () => {
@@ -71,16 +71,23 @@ test('edição mantém null e false e remove dados definidos pelo servidor do co
   assert.equal(entrada.luzesPiscantes, false);
   assert.equal(entrada.espacoTranquilo, null);
   assert.equal(entrada.nivelRuido, null);
-  assert.equal(visitaEmUtc(entrada.dataVisita), '2025-06-01T13:30:45.000Z');
+  assert.match(entrada.dataVisita, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  assert.equal(visitaEmUtc(entrada.dataVisita, Date.parse('2025-06-01T14:00Z'), dados.dataVisita),
+    dados.dataVisita);
 });
 
 test('converte o horário do dispositivo para UTC e rejeita data inexistente ou futura', t => {
   const original = process.env.TZ;
   t.after(() => { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; });
   process.env.TZ = 'America/Bahia';
-  const agora = Date.parse('2025-06-01T13:30:00Z');
+  const agora = Date.parse('2025-06-01T13:30:45.789Z');
+  assert.equal(dataVisitaLocal(new Date(agora)), '2025-06-01T10:30');
   assert.equal(visitaEmUtc('2025-06-01T10:30', agora), '2025-06-01T13:30:00.000Z');
+  assert.equal(visitaEmUtc('2025-06-01T10:31', agora), null);
+  assert.equal(visitaEmUtc('2025-06-01T10:29', agora, dados.dataVisita), '2025-06-01T13:29:00.000Z');
+  assert.equal(visitaEmUtc('2025-06-01T10:30', agora, '2025-06-01T13:30:59Z'), null);
   assert.equal(visitaEmUtc('2025-06-01T10:30:01', agora), null);
+  assert.equal(visitaEmUtc('2025-06-01T10:30:00', agora), null);
   assert.equal(visitaEmUtc('2025-02-30T10:30', agora), null);
   assert.equal(visitaEmUtc('2025-06-01', agora), null);
   assert.equal(visitaEmUtc('2025-06-01T10:30-03:00', agora), null);

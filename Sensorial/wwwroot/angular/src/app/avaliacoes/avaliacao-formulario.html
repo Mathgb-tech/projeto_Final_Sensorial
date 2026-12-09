@@ -42,7 +42,8 @@
     }
     <div class="field">
       <label for="avaliacao-visita">Data e hora da visita</label>
-      <input id="avaliacao-visita" type="datetime-local" step="1" [max]="dataMaxima" formControlName="dataVisita" required
+      <input id="avaliacao-visita" type="datetime-local" step="60" [max]="dataMaxima()" formControlName="dataVisita" required
+        (focus)="atualizarDataMaxima()"
         [attr.aria-invalid]="tentou() && form.controls.dataVisita.invalid"
         [attr.aria-describedby]="tentou() && form.controls.dataVisita.invalid ? 'avaliacao-fuso erro-visita' : 'avaliacao-fuso'">
       <p id="avaliacao-fuso" class="ajuda">Horário do seu dispositivo ({{ fuso }}).</p>

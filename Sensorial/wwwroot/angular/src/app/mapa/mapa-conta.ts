@@ -1,0 +1,91 @@
+import { Component, DestroyRef, effect, ElementRef, inject, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AuthService, PerfilUsuario, profiles, sensoryFields } from '../auth';
+import { ESCALA } from '../avaliacoes/avaliacoes-dados';
+
+@Component({
+  selector: 'app-mapa-conta',
+  imports: [RouterLink],
+  templateUrl: './mapa-conta.html',
+  styleUrl: './mapa-conta.css',
+  host: { '(document:click)': 'fecharFora($event)', '(keydown.escape)': 'esc($event)' },
+})
+export class MapaConta {
+  protected readonly auth = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private requisicao?: Subscription;
+  readonly aberto = signal(false);
+  readonly perfil = signal<PerfilUsuario | null>(null);
+  readonly carregando = signal(false);
+  readonly falha = signal(false);
+  readonly sair = output<void>();
+  readonly campos = sensoryFields;
+  private sessaoAberta: string | null = null;
+
+  constructor() {
+    effect(() => {
+      if (this.auth.token() !== this.sessaoAberta) this.fechar();
+    });
+    inject(DestroyRef).onDestroy(() => this.requisicao?.unsubscribe());
+  }
+
+  alternar(): void {
+    const token = this.auth.token();
+    if (!token) return;
+    if (this.aberto()) {
+      this.fechar(true);
+      return;
+    }
+    this.sessaoAberta = token;
+    this.aberto.set(true);
+    this.carregar();
+    requestAnimationFrame(() => this.host.querySelector<HTMLElement>('#titulo-menu-conta')?.focus());
+  }
+
+  carregar(): void {
+    const token = this.auth.token();
+    if (!token || !this.aberto() || this.carregando()) return;
+    this.falha.set(false);
+    this.carregando.set(true);
+    this.requisicao = this.auth.profile().subscribe({
+      next: perfil => {
+        if (this.aberto() && this.auth.token() === token) this.perfil.set(perfil);
+        this.carregando.set(false);
+      },
+      error: () => {
+        if (this.aberto() && this.auth.token() === token) this.falha.set(true);
+        this.carregando.set(false);
+      },
+    });
+  }
+
+  fechar(focar = false): void {
+    this.requisicao?.unsubscribe();
+    this.requisicao = undefined;
+    this.sessaoAberta = null;
+    this.aberto.set(false);
+    this.perfil.set(null);
+    this.carregando.set(false);
+    this.falha.set(false);
+    if (focar) this.host.querySelector<HTMLButtonElement>('#abrir-conta')?.focus();
+  }
+
+  fecharFora(evento: MouseEvent): void {
+    if (this.aberto() && !evento.composedPath().includes(this.host)) this.fechar();
+  }
+
+  esc(evento: Event): void {
+    if (!this.aberto()) return;
+    evento.stopPropagation();
+    this.fechar(true);
+  }
+
+  rotuloPerfil(tipo: PerfilUsuario['tipoPerfil']): string {
+    return tipo === 'NaoInformado' ? 'Não informado' : profiles.find(([valor]) => valor === tipo)?.[1] ?? 'Não informado';
+  }
+
+  intensidade(valor?: number | null): string {
+    return valor != null && ESCALA[valor - 1] ? `${ESCALA[valor - 1]} · ${valor} de 5` : 'Não informado';
+  }
+}

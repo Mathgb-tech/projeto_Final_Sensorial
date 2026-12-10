@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, tap, throwError } from 'rxjs';
 import { environment } from '../environments/environment';
@@ -24,6 +24,14 @@ type ProfileType = typeof profiles[number][0];
 type Sensitivities = Record<typeof sensoryFields[number][0], number | null>;
 type Session = { accessToken: string; expiresAt: string };
 
+export interface PerfilUsuario {
+  nome: string;
+  email: string;
+  tipoPerfil: ProfileType;
+  nivelSuporte: number | null;
+  sensibilidades: Sensitivities | null;
+}
+
 export interface Registration {
   perfil: { nome: string; email: string; tipoPerfil: ProfileType; nivelSuporte: number | null };
   senha: string;
@@ -42,6 +50,17 @@ export class AuthService {
   private readonly identidadePrivada = signal<{ sub: string | null } | null>(null);
   readonly identidade = this.identidadePrivada.asReadonly();
 
+  constructor() {
+    effect(onCleanup => {
+      const session = this.session();
+      if (!session) return;
+      const timer = setTimeout(() => {
+        if (this.session() === session) this.session.set(null);
+      }, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
   login(email: string, senha: string) {
     return this.http.post<Session>(environment.apiUrl + '/auth/login', { email, senha })
       .pipe(tap(session => {
@@ -56,7 +75,7 @@ export class AuthService {
   }
 
   profile() {
-    return this.http.get<{ nome: string }>(environment.apiUrl + '/usuarios/me');
+    return this.http.get<PerfilUsuario>(environment.apiUrl + '/usuarios/me');
   }
 
   token(): string | null {
@@ -90,7 +109,7 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   return next(authorized).pipe(catchError(error => {
     if (error instanceof HttpErrorResponse && error.status === 401) {
       if (auth.expirarSessao(token) && destino !== 'avaliacao') {
-        auth.logout();
+        if (destino !== 'cadastro') auth.logout();
         void router.navigate(['/login'], destino === 'cadastro'
           ? { queryParams: { acao: INTENCAO_CADASTRO }, state: { sessaoExpirada: true } } : undefined);
       }

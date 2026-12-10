@@ -1,0 +1,46 @@
+<form class="search-bar" role="search" aria-label="Pesquisar em Salvador" (ngSubmit)="buscar.emit()">
+  <label for="busca-local" class="sr-only">{{ tipos[campo()].exemplo }}</label>
+  <input id="busca-local" name="pesquisa" type="search" autocomplete="off" enterkeyhint="search"
+    [placeholder]="tipos[campo()].exemplo" [attr.inputmode]="campo() === 'cep' ? 'numeric' : null"
+    [attr.maxlength]="campo() === 'cep' ? 20 : campo() === 'endereco' ? 250 : 150"
+    [attr.aria-invalid]="erro() ? 'true' : null" [attr.aria-describedby]="erro() ? 'erro-busca-local' : null"
+    [ngModel]="texto()" (ngModelChange)="texto.set($event)">
+  <div class="search-type" (focusout)="sairDoMenu($event)">
+    <button id="tipo-busca" type="button" class="map-button type-button" aria-haspopup="menu"
+      [attr.aria-expanded]="menuAberto()" [attr.aria-controls]="menuAberto() ? 'opcoes-busca-local' : null"
+      [attr.aria-label]="'Tipo de pesquisa: ' + tipos[campo()].rotulo" title="Tipo de pesquisa" (click)="alternarMenu()">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#chevron-down"/></svg>
+    </button>
+    @if (menuAberto()) {
+      <div class="type-menu" id="opcoes-busca-local" role="menu" aria-labelledby="tipo-busca" (keydown)="navegarMenu($event)">
+        @for (opcao of opcoes; track opcao) {
+          <button type="button" role="menuitemradio" [attr.aria-checked]="campo() === opcao" (click)="escolher(opcao)">
+            {{ tipos[opcao].rotulo }}
+            @if (campo() === opcao) {
+              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#check"/></svg>
+            }
+          </button>
+        }
+      </div>
+    }
+  </div>
+  <button class="map-button map-button-primary" type="submit" aria-label="Pesquisar" title="Pesquisar" [disabled]="bloqueada()">
+    <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#search"/></svg>
+  </button>
+  <button id="cadastrar-local" class="map-button map-button-tinted" type="button" aria-label="Cadastrar novo local"
+    title="Cadastrar novo local" [disabled]="bloqueada()" (click)="cadastrar.emit()">
+    <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
+  </button>
+</form>
+<div class="category-strip">
+  <div class="category-buttons" role="group" aria-label="Filtrar por categoria">
+    @for (item of categorias; track item[0]) {
+      <button class="map-button category-button" type="button" [attr.aria-pressed]="categoria() === item[0]"
+        [disabled]="bloqueada()" (click)="filtrar.emit(item[0])">
+        <svg class="map-icon" aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + item[1]"/></svg>
+        {{ item[0] }}
+      </button>
+    }
+  </div>
+</div>
+@if (erro()) { <p id="erro-busca-local" class="error-notice search-error" role="alert">{{ erro() }}</p> }

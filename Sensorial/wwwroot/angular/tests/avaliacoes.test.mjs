@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { destinoProtegido, intencaoAvaliar, localDaIntencao, sujeitoJwt } from '../src/app/auth-destino.ts';
 import {
-  carregarMaisAvaliacoes, dataVisitaLocal, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
+  carregarMaisAvaliacoes, dataVisitaLocal, faixaDaIntensidade, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
   temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
 } from '../src/app/avaliacoes/avaliacoes-dados.ts';
 
@@ -106,6 +106,19 @@ test('média ausente e frequência zero recebem mensagens diferentes', () => {
   assert.equal(textoFrequencia({ sim: 0, nao: 2, quantidade: 2, percentualSim: 0 }),
     'Nenhuma presença relatada (0%) em 2 respostas.');
   assert.match(textoFrequencia({ sim: 3, nao: 7, quantidade: 10, percentualSim: 30 }), /3 de 10 respostas.*30%/);
+});
+
+test('faixas de intensidade arredondam meios para cima e preservam a média publicada', () => {
+  const casos = [
+    [1, 'Muito baixa'], [1.49, 'Muito baixa'], [1.5, 'Baixa'],
+    [2.49, 'Baixa'], [2.5, 'Moderada'], [3.49, 'Moderada'],
+    [3.5, 'Alta'], [4.49, 'Alta'], [4.5, 'Muito alta'], [5, 'Muito alta'],
+  ];
+  for (const [media, rotulo] of casos) assert.equal(faixaDaIntensidade(media), rotulo);
+  assert.equal(faixaDaIntensidade(null), '');
+  assert.equal(textoMedia(2.49), '2,49 de 5');
+  assert.equal(textoFrequencia({ sim: 1, nao: 8, quantidade: 9, percentualSim: 11.11 }),
+    '1 de 9 respostas indicou presença (11,11%).');
 });
 
 test('continua a paginação somente depois de uma página completa e dentro do limite da API', () => {

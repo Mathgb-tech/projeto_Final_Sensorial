@@ -10,8 +10,47 @@
   }
 </section>
 
+<section class="bloco" aria-labelledby="titulo-experiencias">
+  <h3 id="titulo-experiencias">Experiências da comunidade</h3>
+  @if (experiencias().length) {
+    <ul class="experiencias">
+      @for (item of experiencias(); track item.id) {
+        <li>
+          <p class="visita">{{ item.nomeAutor }} · Visita em <time [attr.datetime]="item.dataVisita">{{ dataDaVisita(item.dataVisita) }}</time></p>
+          @if (item.comentario) { <p class="comentario">{{ item.comentario }}</p> }
+          <ul class="indicadores" aria-label="Características informadas">
+            @for (intensidade of intensidades; track intensidade.campo) {
+              @let valor = item[intensidade.campo];
+              @if (valor !== null) {
+                <li>{{ intensidade.titulo }} · {{ valor }}/5 <span> · {{ escala[valor - 1] }}</span></li>
+              }
+            }
+            @for (frequencia of frequencias; track frequencia.campo) {
+              @if (item[frequencia.campo] !== null) {
+                <li>{{ frequencia.titulo }} · {{ item[frequencia.campo] ? 'Sim' : 'Não' }}</li>
+              }
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  }
+  @if (carregandoExperiencias()) {
+    <p class="estado" role="status">Carregando experiências…</p>
+  }
+  @if (erroExperiencias()) {
+    <p class="error-notice" role="alert">{{ erroExperiencias() }}</p>
+    <button class="secondary" type="button" (click)="carregarMais()">Tentar carregar as experiências</button>
+  } @else if (mais()) {
+    <button class="map-button map-button-plain ver-experiencias" type="button" [attr.aria-disabled]="carregandoExperiencias()"
+      (click)="carregarMais()">Ver mais experiências</button>
+  } @else if (!carregandoExperiencias() && !experiencias().length && perfil()?.totalAvaliacoes !== 0) {
+    <p class="estado">Ainda não há experiências publicadas para este local.</p>
+  }
+</section>
+
 <section class="bloco contribuicao" aria-labelledby="titulo-contribuicao">
-  <h3 id="titulo-contribuicao">Sua avaliação</h3>
+  <h3 id="titulo-contribuicao" class="sr-only">Sua avaliação</h3>
   @if (sucesso()) { <p class="notice" role="status">{{ sucesso() }}</p> }
   @if (erroProprio()) {
     <div class="error-notice" id="erro-avaliacao" tabindex="-1" role="alert">
@@ -37,12 +76,12 @@
       <div class="acoes">
         <button class="primary" type="button" id="confirmar-exclusao" (click)="excluir()"
           [disabled]="ocupacao() !== null || sessaoExpirada()">{{ ocupacao() === 'excluir' ? 'Excluindo…' : 'Confirmar exclusão' }}</button>
-        <button class="secondary" type="button" (click)="cancelarExclusao()" [disabled]="ocupacao() !== null">Cancelar</button>
+        <button class="secondary" type="button" id="cancelar-exclusao" (click)="cancelarExclusao()" [disabled]="ocupacao() !== null">Cancelar</button>
       </div>
     </div>
   } @else if (!sessaoExpirada()) {
     <div class="acoes">
-      <button class="primary" type="button" id="acao-avaliar" (click)="iniciar()">{{ estadoPropria() === 'erro' ? 'Tentar carregar sua avaliação novamente'
+      <button class="primary avaliar-local" type="button" id="acao-avaliar" (click)="iniciar()">{{ estadoPropria() === 'erro' ? 'Tentar carregar sua avaliação novamente'
         : propria() ? 'Editar minha avaliação' : 'Avaliar este local' }}</button>
       @if (propria()) {
         <button class="secondary" type="button" id="pedir-exclusao" (click)="pedirExclusao()">Excluir minha avaliação</button>
@@ -51,43 +90,5 @@
   }
   @if (ocupacao(); as operacao) {
     <p class="sr-only" role="status">{{ operacao === 'excluir' ? 'Excluindo avaliação…' : 'Salvando avaliação…' }}</p>
-  }
-</section>
-
-<section class="bloco" aria-labelledby="titulo-experiencias">
-  <h3 id="titulo-experiencias">Experiências da comunidade</h3>
-  @if (experiencias().length) {
-    <ul class="experiencias">
-      @for (item of experiencias(); track item.id) {
-        <li>
-          <p><strong>{{ item.nomeAutor }}</strong></p>
-          <p class="visita">Visita em <time [attr.datetime]="item.dataVisita">{{ dataDaVisita(item.dataVisita) }}</time></p>
-          @if (item.comentario) { <p class="comentario">{{ item.comentario }}</p> }
-          <ul class="indicadores" aria-label="Características informadas">
-            @for (intensidade of intensidades; track intensidade.campo) {
-              @let valor = item[intensidade.campo];
-              @if (valor !== null) {
-                <li>{{ intensidade.titulo }} · {{ valor }}/5 <span class="sr-only">({{ escala[valor - 1] }})</span></li>
-              }
-            }
-            @for (frequencia of frequencias; track frequencia.campo) {
-              @if (item[frequencia.campo] !== null) {
-                <li>{{ frequencia.titulo }} · {{ item[frequencia.campo] ? 'Sim' : 'Não' }}</li>
-              }
-            }
-          </ul>
-        </li>
-      }
-    </ul>
-  }
-  @if (carregandoExperiencias()) {
-    <p class="estado" role="status">Carregando experiências…</p>
-  } @else if (erroExperiencias()) {
-    <p class="error-notice" role="alert">{{ erroExperiencias() }}</p>
-    <button class="secondary" type="button" (click)="carregarMais()">Tentar carregar as experiências</button>
-  } @else if (mais()) {
-    <button class="secondary" type="button" (click)="carregarMais()">Carregar mais avaliações</button>
-  } @else if (!experiencias().length && perfil()?.totalAvaliacoes !== 0) {
-    <p class="estado">Ainda não há experiências publicadas para este local.</p>
   }
 </section>

@@ -1,8 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../auth';
 import { AvaliacoesPainel } from '../avaliacoes/avaliacoes-painel';
@@ -10,9 +9,12 @@ import { INTENCAO_CADASTRO, localDaIntencao } from '../auth-destino';
 import { CadastroLocalPainel } from './cadastro-local';
 import { RascunhoLocal } from './rascunho-local';
 import { LocaisApi } from './locais-api';
-import { CampoPesquisa, CATEGORIAS, ContagensLocais, FiltroLocais, Limites, LocalResposta,
+import { CampoPesquisa, ContagensLocais, FiltroLocais, Limites, LocalResposta,
   MAX_PAGINAS, REGIAO_INICIAL, ResultadoLocais, TAMANHO_PAGINA, TAMANHO_PESQUISA, unicosPorId } from './locais-dados';
 import { MapaCanvas } from './mapa-canvas';
+import { MapaBusca, TIPOS_PESQUISA } from './mapa-busca';
+import { MapaConta } from './mapa-conta';
+import { normalizarCep } from './cep';
 
 interface Consulta {
   filtro: FiltroLocais;
@@ -21,7 +23,7 @@ interface Consulta {
 }
 
 @Component({
-  imports: [FormsModule, RouterLink, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel],
+  imports: [MapaBusca, MapaConta, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
 })
@@ -41,7 +43,9 @@ export class MapaPage {
   private readonly contagens = new ContagensLocais();
   readonly retomarAvaliacao = signal<number | null>(null);
 
-  readonly categorias = CATEGORIAS;
+  readonly tipos = TIPOS_PESQUISA;
+  readonly listaAberta = signal(false);
+  readonly erroBusca = signal('');
   readonly texto = signal('');
   readonly campo = signal<CampoPesquisa>('nome');
   readonly categoria = signal('');
@@ -53,6 +57,8 @@ export class MapaPage {
   readonly maisDisponivel = signal(false);
   readonly selecionado = signal<number | null>(null);
   readonly local = signal<LocalResposta | null>(null);
+  readonly nomeSelecionado = computed(() => this.local()?.nome ??
+    this.locais().find(item => item.id === this.selecionado())?.nome ?? 'Detalhes do local');
   readonly erroDetalhe = signal('');
   readonly cadastrando = signal(false);
   readonly mapaDisponivel = signal(false);
@@ -118,14 +124,14 @@ export class MapaPage {
   }
 
   iniciarCadastro(): void {
-    if (this.salvandoAvaliacao()) return;
+    if (!this.podeTrocarPainel()) return;
     if (!this.auth.token()) {
       void this.router.navigate(['/login'], { queryParams: { acao: INTENCAO_CADASTRO } });
       return;
     }
 
-    this.fecharDetalhe(false);
-    this.sucessoCadastro.set('');
+    this.limparDetalhe();
+    this.rascunho.preparar();
     this.cadastrando.set(true);
     requestAnimationFrame(() => document.getElementById('titulo-cadastro-local')?.focus());
   }
@@ -173,29 +179,64 @@ export class MapaPage {
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
 
+  editarBusca(texto: string): void {
+    this.texto.set(texto);
+    this.erroBusca.set('');
+  }
+
+  editarCampo(campo: CampoPesquisa): void {
+    this.campo.set(campo);
+    this.erroBusca.set('');
+  }
+
   buscar(): void {
-    if (this.salvandoAvaliacao()) return;
-    const texto = this.texto().trim();
-    this.pesquisa.set(texto ? { texto, campo: this.campo() } : null);
-    this.fecharDetalhe(false);
-    this.locais.set([]);
-    this.incompleto.set(false);
-    this.atualizar();
+    const campo = this.campo();
+    const termo = this.texto().trim();
+    const texto = termo && campo === 'cep' ? normalizarCep(termo) : termo;
+    if (texto === null) {
+      this.erroBusca.set('Informe um CEP com oito dígitos.');
+      this.focar('busca-local');
+      return;
+    }
+    this.erroBusca.set('');
+    this.pesquisar(texto ? { texto, campo } : null);
   }
 
   limpar(): void {
-    this.texto.set('');
-    this.buscar();
-    requestAnimationFrame(() => document.getElementById('busca-local')?.focus());
+    if (!this.pesquisar(null)) return;
+    this.editarBusca('');
+    this.focar('busca-local');
+  }
+
+  private pesquisar(pesquisa: { texto: string; campo: CampoPesquisa } | null): boolean {
+    if (!this.podeTrocarPainel()) return false;
+    this.pesquisa.set(pesquisa);
+    this.limparDetalhe();
+    this.locais.set([]);
+    this.incompleto.set(false);
+    this.listaAberta.set(true);
+    this.atualizar();
+    if (pesquisa) this.focar('titulo-resultados');
+    return true;
   }
 
   filtrar(categoria: string): void {
-    if (this.salvandoAvaliacao()) return;
-    this.categoria.set(categoria);
-    this.fecharDetalhe(false);
+    if (!this.podeTrocarPainel()) return;
+    this.categoria.set(this.categoria() === categoria ? '' : categoria);
+    this.limparDetalhe();
     this.locais.set([]);
     this.incompleto.set(false);
     this.atualizar();
+  }
+
+  abrirLista(): void {
+    this.listaAberta.set(true);
+    this.focar('titulo-resultados');
+  }
+
+  fecharLista(): void {
+    this.listaAberta.set(false);
+    this.focar('abrir-resultados');
   }
 
   moverMapa(): void {
@@ -217,16 +258,17 @@ export class MapaPage {
     if (this.ultimaConsulta) this.consultar(this.ultimaConsulta);
   }
 
-  selecionar(id: number): void {
+  selecionar(id: number, pelaLista = false): void {
     if (this.salvandoAvaliacao()) return;
     if (this.selecionado() === id && this.local()) {
       requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
       return;
     }
+    if (!this.podeTrocarPainel()) return;
     this.retomarAvaliacao.set(null);
     this.selecionado.set(id);
     const item = this.locais().find(local => local.id === id);
-    if (item) this.mapa()?.centralizar(item.latitude, item.longitude);
+    if (item && pelaLista) this.mapa()?.mostrarLocal(item.latitude, item.longitude);
     this.carregarDetalhe();
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
@@ -248,20 +290,44 @@ export class MapaPage {
     this.recemCadastrado.update(local => local ? atualizar(local) : null);
   }
 
-  fecharDetalhe(focar = true): void {
-    if (this.salvandoAvaliacao()) return;
-    this.retomarAvaliacao.set(null);
+  fecharDetalhe(voltar = false): void {
+    if (!this.podeTrocarPainel()) return;
     const id = this.selecionado();
-    this.detalhes.next(null);
-    this.selecionado.set(null);
-    if (focar) requestAnimationFrame(() =>
-      (document.getElementById('resultado-' + id) ?? document.getElementById('titulo-resultados'))?.focus());
+    this.limparDetalhe();
+    this.listaAberta.set(voltar);
+    if (voltar) {
+      requestAnimationFrame(() =>
+        (document.getElementById('resultado-' + id) ?? document.getElementById('titulo-resultados'))?.focus());
+    } else {
+      this.focar('abrir-resultados');
+    }
   }
 
   sair(): void {
+    if (!this.podeTrocarPainel()) return;
     if (this.cadastrando()) this.cancelarCadastro(false);
+    else this.rascunho.limpar();
+    this.limparDetalhe();
+    this.listaAberta.set(false);
     this.auth.logout();
-    requestAnimationFrame(() => document.getElementById('entrar-mapa')?.focus());
+    this.focar('entrar-mapa');
+  }
+
+  private limparDetalhe(): void {
+    this.retomarAvaliacao.set(null);
+    this.detalhes.next(null);
+    this.selecionado.set(null);
+    this.local.set(null);
+    this.erroDetalhe.set('');
+    this.sucessoCadastro.set('');
+  }
+
+  private podeTrocarPainel(): boolean {
+    return !this.salvandoAvaliacao() && (this.avaliacoes()?.confirmarDescarte() ?? true);
+  }
+
+  private focar(id: string): void {
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
   }
 
   private atualizar(pagina = 1): void {

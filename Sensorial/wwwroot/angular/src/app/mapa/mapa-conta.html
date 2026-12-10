@@ -1,0 +1,50 @@
+<nav class="account-controls" aria-label="Conta">
+  @if (auth.token()) {
+    <button id="abrir-conta" type="button" class="map-button" aria-label="Sua conta"
+      [class.map-button-tinted]="aberto()" [attr.aria-expanded]="aberto()"
+      [attr.aria-controls]="aberto() ? 'menu-conta' : null" (click)="alternar()">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#user"/></svg>
+    </button>
+  } @else {
+    <a id="entrar-mapa" class="map-button" routerLink="/login">Entrar</a>
+    <a class="map-button map-button-primary" routerLink="/cadastro">Criar conta</a>
+  }
+  <img src="sensorial-logo-mark-mineral.svg" alt="Sensorial" class="account-mark" width="48" height="48" translate="no">
+</nav>
+@if (auth.token() && aberto()) {
+  <section class="account-menu" id="menu-conta" aria-labelledby="titulo-menu-conta">
+    <div class="account-heading">
+      <h2 id="titulo-menu-conta" tabindex="-1">Sua conta</h2>
+      <button type="button" class="map-button map-button-plain" aria-label="Fechar menu da conta" (click)="fechar(true)">
+        <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#x"/></svg>
+      </button>
+    </div>
+    @if (carregando()) {
+      <p role="status">Carregando sua conta…</p>
+    } @else if (falha()) {
+      <p class="field-error" role="alert">Não foi possível consultar sua conta.</p>
+      <button type="button" class="map-button" (click)="carregar()">Tentar novamente</button>
+    } @else if (perfil(); as dados) {
+      <p class="account-name">{{ dados.nome || 'Não informado' }}</p>
+      <p class="account-email">{{ dados.email || 'Não informado' }}</p>
+      <dl class="account-fields">
+        <dt>Tipo de perfil</dt><dd>{{ rotuloPerfil(dados.tipoPerfil) }}</dd>
+        @if (dados.tipoPerfil === 'Autista') {
+          <dt>Nível de suporte</dt><dd>{{ dados.nivelSuporte == null ? 'Não informado' : 'Nível ' + dados.nivelSuporte }}</dd>
+        }
+      </dl>
+      <section class="account-sensitivities" aria-labelledby="titulo-sensibilidades">
+        <h3 id="titulo-sensibilidades">Sensibilidades informadas</h3>
+        <dl class="account-fields">
+          @for (campo of campos; track campo[0]) {
+            <dt>{{ campo[1] }}</dt><dd>{{ intensidade(dados.sensibilidades?.[campo[0]]) }}</dd>
+          }
+        </dl>
+      </section>
+    }
+    <div class="account-actions">
+      <a class="map-button map-button-primary" routerLink="/meu-perfil">Meu perfil</a>
+      <button type="button" class="map-button" (click)="sair.emit()">Sair</button>
+    </div>
+  </section>
+}

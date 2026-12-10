@@ -1,0 +1,25 @@
+:host { display: block; }
+.account-controls { display: flex; align-items: center; gap: .5rem; }
+.account-controls a { min-height: 2.875rem; padding-inline: 1.0625rem; }
+.account-controls button { width: 3rem; height: 3rem; }
+.account-mark { display: block; flex: none; }
+.account-menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(var(--map-panel-top) - var(--map-top));
+  width: min(21.5rem, 100vw - 2 * var(--map-gutter)); max-height: calc(100dvh - var(--map-panel-top) - 1rem);
+  overflow: auto; overscroll-behavior-y: contain; padding: 1rem 1.1875rem 1.25rem;
+  color: var(--ink); background: var(--map-surface); border: 1px solid var(--divider); border-radius: .75rem;
+}
+.account-heading { display: flex; justify-content: space-between; align-items: center; margin: -.4375rem -.5rem .375rem 0; }
+.account-heading h2 { font-size: 1.1875rem; }
+.account-name { font-size: 1.5625rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.account-email { margin-top: .4375rem; color: var(--muted); overflow-wrap: anywhere; }
+.account-menu dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: .375rem 1rem; margin: 0; font-size: .9375rem; }
+.account-menu dd { margin: 0; overflow-wrap: anywhere; }
+.account-menu > dl, .account-sensitivities, .account-actions { border-top: 1px solid var(--divider); padding-top: .875rem; margin-top: .875rem; }
+.account-menu > dl dd { font-weight: 700; }
+.account-sensitivities h3 { font-size: 1.0625rem; margin: 0 0 .4375rem; }
+.account-sensitivities dd { color: var(--muted); }
+.account-actions { display: grid; grid-template-columns: 1.2fr 1fr; gap: .75rem; }
+@media (max-width: 70rem) {
+  .account-mark { width: 44px; height: 44px; }
+}

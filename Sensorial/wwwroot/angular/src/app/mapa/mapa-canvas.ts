@@ -16,31 +16,32 @@ const RASCUNHO = 'sensorial-ponto-cadastro';
     <div #canvas class="canvas" aria-label="Mapa interativo de Salvador"></div>
     @if (pronto()) {
       <div class="map-tools">
-        <button type="button" class="map-action location" (click)="localizar()" [disabled]="localizando()">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>
-          </svg>
-          {{ localizando() ? 'Localizando…' : 'Minha localização' }}
+        <button type="button" class="map-button" aria-label="Minha localização" title="Minha localização"
+          (click)="localizar()" [disabled]="localizando()">
+          <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#locate-fixed"/></svg>
         </button>
         <div class="zoom-controls" aria-label="Zoom do mapa" role="group">
-          <button type="button" class="map-action" aria-label="Aproximar mapa" (click)="zoom(1)">+</button>
-          <button type="button" class="map-action" aria-label="Afastar mapa" (click)="zoom(-1)">−</button>
+          <button type="button" class="map-button" aria-label="Aproximar mapa" title="Aproximar mapa" (click)="zoom(1)">
+            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
+          </button>
+          <button type="button" class="map-button" aria-label="Afastar mapa" title="Afastar mapa" (click)="zoom(-1)">
+            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#minus"/></svg>
+          </button>
         </div>
       </div>
       @if (!selecionandoPosicao()) {
         <aside class="legenda" aria-label="Legenda dos locais no mapa">
-          <span><i class="avaliado" aria-hidden="true"></i> Com avaliações</span>
-          <span><i aria-hidden="true"></i> Sem avaliações</span>
-          <small>Indica a disponibilidade de informações sensoriais.</small>
+          <span><i class="map-marker map-marker-reviewed" aria-hidden="true"></i> Com avaliações</span>
+          <span><i class="map-marker" aria-hidden="true"></i> Sem avaliações</span>
         </aside>
       }
       @if (selecionandoPosicao()) {
         <div class="pick-tools">
-          <button type="button" class="map-action location" (click)="escolherCentro()">Usar centro do mapa</button>
+          <button type="button" class="map-button" (click)="escolherCentro()">Usar centro do mapa</button>
         </div>
       }
-      @if (mensagemLocalizacao()) {
-        <p class="location-message" role="status">{{ mensagemLocalizacao() }}</p>
+      @if (localizando() || mensagemLocalizacao()) {
+        <p class="location-message" role="status">{{ localizando() ? 'Localizando…' : mensagemLocalizacao() }}</p>
       }
     } @else {
       <div class="map-status">
@@ -90,7 +91,7 @@ export class MapaCanvas implements AfterViewInit {
       const id = this.selecionado();
       if (this.pronto()) {
         this.mapa?.setPaintProperty(PONTO, 'circle-radius', [
-          'case', ['==', ['get', 'id'], id ?? -1], 9, 6,
+          'case', ['==', ['get', 'id'], id ?? -1], 11, 8,
         ]);
         this.mapa?.setPaintProperty(PONTO, 'circle-stroke-width', [
           'case', ['==', ['get', 'id'], id ?? -1], 3, 2,
@@ -118,6 +119,9 @@ export class MapaCanvas implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
+    const observer = new ResizeObserver(() => this.mapa?.resize());
+    observer.observe(this.canvas().nativeElement);
+    this.destroy.onDestroy(() => observer.disconnect());
     void this.iniciar();
   }
 
@@ -199,6 +203,18 @@ export class MapaCanvas implements AfterViewInit {
     this.mover({ center: [longitude, latitude], zoom });
   }
 
+  mostrarLocal(latitude: number, longitude: number): void {
+    const mapa = this.mapa;
+    if (!mapa || !this.pronto()) return;
+    const { clientWidth, clientHeight } = this.canvas().nativeElement;
+    const ponto = mapa.project([longitude, latitude]);
+    const margem = clientWidth > 720 ? 465 : 24;
+    if (ponto.x < margem || ponto.x > clientWidth - 24 || ponto.y < 148 || ponto.y > clientHeight - 88) {
+      const centro = mapa.unproject([ponto.x - (margem - 24) / 2, ponto.y]);
+      this.centralizar(centro.lat, centro.lng, mapa.getZoom());
+    }
+  }
+
   zoom(delta: number): void {
     if (this.mapa) this.mover({ zoom: this.mapa.getZoom() + delta });
   }
@@ -269,13 +285,13 @@ export class MapaCanvas implements AfterViewInit {
       id: PONTO, type: 'circle', source: FONTE, filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-color': ['case', ['>', ['number', ['get', 'totalAvaliacoes'], 0], 0], '#286660', '#f4f7f5'],
-        'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#50635e',
+        'circle-radius': 8, 'circle-stroke-width': 2, 'circle-stroke-color': '#50635e',
       },
     });
     mapa.addLayer({
       id: CENTRO_PONTO, type: 'circle', source: FONTE,
       filter: ['all', ['!', ['has', 'point_count']], ['>', ['number', ['get', 'totalAvaliacoes'], 0], 0]],
-      paint: { 'circle-color': '#ffffff', 'circle-radius': 1.7 },
+      paint: { 'circle-color': '#ffffff', 'circle-radius': 2.3 },
     });
     mapa.addSource(RASCUNHO, { type: 'geojson', data: geoJson([]) });
     mapa.addLayer({

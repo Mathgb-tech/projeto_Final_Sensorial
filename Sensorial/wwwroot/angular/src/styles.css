@@ -143,3 +143,37 @@ form, .field-stack { display: grid; gap: var(--space-4); }
   .form-actions { flex-wrap: wrap; }
   .form-actions .primary { flex-basis: 65%; }
 }
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/atkinson-hyperlegible-next-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Newsreader';
+  src: url('/fonts/newsreader-latin.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+.map-page .map-button {
+  min-width: 2.75rem; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center;
+  gap: .5rem; padding: .375rem .75rem; border: 1px solid var(--map-border); border-radius: .5rem;
+  background: var(--map-surface); color: var(--mineral-deep); font-size: .9375rem; font-weight: 700;
+  line-height: 1.2; text-decoration: none;
+}
+.map-page .map-button:hover:not(:disabled), .map-page .map-button-tinted { background: var(--panel); }
+.map-page .map-button-primary { color: var(--white); background: var(--mineral); border-color: var(--mineral); }
+.map-page .map-button-primary:hover:not(:disabled) { background: var(--mineral-deep); }
+.map-page .map-button-plain { background: transparent; border-color: transparent; }
+.map-page .map-button[aria-label]:has(> .map-icon:only-child) { padding-inline: .5rem; }
+.map-page .map-icon { width: 1.25rem; height: 1.25rem; flex: none; display: block; }
+.map-page .map-marker {
+  display: inline-grid; place-items: center; flex: none; width: 1rem; height: 1rem;
+  border-radius: 50%; border: 2px solid var(--mineral-deep); background: var(--white);
+}
+.map-page .map-marker-reviewed { background: var(--mineral); border-color: var(--mineral); }
+.map-page .map-marker-reviewed::after { content: ''; width: .3rem; height: .3rem; border-radius: 50%; background: var(--white); }
+.map-page :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { bottom: env(safe-area-inset-bottom); }
+.map-page .maplibregl-ctrl-attrib { max-width: calc(100vw - 5.5rem); white-space: normal; overflow-wrap: anywhere; }

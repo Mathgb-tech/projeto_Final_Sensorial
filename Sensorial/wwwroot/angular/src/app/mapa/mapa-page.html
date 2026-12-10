@@ -6,6 +6,7 @@
     <app-mapa-busca #buscaMapa class="map-search" [texto]="texto()" (textoChange)="editarBusca($event)"
       [campo]="campo()" (campoChange)="editarCampo($event)" [categoria]="categoria()"
       [erro]="erroBusca()" [bloqueada]="salvandoAvaliacao()" (buscar)="buscar()"
+      [resultadosAbertos]="resultadosAbertos()" (focarResultados)="focarPrimeiroResultado($event)"
       (cadastrar)="iniciarCadastro()" (filtrar)="filtrar($event)" />
   }
 
@@ -74,7 +75,7 @@
       }
     </section>
   } @else if (listaAberta()) {
-    <section class="map-panel map-panel-results" aria-labelledby="titulo-resultados">
+    <section id="resultados-mapa" class="map-panel map-panel-results" aria-labelledby="titulo-resultados">
       <header class="results-header">
         <h2 id="titulo-resultados" tabindex="-1">{{ pesquisa() ? 'Resultados da pesquisa' : 'Locais na região' }}</h2>
         <button class="map-button map-button-plain panel-close" type="button" aria-label="Fechar resultados"
@@ -83,7 +84,9 @@
         </button>
       </header>
       <p class="result-total" aria-live="polite">
-        {{ locais().length }} {{ locais().length === 1 ? 'local carregado' : 'locais carregados' }} ·
+        @if (!carregando() && !aguardandoCep() && !erro()) {
+          {{ locais().length }} {{ locais().length === 1 ? 'local carregado' : 'locais carregados' }} ·
+        }
         {{ pesquisa() ? 'Busca em Salvador' : 'Região visível do mapa' }}
       </p>
       @if (pesquisa(); as busca) {
@@ -93,7 +96,9 @@
         <p class="search-term">Categoria: {{ categoria() }}</p>
       }
 
-      @if (carregando()) {
+      @if (aguardandoCep()) {
+        <p class="results-state" role="status">Digite os oito dígitos do CEP para buscar.</p>
+      } @else if (carregando()) {
         <p class="results-state" role="status">Carregando locais…</p>
       } @else if (erro()) {
         <p class="error-notice" role="alert">{{ erro() }}</p>

@@ -39,6 +39,7 @@ export class AvaliacoesPainel implements OnInit {
   private readonly pararPrivado = new Subject<void>();
   private identidade = this.auth.identidade();
   private pagina = 0;
+  private rascunhoRestaurado = false;
 
   readonly localId = input.required<number>();
   readonly retomar = input(false);
@@ -152,7 +153,14 @@ export class AvaliacoesPainel implements OnInit {
       state: { sessaoExpirada: this.sessaoExpirada() || !!this.auth.identidade() } });
   }
 
+  confirmarDescarte(): boolean {
+    const formulario = this.formulario();
+    return !formulario || !(formulario.form.dirty || this.rascunhoRestaurado) ||
+      window.confirm('Descartar as alterações desta avaliação?');
+  }
+
   fecharFormulario(): void {
+    if (!this.confirmarDescarte()) return;
     this.aberta.set(false);
     this.dadosIniciais.set(undefined);
     this.errar('');
@@ -163,7 +171,7 @@ export class AvaliacoesPainel implements OnInit {
     this.errar('');
     this.sucesso.set('');
     this.confirmandoExclusao.set(true);
-    this.focar('confirmar-exclusao');
+    this.focar('cancelar-exclusao');
   }
 
   cancelarExclusao(): void {
@@ -240,6 +248,7 @@ export class AvaliacoesPainel implements OnInit {
 
   private abrirFormulario(rascunho?: DadosAvaliacao): void {
     const avaliacao = this.propria();
+    this.rascunhoRestaurado = !!rascunho;
     this.dadosIniciais.set(rascunho ?? (avaliacao ? formularioDaAvaliacao(avaliacao) : undefined));
     this.aberta.set(true);
     this.confirmandoExclusao.set(false);

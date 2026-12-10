@@ -117,10 +117,16 @@ export function textoMedia(media: number | null): string {
   return media === null ? 'Sem dados' : decimal.format(media) + ' de 5';
 }
 
+// As faixas de leitura arredondam ao inteiro mais próximo (meios sobem).
+// A média publicada continua sendo exibida com a precisão fornecida pela API.
+export function faixaDaIntensidade(media: number | null): string {
+  return media === null ? '' : ESCALA[Math.round(media) - 1] ?? '';
+}
+
 export function textoFrequencia(frequencia: FrequenciaSensorial): string {
-  const { sim, nao, quantidade, percentualSim } = frequencia;
+  const { sim, quantidade, percentualSim } = frequencia;
   if (percentualSim === null) return 'Ainda não há respostas sobre esta característica.';
   const base = quantidade === 1 ? '1 resposta' : quantidade + ' respostas';
   if (sim === 0) return `Nenhuma presença relatada (0%) em ${base}.`;
-  return `${sim} de ${base} indicaram presença (${decimal.format(percentualSim)}%). ${nao} responderam não.`;
+  return `${sim} de ${base} ${sim === 1 ? 'indicou' : 'indicaram'} presença (${decimal.format(percentualSim)}%).`;
 }

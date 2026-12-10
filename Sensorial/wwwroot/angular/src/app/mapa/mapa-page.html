@@ -3,7 +3,7 @@
   <h1 class="sr-only">Mapa de Salvador · Sensorial</h1>
 
   @if (!cadastrando()) {
-    <app-mapa-busca class="map-search" [texto]="texto()" (textoChange)="editarBusca($event)"
+    <app-mapa-busca #buscaMapa class="map-search" [texto]="texto()" (textoChange)="editarBusca($event)"
       [campo]="campo()" (campoChange)="editarCampo($event)" [categoria]="categoria()"
       [erro]="erroBusca()" [bloqueada]="salvandoAvaliacao()" (buscar)="buscar()"
       (cadastrar)="iniciarCadastro()" (filtrar)="filtrar($event)" />
@@ -34,7 +34,7 @@
         (concluido)="cadastroConcluido($event)" />
     </section>
   } @else if (selecionado() !== null) {
-    <section class="map-panel map-panel-detail" aria-labelledby="titulo-detalhe">
+    <section #painelDetalhe class="map-panel map-panel-detail" [class.map-panel-detail-resultado]="!!alvoDaLista()" aria-labelledby="titulo-detalhe">
       <header class="panel-header">
         <div class="panel-actions">
           @if (listaAberta() || pesquisa()) {
@@ -107,7 +107,7 @@
         <ul class="local-list">
           @for (item of locais(); track item.id) {
             <li>
-              <button [id]="'resultado-' + item.id" type="button" class="local-result" (click)="selecionar(item.id, true)">
+              <button [id]="'resultado-' + item.id" type="button" class="local-result" (click)="selecionar(item.id, item)">
                 <span class="map-marker result-marker" [class.map-marker-reviewed]="item.totalAvaliacoes > 0" aria-hidden="true"></span>
                 <span class="result-text">
                   <strong>{{ item.nome }}</strong>

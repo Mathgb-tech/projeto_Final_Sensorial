@@ -9,6 +9,7 @@ const CONTAGEM = 'sensorial-contagem';
 const PONTO = 'sensorial-pontos';
 const CENTRO_PONTO = 'sensorial-pontos-centro';
 const RASCUNHO = 'sensorial-ponto-cadastro';
+const ZOOM_MAX_AGRUPAMENTO = 15;
 
 @Component({
   selector: 'app-mapa-canvas',
@@ -199,20 +200,27 @@ export class MapaCanvas implements AfterViewInit {
     }
   }
 
-  centralizar(latitude: number, longitude: number, zoom = 16): void {
+  centralizar(latitude: number, longitude: number, zoom = ZOOM_MAX_AGRUPAMENTO + 1): void {
     this.mover({ center: [longitude, latitude], zoom });
   }
 
-  mostrarLocal(latitude: number, longitude: number): void {
+  mostrarLocal({ latitude, longitude }: Coordenada, painel: HTMLElement, busca?: HTMLElement): void {
     const mapa = this.mapa;
     if (!mapa || !this.pronto()) return;
-    const { clientWidth, clientHeight } = this.canvas().nativeElement;
-    const ponto = mapa.project([longitude, latitude]);
-    const margem = clientWidth > 720 ? 465 : 24;
-    if (ponto.x < margem || ponto.x > clientWidth - 24 || ponto.y < 148 || ponto.y > clientHeight - 88) {
-      const centro = mapa.unproject([ponto.x - (margem - 24) / 2, ponto.y]);
-      this.centralizar(centro.lat, centro.lng, mapa.getZoom());
-    }
+    const area = this.canvas().nativeElement.getBoundingClientRect();
+    const detalhe = painel.getBoundingClientRect();
+    const painelLargo = detalhe.width > area.width * 0.8;
+    const fimBusca = busca ? busca.getBoundingClientRect().bottom - area.top : 0;
+    const topoDetalhe = detalhe.top - area.top;
+    const offset: [number, number] = painelLargo
+      ? [0, (Math.min(fimBusca, topoDetalhe) + topoDetalhe - area.height) / 2]
+      : [(detalhe.right - area.left) / 2, 0];
+    mapa.easeTo({
+      center: [longitude, latitude],
+      zoom: Math.max(ZOOM_MAX_AGRUPAMENTO + 1, mapa.getZoom()),
+      offset,
+      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+    });
   }
 
   zoom(delta: number): void {
@@ -268,7 +276,7 @@ export class MapaCanvas implements AfterViewInit {
     }
 
     mapa.addSource(FONTE, { type: 'geojson', data: geoJson(this.locais()), cluster: true,
-      clusterRadius: 42, clusterMaxZoom: 15 });
+      clusterRadius: 42, clusterMaxZoom: ZOOM_MAX_AGRUPAMENTO });
     mapa.addLayer({
       id: GRUPO, type: 'circle', source: FONTE, filter: ['has', 'point_count'],
       paint: { 'circle-color': '#286660', 'circle-radius': ['step', ['get', 'point_count'], 16, 25, 20, 100, 25],

@@ -95,3 +95,11 @@
 @media (max-width: 32rem) {
   .map-page { --map-bottom: 4.5rem; }
 }
+
+@media (max-width: 45rem) {
+  .map-panel-detail-resultado {
+    --map-detail-top: max(calc(var(--map-panel-top) + 2rem), 52%);
+    inset-block-start: var(--map-detail-top);
+    max-height: calc(100% - var(--map-detail-top) - var(--map-bottom) - env(safe-area-inset-bottom));
+  }
+}

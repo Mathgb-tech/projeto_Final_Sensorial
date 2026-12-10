@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
@@ -33,6 +33,9 @@ export class MapaPage {
   private readonly router = inject(Router);
   protected readonly rascunho = inject(RascunhoLocal);
   private readonly mapa = viewChild(MapaCanvas);
+  private readonly painelDetalhe = viewChild<ElementRef<HTMLElement>>('painelDetalhe');
+  private readonly buscaMapa = viewChild('buscaMapa', { read: ElementRef<HTMLElement> });
+  protected readonly alvoDaLista = signal<LocalResposta | null>(null);
   private readonly avaliacoes = viewChild(AvaliacoesPainel);
   readonly salvandoAvaliacao = computed(() => !!this.avaliacoes()?.ocupacao());
   private readonly consultas = new Subject<Consulta | null>();
@@ -66,12 +69,25 @@ export class MapaPage {
   private readonly recemCadastrado = signal<LocalResposta | null>(null);
 
   readonly pontosMapa = computed(() => {
-    const novo = this.recemCadastrado();
-    if (!novo || this.selecionado() !== novo.id) return this.locais();
-    return unicosPorId([novo, ...this.locais()]).slice(0, TAMANHO_PAGINA * MAX_PAGINAS);
+    const locais = this.locais();
+    const alvo = this.alvoDaLista();
+    const fixado = alvo ? this.local() ?? alvo : this.recemCadastrado();
+    if (!fixado || fixado.id !== this.selecionado() || locais.some(local => local.id === fixado.id)) return locais;
+    return [fixado, ...locais].slice(0, TAMANHO_PAGINA * MAX_PAGINAS);
   });
 
   constructor() {
+    afterRenderEffect({
+      mixedReadWrite: () => {
+        const alvo = this.alvoDaLista();
+        const mapa = this.mapa();
+        const painel = this.painelDetalhe();
+        const busca = this.buscaMapa();
+        if (alvo && mapa?.pronto() && painel)
+          untracked(() => mapa.mostrarLocal(alvo, painel.nativeElement, busca?.nativeElement));
+      },
+    });
+
     this.consultas.pipe(
       switchMap(consulta => {
         if (consulta === null) return EMPTY;
@@ -108,7 +124,7 @@ export class MapaPage {
     ).subscribe(({ local, erro }) => {
       this.local.set(local);
       this.erroDetalhe.set(erro);
-      if (local && !this.locais().some(item => item.id === local.id))
+      if (local && local.id !== this.alvoDaLista()?.id && !this.locais().some(item => item.id === local.id))
         this.mapa()?.centralizar(local.latitude, local.longitude);
     });
 
@@ -258,17 +274,17 @@ export class MapaPage {
     if (this.ultimaConsulta) this.consultar(this.ultimaConsulta);
   }
 
-  selecionar(id: number, pelaLista = false): void {
+  selecionar(id: number, resultado?: LocalResposta): void {
     if (this.salvandoAvaliacao()) return;
     if (this.selecionado() === id && this.local()) {
-      requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
+      if (resultado) this.alvoDaLista.set({ ...resultado });
+      this.focar('titulo-detalhe');
       return;
     }
     if (!this.podeTrocarPainel()) return;
     this.retomarAvaliacao.set(null);
     this.selecionado.set(id);
-    const item = this.locais().find(local => local.id === id);
-    if (item && pelaLista) this.mapa()?.mostrarLocal(item.latitude, item.longitude);
+    this.alvoDaLista.set(resultado ?? null);
     this.carregarDetalhe();
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
@@ -314,6 +330,7 @@ export class MapaPage {
   }
 
   private limparDetalhe(): void {
+    this.alvoDaLista.set(null);
     this.retomarAvaliacao.set(null);
     this.detalhes.next(null);
     this.selecionado.set(null);

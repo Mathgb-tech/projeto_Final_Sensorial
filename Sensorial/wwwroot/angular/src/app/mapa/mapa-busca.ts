@@ -28,6 +28,8 @@ export class MapaBusca {
   readonly categoria = input('');
   readonly erro = input('');
   readonly bloqueada = input(false);
+  readonly resultadosAbertos = input(false);
+  readonly focarResultados = output<Event>();
   readonly buscar = output<void>();
   readonly cadastrar = output<void>();
   readonly filtrar = output<string>();

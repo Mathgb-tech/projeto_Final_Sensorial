@@ -4,6 +4,8 @@
     [placeholder]="tipos[campo()].exemplo" [attr.inputmode]="campo() === 'cep' ? 'numeric' : null"
     [attr.maxlength]="campo() === 'cep' ? 20 : campo() === 'endereco' ? 250 : 150"
     [attr.aria-invalid]="erro() ? 'true' : null" [attr.aria-describedby]="erro() ? 'erro-busca-local' : null"
+    [attr.aria-controls]="resultadosAbertos() ? 'resultados-mapa' : null"
+    (keydown.arrowdown)="focarResultados.emit($event)"
     [ngModel]="texto()" (ngModelChange)="texto.set($event)">
   <div class="search-type" (focusout)="sairDoMenu($event)">
     <button id="tipo-busca" type="button" class="map-button type-button" aria-haspopup="menu"

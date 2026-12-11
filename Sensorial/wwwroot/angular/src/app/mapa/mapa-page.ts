@@ -20,7 +20,11 @@ interface Consulta {
   filtro: FiltroLocais;
   pagina: number;
   geografica: boolean;
+  aoDigitar: boolean;
 }
+
+type Pesquisa = { campo: CampoPesquisa; texto: string };
+const PAUSA_DIGITACAO = 300;
 
 @Component({
   imports: [MapaBusca, MapaConta, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel],
@@ -52,13 +56,18 @@ export class MapaPage {
   readonly texto = signal('');
   readonly campo = signal<CampoPesquisa>('nome');
   readonly categoria = signal('');
-  readonly pesquisa = signal<{ campo: CampoPesquisa; texto: string } | null>(null);
+  readonly pesquisa = signal<Pesquisa | null>(null);
+  readonly aguardandoCep = computed(() => {
+    const pesquisa = this.pesquisa();
+    return pesquisa?.campo === 'cep' && !normalizarCep(pesquisa.texto);
+  });
   readonly locais = signal<LocalResposta[]>([]);
   readonly carregando = signal(false);
   readonly erro = signal('');
   readonly incompleto = signal(false);
   readonly maisDisponivel = signal(false);
   readonly selecionado = signal<number | null>(null);
+  readonly resultadosAbertos = computed(() => this.listaAberta() && this.selecionado() === null && !this.cadastrando());
   readonly local = signal<LocalResposta | null>(null);
   readonly nomeSelecionado = computed(() => this.local()?.nome ??
     this.locais().find(item => item.id === this.selecionado())?.nome ?? 'Detalhes do local');
@@ -197,42 +206,63 @@ export class MapaPage {
 
   editarBusca(texto: string): void {
     this.texto.set(texto);
-    this.erroBusca.set('');
+    this.pesquisarAoDigitar();
   }
 
   editarCampo(campo: CampoPesquisa): void {
     this.campo.set(campo);
-    this.erroBusca.set('');
+    this.pesquisarAoDigitar();
   }
 
   buscar(): void {
-    const campo = this.campo();
-    const termo = this.texto().trim();
-    const texto = termo && campo === 'cep' ? normalizarCep(termo) : termo;
-    if (texto === null) {
+    const pesquisa = this.termoDeBusca();
+    if (pesquisa?.campo === 'cep' && !normalizarCep(pesquisa.texto)) {
       this.erroBusca.set('Informe um CEP com oito dígitos.');
       this.focar('busca-local');
       return;
     }
     this.erroBusca.set('');
-    this.pesquisar(texto ? { texto, campo } : null);
+    this.pesquisar(pesquisa);
   }
 
   limpar(): void {
     if (!this.pesquisar(null)) return;
-    this.editarBusca('');
+    this.texto.set('');
+    this.erroBusca.set('');
     this.focar('busca-local');
   }
 
-  private pesquisar(pesquisa: { texto: string; campo: CampoPesquisa } | null): boolean {
+  focarPrimeiroResultado(evento: Event): void {
+    const primeiro = this.locais()[0];
+    if (!this.resultadosAbertos() || !primeiro) return;
+    evento.preventDefault();
+    this.focar('resultado-' + primeiro.id);
+  }
+
+  private termoDeBusca(): Pesquisa | null {
+    const campo = this.campo();
+    const termo = this.texto().trim();
+    if (!termo) return null;
+    return { campo, texto: campo === 'cep' ? normalizarCep(termo) ?? termo : termo };
+  }
+
+  private pesquisarAoDigitar(): void {
+    this.erroBusca.set('');
+    const nova = this.termoDeBusca();
+    const atual = this.pesquisa();
+    if (nova?.campo === atual?.campo && nova?.texto === atual?.texto) return;
+    this.pesquisar(nova, true);
+  }
+
+  private pesquisar(pesquisa: Pesquisa | null, aoDigitar = false): boolean {
     if (!this.podeTrocarPainel()) return false;
     this.pesquisa.set(pesquisa);
     this.limparDetalhe();
     this.locais.set([]);
     this.incompleto.set(false);
     this.listaAberta.set(true);
-    this.atualizar();
-    if (pesquisa) this.focar('titulo-resultados');
+    this.atualizar(1, aoDigitar);
+    if (pesquisa && !aoDigitar) this.focar('titulo-resultados');
     return true;
   }
 
@@ -347,12 +377,20 @@ export class MapaPage {
     requestAnimationFrame(() => document.getElementById(id)?.focus());
   }
 
-  private atualizar(pagina = 1): void {
+  private atualizar(pagina = 1, aoDigitar = false): void {
+    if (this.aguardandoCep()) {
+      this.consultas.next(null);
+      this.ultimaConsulta = undefined;
+      this.carregando.set(false);
+      this.erro.set('');
+      this.maisDisponivel.set(false);
+      return;
+    }
     const pesquisa = this.pesquisa();
     const categoria = this.categoria();
     const filtro: FiltroLocais = pesquisa ? { [pesquisa.campo]: pesquisa.texto } : { ...this.limites };
     if (categoria) filtro.categoria = categoria;
-    this.consultar({ filtro, pagina, geografica: !pesquisa });
+    this.consultar({ filtro, pagina, geografica: !pesquisa, aoDigitar });
   }
 
   private consultar(consulta: Consulta): void {
@@ -367,11 +405,12 @@ export class MapaPage {
   }
 
   private executar(consulta: Consulta): Observable<ResultadoLocais> {
-    return consulta.geografica
-      ? timer(300).pipe(switchMap(() => this.api.regiao(consulta.filtro)))
-      : this.api.pagina(consulta.filtro, consulta.pagina, TAMANHO_PESQUISA).pipe(
-        map(locais => ({ locais, incompleto: locais.length === TAMANHO_PESQUISA })),
-      );
+    if (consulta.geografica)
+      return timer(300).pipe(switchMap(() => this.api.regiao(consulta.filtro)));
+    const buscarPagina = () => this.api.pagina(consulta.filtro, consulta.pagina, TAMANHO_PESQUISA).pipe(
+      map(locais => ({ locais, incompleto: locais.length === TAMANHO_PESQUISA })),
+    );
+    return consulta.aoDigitar ? timer(PAUSA_DIGITACAO).pipe(switchMap(buscarPagina)) : buscarPagina();
   }
 }
 

@@ -105,6 +105,44 @@ public class LocaisTests
         Assert.Equal(4, (await client.GetFromJsonAsync<LocalResposta[]>(Url))!.Length);
     }
 
+    [Theory]
+    [InlineData("sénai", "SENAI CIMATEC", true)]
+    [InlineData("SENAI CIMATEC", "SENAI", true)]
+    [InlineData("Senai--Cimatec", "Senai Cimatec Campus", true)]
+    [InlineData("Senai", "Senais Centro", false)]
+    [InlineData("Cimatec", "SENAI CIMATEC", false)]
+    [InlineData("SENAI CIMATEC", "SENAI Centro", false)]
+    [InlineData("Bar", "Bar das Ondas", false)]
+    [InlineData("BAR", "Bar", true)]
+    public void ComparaInicioDoNomeEmPalavrasInteiras(string primeiro, string segundo, bool semelhante)
+    {
+        Assert.Equal(semelhante, DuplicidadeLocal.NomesSemelhantes(
+            DuplicidadeLocal.Normalizar(primeiro), DuplicidadeLocal.Normalizar(segundo)));
+    }
+
+    [Fact]
+    public async Task NomeAbreviadoAvisaETemConflitoAteConfirmarLocalDistinto()
+    {
+        using var app = new ApiDeTeste();
+        using var client = CriarAutenticado(app, CriarCliente(app));
+        var completo = new CadastroLocal("SENAI CIMATEC", Estabelecimento, "Educação", null, LatitudeBarra, LongitudeBarra);
+        var original = await Cadastrar(client, completo);
+        var abreviado = completo with { Nome = "SENAI", Longitude = LongitudeBarra + 0.000046m, Categoria = "Outros" };
+
+        using var previa = await client.PostAsJsonAsync(Url + "/possiveis-duplicados",
+            new ConsultaDuplicidade(abreviado.Nome, abreviado.Categoria, abreviado.Latitude, abreviado.Longitude));
+        previa.EnsureSuccessStatusCode();
+        var candidato = Assert.Single((await previa.Content.ReadFromJsonAsync<PossivelDuplicado[]>())!);
+        Assert.Equal(original.Id, candidato.Id);
+        Assert.InRange(candidato.DistanciaMetros, 4.9, 5.1);
+
+        using var conflito = await client.PostAsJsonAsync(Url, abreviado);
+        Assert.Equal(HttpStatusCode.Conflict, conflito.StatusCode);
+        Assert.Equal(candidato, Assert.Single((await conflito.Content.ReadFromJsonAsync<ConflitoLocal>())!.Candidatos));
+        await Cadastrar(client, abreviado with { Longitude = LongitudeBarra - 0.00048m });
+        await Cadastrar(client, abreviado with { ConfirmarLocalDistinto = true });
+    }
+
     [Fact]
     public void DistanciaMantemCalculoNosDoisLadosDoAntimeridiano()
     {

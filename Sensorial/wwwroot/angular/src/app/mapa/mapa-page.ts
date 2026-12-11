@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../auth';
 import { AvaliacoesPainel } from '../avaliacoes/avaliacoes-painel';
-import { INTENCAO_CADASTRO, localDaIntencao } from '../auth-destino';
+import { intencaoDeAcesso, INTENCAO_CADASTRO, localDaIntencao } from '../auth-destino';
 import { CadastroLocalPainel } from './cadastro-local';
 import { RascunhoLocal } from './rascunho-local';
 import { LocaisApi } from './locais-api';
@@ -15,6 +15,7 @@ import { MapaCanvas } from './mapa-canvas';
 import { MapaBusca, TIPOS_PESQUISA } from './mapa-busca';
 import { MapaConta } from './mapa-conta';
 import { normalizarCep } from './cep';
+import { protegerRecarga } from '../forms';
 
 interface Consulta {
   filtro: FiltroLocais;
@@ -30,6 +31,7 @@ const PAUSA_DIGITACAO = 300;
   imports: [MapaBusca, MapaConta, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
+  host: { '(window:beforeunload)': 'antesDeRecarregar($event)', '(keydown.escape)': 'fecharPainelComEscape($event)' },
 })
 export class MapaPage {
   protected readonly auth = inject(AuthService);
@@ -37,6 +39,7 @@ export class MapaPage {
   private readonly router = inject(Router);
   protected readonly rascunho = inject(RascunhoLocal);
   private readonly mapa = viewChild(MapaCanvas);
+  private readonly painelCadastro = viewChild(CadastroLocalPainel);
   private readonly painelDetalhe = viewChild<ElementRef<HTMLElement>>('painelDetalhe');
   private readonly buscaMapa = viewChild('buscaMapa', { read: ElementRef<HTMLElement> });
   protected readonly alvoDaLista = signal<LocalResposta | null>(null);
@@ -66,6 +69,7 @@ export class MapaPage {
   readonly erro = signal('');
   readonly incompleto = signal(false);
   readonly maisDisponivel = signal(false);
+  readonly paginou = signal(false);
   readonly selecionado = signal<number | null>(null);
   readonly resultadosAbertos = computed(() => this.listaAberta() && this.selecionado() === null && !this.cadastrando());
   readonly local = signal<LocalResposta | null>(null);
@@ -103,7 +107,7 @@ export class MapaPage {
         const revisao = this.contagens.iniciarConsulta();
         return this.executar(consulta).pipe(
           map(resultado => ({ consulta, resultado, revisao, erro: '' })),
-          catchError(erro => of({ consulta, resultado: null, revisao, erro: mensagemApi(erro) })),
+          catchError(erro => of({ consulta, resultado: null, revisao, erro: mensagemApi(erro, consulta.filtro.cep !== undefined) })),
         );
       }),
       takeUntilDestroyed(),
@@ -180,6 +184,7 @@ export class MapaPage {
   }
 
   usarLocalExistente(id: number): void {
+    if (!this.confirmarDescarteCadastro()) return;
     this.cancelarCadastro(false);
     this.selecionar(id);
   }
@@ -204,14 +209,13 @@ export class MapaPage {
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
 
-  editarBusca(texto: string): void {
-    this.texto.set(texto);
-    this.pesquisarAoDigitar();
+  editarBusca(entrada: HTMLInputElement): void {
+    if (this.pesquisarAoDigitar(this.termoDeBusca(this.campo(), entrada.value))) this.texto.set(entrada.value);
+    else entrada.value = this.texto();
   }
 
   editarCampo(campo: CampoPesquisa): void {
-    this.campo.set(campo);
-    this.pesquisarAoDigitar();
+    if (this.pesquisarAoDigitar(this.termoDeBusca(campo, this.texto()))) this.campo.set(campo);
   }
 
   buscar(): void {
@@ -239,19 +243,19 @@ export class MapaPage {
     this.focar('resultado-' + primeiro.id);
   }
 
-  private termoDeBusca(): Pesquisa | null {
-    const campo = this.campo();
-    const termo = this.texto().trim();
+  private termoDeBusca(campo = this.campo(), texto = this.texto()): Pesquisa | null {
+    const termo = texto.trim();
     if (!termo) return null;
     return { campo, texto: campo === 'cep' ? normalizarCep(termo) ?? termo : termo };
   }
 
-  private pesquisarAoDigitar(): void {
-    this.erroBusca.set('');
-    const nova = this.termoDeBusca();
+  private pesquisarAoDigitar(nova: Pesquisa | null): boolean {
     const atual = this.pesquisa();
-    if (nova?.campo === atual?.campo && nova?.texto === atual?.texto) return;
-    this.pesquisar(nova, true);
+    if (nova?.campo !== atual?.campo || nova?.texto !== atual?.texto) {
+      if (!this.pesquisar(nova, true)) return false;
+    }
+    this.erroBusca.set('');
+    return true;
   }
 
   private pesquisar(pesquisa: Pesquisa | null, aoDigitar = false): boolean {
@@ -297,7 +301,9 @@ export class MapaPage {
   }
 
   mais(): void {
-    if (this.maisDisponivel() && !this.carregando()) this.atualizar(this.pagina + 1);
+    if (!this.maisDisponivel() || this.carregando() || this.erro()) return;
+    this.paginou.set(true);
+    this.atualizar(this.pagina + 1);
   }
 
   tentarNovamente(): void {
@@ -350,13 +356,45 @@ export class MapaPage {
   }
 
   sair(): void {
-    if (!this.podeTrocarPainel()) return;
+    if (!this.podeTrocarPainel() || !this.confirmarDescarteCadastro()) return;
     if (this.cadastrando()) this.cancelarCadastro(false);
     else this.rascunho.limpar();
     this.limparDetalhe();
     this.listaAberta.set(false);
     this.auth.logout();
     this.focar('entrar-mapa');
+  }
+
+  podeSair(destino: string): boolean {
+    const rota = this.router.parseUrl(destino);
+    const caminho = rota.root.children['primary']?.segments.map(segmento => segmento.path).join('/');
+    // Os fluxos de reautenticação preservam seus próprios rascunhos em memória.
+    if (caminho === 'login' && intencaoDeAcesso(rota.queryParams['acao'] ?? null, rota.queryParams['local'] ?? null))
+      return true;
+    return this.podeTrocarPainel() && this.confirmarDescarteCadastro();
+  }
+
+  antesDeRecarregar(evento: BeforeUnloadEvent): void {
+    protegerRecarga(evento, this.cadastroAlterado() || !!this.painelCadastro()?.ocupacao()
+      || this.salvandoAvaliacao() || !!this.avaliacoes()?.alterada());
+  }
+
+  fecharPainelComEscape(evento: Event): void {
+    if (evento.defaultPrevented || !(evento.target instanceof Element)
+      || evento.target instanceof HTMLSelectElement || !evento.target.closest('.map-panel')) return;
+    if (this.cadastrando()) {
+      if (this.confirmarDescarteCadastro()) this.cancelarCadastro();
+    } else if (this.selecionado() !== null) this.fecharDetalhe();
+    else if (this.listaAberta()) this.fecharLista();
+  }
+
+  confirmarDescarteCadastro(): boolean {
+    return !this.painelCadastro()?.ocupacao()
+      && (!this.cadastroAlterado() || window.confirm('Descartar a localização e os dados do novo local?'));
+  }
+
+  private cadastroAlterado(): boolean {
+    return this.cadastrando() && (!!this.rascunho.ponto() || Object.values(this.rascunho.dados).some(Boolean));
   }
 
   private limparDetalhe(): void {
@@ -378,6 +416,7 @@ export class MapaPage {
   }
 
   private atualizar(pagina = 1, aoDigitar = false): void {
+    if (pagina === 1) this.paginou.set(false);
     if (this.aguardandoCep()) {
       this.consultas.next(null);
       this.ultimaConsulta = undefined;
@@ -414,8 +453,8 @@ export class MapaPage {
   }
 }
 
-function mensagemApi(erro: HttpErrorResponse): string {
+function mensagemApi(erro: HttpErrorResponse, cep = false): string {
   if (erro.status === 0) return 'Não foi possível conectar à API. Confira sua conexão e tente novamente.';
-  if (erro.status === 400) return 'Confira os dados da pesquisa. Para CEP, use oito dígitos.';
+  if (erro.status === 400) return cep ? 'Revise o CEP. Use oito dígitos.' : 'Confira os dados informados e tente novamente.';
   return 'A API está temporariamente indisponível. O serviço pode levar alguns segundos para iniciar.';
 }

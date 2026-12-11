@@ -1,23 +1,18 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-auth-layout',
+  imports: [RouterLink],
   template: `
-    <div class="auth-layout">
-      <section class="brand-panel" aria-label="Sensorial">
-        <img class="wordmark" src="sensorial-logo-horizontal-mineral.svg"
-          alt="Sensorial" width="380" height="120" fetchpriority="high" translate="no">
-        <div class="brand-art" aria-hidden="true">
-          <span class="contour contour-outer"></span>
-          <span class="contour contour-middle"></span>
-          <span class="contour contour-inner"></span>
-          <img src="sensorial-logo-mark-mineral.svg" alt="" width="200" height="200">
-        </div>
-        <div class="brand-copy">
-          <p>Conheça o ambiente<br>antes de chegar.</p>
-          <span>Um mapa colaborativo de experiências sensoriais.</span>
-        </div>
-      </section>
+    <div class="account-page">
+      <header class="account-top">
+        <a routerLink="/">
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
+          Voltar ao mapa
+        </a>
+        <img src="sensorial-logo-mark-mineral.svg" alt="Sensorial" width="48" height="48">
+      </header>
       <main id="conteudo" tabindex="-1" class="auth-main">
         <div class="auth-content"><ng-content /></div>
       </main>

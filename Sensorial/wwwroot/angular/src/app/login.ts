@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, requestError } from './auth';
 import { AuthLayout } from './auth-layout';
-import { INTENCAO_CADASTRO, intencaoAvaliar, localDaIntencao } from './auth-destino';
+import { INTENCAO_CADASTRO, intencaoDeAcesso, localDaIntencao } from './auth-destino';
 import { focusFirstError, passwordBytes } from './forms';
 
 @Component({
@@ -14,7 +14,7 @@ import { focusFirstError, passwordBytes } from './forms';
     <app-auth-layout>
       <header class="page-heading">
         <h1>Entre na sua conta</h1>
-        <p>Acesse seu perfil no Sensorial.</p>
+        <p>Entre para contribuir no mapa e acessar seu perfil privado.</p>
       </header>
       @if (registered) {
         <p class="notice" role="status">Conta criada. Entre com seu e-mail e senha.</p>
@@ -56,7 +56,7 @@ import { focusFirstError, passwordBytes } from './forms';
           {{ pending() ? 'Entrando…' : 'Entrar' }}
         </button>
       </form>
-      <p class="switch-page">Primeira vez no Sensorial? <a routerLink="/cadastro">Crie sua conta</a></p>
+      <p class="switch-page">Primeira vez no Sensorial? <a routerLink="/cadastro" [queryParams]="intencao" [state]="{sessaoExpirada}">Crie sua conta</a></p>
     </app-auth-layout>
   `,
 })
@@ -66,6 +66,7 @@ export class LoginPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  readonly intencao = intencaoDeAcesso(this.query.get('acao'), this.query.get('local'));
   readonly retomarCadastro = this.query.get('acao') === INTENCAO_CADASTRO;
   readonly localParaAvaliar = localDaIntencao(this.query.get('acao'), this.query.get('local'));
   readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
@@ -92,9 +93,7 @@ export class LoginPage {
     this.pending.set(true);
     this.auth.login(email.trim(), password).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
       next: () => {
-        const queryParams = this.localParaAvaliar !== null ? intencaoAvaliar(this.localParaAvaliar)
-          : this.retomarCadastro ? { acao: INTENCAO_CADASTRO } : undefined;
-        void this.router.navigate(['/'], { queryParams });
+        void this.router.navigate(['/'], { queryParams: this.intencao });
       },
       error: error => this.error.set(requestError(error)),
     });

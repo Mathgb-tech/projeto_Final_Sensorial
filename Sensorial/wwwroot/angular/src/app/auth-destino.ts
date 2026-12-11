@@ -39,6 +39,12 @@ export function intencaoAvaliar(id: number) {
   return { acao: INTENCAO_AVALIAR, local: id };
 }
 
+export function intencaoDeAcesso(acao: string | null, local: string | null) {
+  if (acao === INTENCAO_CADASTRO) return { acao: INTENCAO_CADASTRO };
+  const id = localDaIntencao(acao, local);
+  return id === null ? undefined : intencaoAvaliar(id);
+}
+
 export function sujeitoJwt(token: string): string | null {
   try {
     // Usado apenas para isolar rascunhos em memória. A API valida o JWT.

@@ -13,8 +13,8 @@
       @if (mapaDisponivel()) {
         <p class="ajuda-cadastro">Escolha um ponto no mapa. Pelo teclado, mova o mapa e use o botão «Usar centro do mapa».</p>
         <a class="ir-mapa" href="#mapa-selecao">Ir ao mapa</a>
-        @if (rascunho.ponto()) {
-          <p class="notice" role="status">Posição selecionada. O marcador dourado indica o ponto escolhido.</p>
+        @if (rascunho.ponto(); as ponto) {
+          <p class="notice" role="status">Posição selecionada. Latitude {{ coordenada(ponto.latitude) }}, longitude {{ coordenada(ponto.longitude) }}.</p>
         }
         <button type="button" class="primary" (click)="avancarLocalizacao()" [disabled]="!rascunho.ponto()">Confirmar posição</button>
       } @else {
@@ -91,7 +91,9 @@
         @if (dados.numero) { <div><dt>Número</dt><dd>{{ dados.numero }}</dd></div> }
         @if (dados.cep) { <div><dt>CEP</dt><dd>{{ dados.cep }}</dd></div> }
         @if (dados.descricao) { <div><dt>Descrição</dt><dd>{{ dados.descricao }}</dd></div> }
-        <div><dt>Localização</dt><dd>Marcador dourado no mapa</dd></div>
+        @if (rascunho.ponto(); as ponto) {
+          <div><dt>Localização selecionada</dt><dd>Latitude {{ coordenada(ponto.latitude) }}, longitude {{ coordenada(ponto.longitude) }}</dd></div>
+        }
       </dl>
       @if (candidatos().length) {
         <section class="candidatos-cadastro" aria-labelledby="titulo-candidatos">

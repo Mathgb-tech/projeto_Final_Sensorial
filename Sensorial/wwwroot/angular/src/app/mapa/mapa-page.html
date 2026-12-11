@@ -31,7 +31,7 @@
   @if (cadastrando()) {
     <section class="map-panel map-panel-cadastro" aria-labelledby="titulo-cadastro-local">
       <app-cadastro-local [mapaDisponivel]="mapaDisponivel()"
-        (cancelado)="cancelarCadastro()" (existenteEscolhido)="usarLocalExistente($event)"
+        (cancelado)="confirmarDescarteCadastro() && cancelarCadastro()" (existenteEscolhido)="usarLocalExistente($event)"
         (concluido)="cadastroConcluido($event)" />
     </section>
   } @else if (selecionado() !== null) {
@@ -126,8 +126,11 @@
           }
         </ul>
       }
-      @if (maisDisponivel() && !erro()) {
-        <button type="button" class="map-button more-results" (click)="mais()" [disabled]="carregando()">Carregar mais locais</button>
+      @if (maisDisponivel() || paginou()) {
+        <button type="button" class="map-button more-results" (click)="mais()"
+          [attr.aria-disabled]="carregando() || !maisDisponivel() || !!erro()">
+          {{ !maisDisponivel() && !erro() ? 'Todos os resultados carregados' : 'Carregar mais locais' }}
+        </button>
       } @else if (pesquisa() && locais().length && !carregando() && !erro()) {
         <p class="results-state">Todos os resultados carregados</p>
       }

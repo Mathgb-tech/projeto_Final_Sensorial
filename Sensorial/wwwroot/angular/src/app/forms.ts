@@ -11,3 +11,9 @@ export function focusFirstError(): void {
     document.querySelector<HTMLElement>('form [aria-invalid="true"]')?.focus();
   });
 }
+
+export function protegerRecarga(evento: BeforeUnloadEvent, alterado: boolean): void {
+  if (!alterado) return;
+  evento.preventDefault();
+  evento.returnValue = '';
+}

@@ -1,4 +1,4 @@
-<form class="search-bar" role="search" aria-label="Pesquisar em Salvador" (ngSubmit)="buscar.emit()">
+<form class="search-bar" role="search" aria-label="Pesquisar em Salvador" (submit)="$event.preventDefault(); buscar.emit()">
   <label for="busca-local" class="sr-only">{{ tipos[campo()].exemplo }}</label>
   <input id="busca-local" name="pesquisa" type="search" autocomplete="off" enterkeyhint="search"
     [placeholder]="tipos[campo()].exemplo" [attr.inputmode]="campo() === 'cep' ? 'numeric' : null"
@@ -6,7 +6,7 @@
     [attr.aria-invalid]="erro() ? 'true' : null" [attr.aria-describedby]="erro() ? 'erro-busca-local' : null"
     [attr.aria-controls]="resultadosAbertos() ? 'resultados-mapa' : null"
     (keydown.arrowdown)="focarResultados.emit($event)"
-    [ngModel]="texto()" (ngModelChange)="texto.set($event)">
+    [value]="texto()" (input)="textoChange.emit($any($event.target))">
   <div class="search-type" (focusout)="sairDoMenu($event)">
     <button id="tipo-busca" type="button" class="map-button type-button" aria-haspopup="menu"
       [attr.aria-expanded]="menuAberto()" [attr.aria-controls]="menuAberto() ? 'opcoes-busca-local' : null"

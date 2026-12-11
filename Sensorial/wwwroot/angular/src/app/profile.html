@@ -1,0 +1,129 @@
+<div class="account-page">
+  <header class="account-top">
+    <a routerLink="/">
+      <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
+      Voltar ao mapa
+    </a>
+    <img src="sensorial-logo-mark-mineral.svg" alt="Sensorial" width="48" height="48">
+  </header>
+  <main id="conteudo" tabindex="-1" class="profile-content">
+    <header class="profile-heading">
+      <div>
+        <h1>Meu perfil</h1>
+        <p>Gerencie sua conta e escolha quais dados sensíveis deseja compartilhar com o Sensorial.</p>
+      </div>
+      <button class="secondary" type="button" (click)="logout()" [disabled]="!!pendente()">Sair da conta</button>
+    </header>
+    <p class="profile-status" role="status">{{ aviso() }}</p>
+    @if (auth.token()) {
+      @if (perfil(); as dados) {
+        <div class="profile-grid">
+          <section class="profile-section" aria-labelledby="titulo-conta">
+            <h2 id="titulo-conta">Dados da conta</h2>
+            <form [formGroup]="conta" (ngSubmit)="salvarConta()" novalidate>
+              <fieldset [disabled]="!!pendente()" class="field-stack">
+                <div class="field">
+                  <label for="perfil-nome">Nome</label>
+                  <input id="perfil-nome" name="nome" autocomplete="name" formControlName="nome" maxlength="150" required
+                    [attr.aria-invalid]="conta.controls.nome.touched && conta.controls.nome.invalid"
+                    [attr.aria-describedby]="conta.controls.nome.touched && conta.controls.nome.invalid ? 'erro-perfil-nome' : null">
+                  @if (conta.controls.nome.touched && conta.controls.nome.invalid) {
+                    <p class="field-error" id="erro-perfil-nome">Informe seu nome.</p>
+                  }
+                </div>
+                <div class="field">
+                  <label for="perfil-email">E-mail</label>
+                  <input id="perfil-email" name="email" type="email" autocomplete="email" spellcheck="false" formControlName="email"
+                    maxlength="150" required [attr.aria-invalid]="duplicado() || conta.controls.email.touched && conta.controls.email.invalid"
+                    [attr.aria-describedby]="duplicado() || conta.controls.email.touched && conta.controls.email.invalid ? 'erro-perfil-email' : null">
+                  @if (duplicado() || conta.controls.email.touched && conta.controls.email.invalid) {
+                    <p class="field-error" id="erro-perfil-email" role="alert">{{ duplicado() ? 'Esse e-mail já está cadastrado. Informe outro endereço.' : 'Informe um e-mail válido.' }}</p>
+                  }
+                </div>
+                <div class="field">
+                  <label for="perfil-tipo">Tipo de perfil <span class="optional">· opcional</span></label>
+                  <select id="perfil-tipo" formControlName="tipoPerfil" [attr.aria-describedby]="dados.consentimentoPerfilEm ? null : 'ajuda-perfil-tipo'">
+                    @for (opcao of profiles; track opcao[0]) {
+                      <option [value]="opcao[0]" [disabled]="!dados.consentimentoPerfilEm && sensivel(opcao[0])">{{ opcao[1] }}</option>
+                    }
+                  </select>
+                  @if (!dados.consentimentoPerfilEm) {
+                    <p class="hint" id="ajuda-perfil-tipo">Perfis que informam condições ou sensibilidades exigem consentimento.</p>
+                  }
+                </div>
+                @if (conta.controls.tipoPerfil.value === 'Autista') {
+                  <div class="field">
+                    <label for="perfil-suporte">Nível de suporte <span class="optional">· opcional</span></label>
+                    <select id="perfil-suporte" formControlName="nivelSuporte">
+                      <option [ngValue]="null">Não informado</option>
+                      <option [ngValue]="1">Nível 1</option><option [ngValue]="2">Nível 2</option><option [ngValue]="3">Nível 3</option>
+                    </select>
+                  </div>
+                }
+              </fieldset>
+              @if (erro()?.operacao === 'conta') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
+              <button class="primary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'conta' ? 'Salvando…' : 'Salvar dados da conta' }}</button>
+            </form>
+          </section>
+          <section class="profile-section profile-privacy" aria-labelledby="titulo-privacidade">
+            <h2 id="titulo-privacidade" tabindex="-1">Privacidade e consentimento</h2>
+            <p>Suas sensibilidades e o nível de suporte ficam no seu perfil privado. Nas avaliações públicas, aparecem seu nome e o relato da visita.</p>
+            @if (dados.consentimentoPerfilEm) {
+              <p class="consent-state">Consentimento registrado em <time [attr.datetime]="dados.consentimentoPerfilEm">{{ dados.consentimentoPerfilEm | date:'dd/MM/yyyy' }}</time>.</p>
+              <p>Ao retirar o consentimento, as sensibilidades e o nível de suporte serão apagados. Se seu tipo de perfil informar uma condição ou sensibilidade, ele passará para “Prefiro não informar”. Sua conta e seu acesso ao mapa continuam disponíveis.</p>
+              @if (confirmarRetirada()) {
+                <div class="withdrawal" role="group" aria-label="Confirmar retirada do consentimento">
+                  <p>Confirma a retirada do consentimento e a remoção desses dados?</p>
+                  <div class="profile-actions">
+                    <button id="cancelar-retirada" class="secondary" type="button" (click)="cancelarRetirada()" [disabled]="!!pendente()">Cancelar</button>
+                    <button class="withdraw-button" type="button" (click)="alterarConsentimento(false)" [disabled]="!!pendente()">Confirmar retirada</button>
+                  </div>
+                </div>
+              } @else {
+                <button id="retirar-consentimento" class="secondary" type="button" (click)="prepararRetirada()" [disabled]="!!pendente()">Retirar consentimento</button>
+              }
+            } @else {
+              <p class="consent-state">Consentimento não registrado.</p>
+              <p>Autorize o tratamento desses dados se quiser incluí-los no seu perfil. Preencher os campos é opcional.</p>
+              <button type="button" class="secondary" (click)="alterarConsentimento(true)" [disabled]="!!pendente()">Autorizar tratamento dos dados sensíveis</button>
+            }
+            @if (pendente() === 'consentimento') { <p role="status">Atualizando consentimento…</p> }
+            @if (erro()?.operacao === 'consentimento') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
+          </section>
+          <section class="profile-section profile-sensory" aria-labelledby="titulo-sensibilidades">
+            <h2 id="titulo-sensibilidades">Sensibilidades individuais</h2>
+            @if (dados.consentimentoPerfilEm) {
+              <form [formGroup]="sensibilidades" (ngSubmit)="salvarSensibilidades()">
+                <p class="hint">As respostas são opcionais. Ao salvar, “Não informado” limpa a resposta anterior.</p>
+                <fieldset [disabled]="!!pendente()" class="sensory-grid">
+                  @for (campo of campos; track campo[0]) {
+                    <div class="field">
+                      <label [for]="'perfil-' + campo[0]">{{ campo[1] }}</label>
+                      <select [id]="'perfil-' + campo[0]" [formControlName]="campo[0]">
+                        <option [ngValue]="null">Não informado</option>
+                        @for (rotulo of escala; track rotulo) {
+                          <option [ngValue]="$index + 1">{{ $index + 1 }} · {{ rotulo }}</option>
+                        }
+                      </select>
+                    </div>
+                  }
+                </fieldset>
+                @if (erro()?.operacao === 'sensibilidades') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
+                <button class="primary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'sensibilidades' ? 'Salvando…' : 'Salvar sensibilidades' }}</button>
+              </form>
+            } @else {
+              <p>Não informado. Para preencher, use o controle de consentimento acima.</p>
+            }
+          </section>
+        </div>
+      } @else if (erro()?.operacao === 'carregar') {
+        <p class="error-notice" role="alert">{{ erro()?.texto }}</p>
+        <button class="secondary" type="button" (click)="carregar()">Tentar novamente</button>
+      } @else {
+        <p role="status">Carregando seu perfil…</p>
+      }
+    } @else {
+      <p>Sua sessão expirou. <a routerLink="/login">Entre novamente</a> para acessar seu perfil.</p>
+    }
+  </main>
+</div>

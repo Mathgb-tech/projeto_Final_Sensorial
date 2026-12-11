@@ -1,0 +1,27 @@
+.profile-content { max-width: 65rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3rem); }
+.profile-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.profile-heading p { margin-top: .5rem; color: var(--muted); max-width: 58ch; }
+.profile-heading h1 { letter-spacing: -.025em; }
+.profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.profile-section {
+  display: grid; gap: .75rem; min-width: 0; padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--divider); border-radius: .75rem; background: #fcfdfb;
+}
+.profile-section > button, .profile-section form > button { justify-self: start; }
+.profile-section h2 { font-size: 1.3125rem; }
+.profile-sensory { grid-column: 1 / -1; }
+.profile-sensory .sensory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.profile-status { min-height: 2rem; margin-block: .5rem; color: var(--mineral-deep); }
+.consent-state { color: var(--mineral-deep); font-weight: 700; }
+.withdrawal { padding-block-start: .75rem; border-top: 1px solid var(--divider); }
+.profile-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.withdraw-button {
+  min-height: var(--control); padding: .5rem .875rem; border: 1px solid var(--error);
+  border-radius: var(--radius); background: var(--error-surface); color: var(--error); font-weight: 700;
+}
+@media (max-width: 43rem) {
+  .profile-heading { flex-wrap: wrap; }
+  .profile-grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-sensory .sensory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 27rem) { .profile-sensory .sensory-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -1,5 +1,4 @@
-import { Component, ElementRef, inject, input, model, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
 import { CampoPesquisa, CATEGORIAS } from './locais-dados';
 
 export const TIPOS_PESQUISA = {
@@ -16,15 +15,16 @@ const ICONES = {
 
 @Component({
   selector: 'app-mapa-busca',
-  imports: [FormsModule],
   templateUrl: './mapa-busca.html',
   styleUrl: './mapa-busca.css',
   host: { '(document:click)': 'fecharFora($event)', '(keydown.escape)': 'esc($event)' },
 })
 export class MapaBusca {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  readonly texto = model('');
-  readonly campo = model<CampoPesquisa>('nome');
+  readonly texto = input('');
+  readonly campo = input<CampoPesquisa>('nome');
+  readonly textoChange = output<HTMLInputElement>();
+  readonly campoChange = output<CampoPesquisa>();
   readonly categoria = input('');
   readonly erro = input('');
   readonly bloqueada = input(false);
@@ -48,7 +48,7 @@ export class MapaBusca {
   }
 
   escolher(campo: CampoPesquisa): void {
-    this.campo.set(campo);
+    this.campoChange.emit(campo);
     this.fecharMenu(true);
   }
 

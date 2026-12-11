@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { destinoProtegido, intencaoAvaliar, localDaIntencao, sujeitoJwt } from '../src/app/auth-destino.ts';
+import { destinoProtegido, intencaoDeAcesso, intencaoAvaliar, localDaIntencao, sujeitoJwt } from '../src/app/auth-destino.ts';
 import {
   carregarMaisAvaliacoes, dataVisitaLocal, faixaDaIntensidade, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
   temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
@@ -42,6 +42,13 @@ test('intenção aceita somente ação de avaliação e um ID inteiro válido', 
     assert.equal(localDaIntencao('avaliar-local', id), null);
   }
   assert.equal(localDaIntencao('cadastrar-local', '12'), null);
+});
+
+test('login e cadastro só propagam intenções internas reconhecidas', () => {
+  assert.deepEqual(intencaoDeAcesso('cadastrar-local', '12'), { acao: 'cadastrar-local' });
+  assert.deepEqual(intencaoDeAcesso('avaliar-local', '12'), { acao: 'avaliar-local', local: 12 });
+  for (const [acao, local] of [['avaliar-local', '-1'], ['avaliar-local', null], ['https://example.com', '12'], [null, '12']])
+    assert.equal(intencaoDeAcesso(acao, local), undefined);
 });
 
 test('identifica a conta do rascunho por sub e rejeita tokens sem sujeito numérico', () => {

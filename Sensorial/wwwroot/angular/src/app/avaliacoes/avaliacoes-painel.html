@@ -40,10 +40,13 @@
   }
   @if (erroExperiencias()) {
     <p class="error-notice" role="alert">{{ erroExperiencias() }}</p>
-    <button class="secondary" type="button" (click)="carregarMais()">Tentar carregar as experiências</button>
-  } @else if (mais()) {
-    <button class="map-button map-button-plain ver-experiencias" type="button" [attr.aria-disabled]="carregandoExperiencias()"
-      (click)="carregarMais()">Ver mais experiências</button>
+  }
+  @if (mais() || paginou() || erroExperiencias()) {
+    <button class="map-button map-button-plain ver-experiencias" type="button"
+      [attr.aria-disabled]="carregandoExperiencias() || (!mais() && !erroExperiencias())"
+      (click)="carregarMais()">
+      {{ carregandoExperiencias() ? 'Carregando experiências…' : erroExperiencias() ? 'Tentar carregar as experiências' : mais() ? 'Ver mais experiências' : 'Todas as experiências carregadas' }}
+    </button>
   } @else if (!carregandoExperiencias() && !experiencias().length && perfil()?.totalAvaliacoes !== 0) {
     <p class="estado">Ainda não há experiências publicadas para este local.</p>
   }

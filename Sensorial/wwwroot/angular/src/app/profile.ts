@@ -1,43 +1,156 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService, requestError } from './auth';
+import { finalize, Observable } from 'rxjs';
+import { AuthService, PerfilUsuario, ProfileType, profiles, requestError, sensitiveProfile, sensoryFields } from './auth';
+import { ESCALA } from './avaliacoes/avaliacoes-dados';
+import { focusFirstError, protegerRecarga } from './forms';
+
+type Operacao = 'carregar' | 'conta' | 'sensibilidades' | 'consentimento';
 
 @Component({
-  imports: [RouterLink],
-  template: `
-    <main id="conteudo" tabindex="-1" class="profile-page">
-      <div>
-        @if (name()) {
-          <h1>Boas-vindas, {{ name() }}!</h1>
-        } @else if (error()) {
-          <h1>Seu perfil</h1>
-          <p class="error-notice" role="alert">{{ error() }}</p>
-        } @else {
-          <h1>Seu perfil</h1>
-          <p role="status">Carregando seu perfil…</p>
-        }
-        <button class="primary" type="button" (click)="logout()">Sair da conta</button>
-        <p><a routerLink="/">Voltar ao mapa</a></p>
-      </div>
-    </main>
-  `,
+  imports: [DatePipe, ReactiveFormsModule, RouterLink],
+  templateUrl: './profile.html',
+  styleUrl: './profile.css',
+  host: { '(window:beforeunload)': 'antesDeRecarregar($event)' },
 })
 export class ProfilePage {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  readonly name = signal('');
-  readonly error = signal('');
+  private readonly destroy = inject(DestroyRef);
+  private readonly fb = inject(FormBuilder).nonNullable;
+  readonly perfil = signal<PerfilUsuario | null>(null);
+  readonly pendente = signal<Operacao | null>(null);
+  readonly erro = signal<{ operacao: Operacao; texto: string } | null>(null);
+  readonly aviso = signal('');
+  readonly confirmarRetirada = signal(false);
+  readonly profiles = profiles;
+  readonly campos = sensoryFields;
+  readonly escala = ESCALA;
+  readonly sensivel = sensitiveProfile;
+  readonly duplicado = signal(false);
+
+  readonly conta = this.fb.group({
+    nome: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+    tipoPerfil: this.fb.control<ProfileType>('NaoInformado'),
+    nivelSuporte: new FormControl<number | null>(null),
+  });
+  readonly sensibilidades = this.fb.group({
+    ruido: new FormControl<number | null>(null),
+    iluminacao: new FormControl<number | null>(null),
+    aglomeracao: new FormControl<number | null>(null),
+    odores: new FormControl<number | null>(null),
+    luzesPiscantes: new FormControl<number | null>(null),
+  });
 
   constructor() {
-    this.auth.profile().pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe({
-      next: profile => this.name.set(profile.nome),
-      error: error => this.error.set(requestError(error)),
+    this.conta.controls.email.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.duplicado.set(false));
+    this.conta.controls.tipoPerfil.valueChanges.pipe(takeUntilDestroyed()).subscribe(tipo => {
+      if (tipo !== 'Autista') this.conta.controls.nivelSuporte.setValue(null);
     });
+    this.carregar();
+  }
+
+  carregar(): void {
+    this.executar('carregar', this.auth.profile());
+  }
+
+  salvarConta(): void {
+    if (this.conta.invalid) {
+      this.conta.markAllAsTouched();
+      focusFirstError();
+      return;
+    }
+    const { nome, email, tipoPerfil, nivelSuporte } = this.conta.getRawValue();
+    this.executar('conta', this.auth.atualizarPerfil({
+      nome: nome.trim(), email: email.trim(), tipoPerfil, nivelSuporte: tipoPerfil === 'Autista' ? nivelSuporte : null,
+    }), 'Dados da conta atualizados.');
+  }
+
+  salvarSensibilidades(): void {
+    if (!this.perfil()?.consentimentoPerfilEm) return;
+    this.executar('sensibilidades', this.auth.atualizarSensibilidades(this.sensibilidades.getRawValue()),
+      'Sensibilidades atualizadas.');
+  }
+
+  prepararRetirada(): void {
+    this.confirmarRetirada.set(true);
+    this.focar('cancelar-retirada');
+  }
+
+  cancelarRetirada(): void {
+    this.confirmarRetirada.set(false);
+    this.focar('retirar-consentimento');
+  }
+
+  alterarConsentimento(aceito: boolean): void {
+    if (!aceito && !this.confirmarRetirada()) return;
+    this.executar('consentimento', this.auth.atualizarConsentimento(aceito),
+      aceito ? 'Consentimento registrado.' : 'Consentimento retirado. Seus dados sensíveis foram removidos.',
+      () => {
+        this.confirmarRetirada.set(false);
+        this.focar('titulo-privacidade');
+      });
+  }
+
+  podeSair(): boolean {
+    if (!this.auth.token()) return true;
+    return !this.pendente() && (!this.alterado() || window.confirm('Descartar as alterações do perfil?'));
+  }
+
+  antesDeRecarregar(evento: BeforeUnloadEvent): void {
+    protegerRecarga(evento, this.alterado() || !!this.pendente());
   }
 
   logout(): void {
+    if (!this.podeSair()) return;
     this.auth.logout();
     void this.router.navigate(['/']);
+  }
+
+  private alterado(): boolean {
+    return this.conta.dirty || this.sensibilidades.dirty;
+  }
+
+  private executar(operacao: Operacao, requisicao: Observable<PerfilUsuario>, aviso = '', concluido?: () => void): void {
+    if (this.pendente() || !this.auth.token()) return;
+    this.pendente.set(operacao);
+    this.erro.set(null);
+    this.aviso.set('');
+    requisicao.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.pendente.set(null))).subscribe({
+      next: perfil => {
+        this.perfil.set(perfil);
+        if (operacao === 'carregar' || operacao === 'conta') this.conta.reset(perfil);
+        if (operacao === 'carregar' || operacao === 'sensibilidades') this.sensibilidades.reset(perfil.sensibilidades ?? {});
+        if (operacao === 'consentimento' && !perfil.consentimentoPerfilEm) {
+          const { tipoPerfil, nivelSuporte } = this.conta.controls;
+          if (sensitiveProfile(tipoPerfil.value)) tipoPerfil.reset(perfil.tipoPerfil);
+          nivelSuporte.reset(null);
+          if (!this.conta.controls.nome.dirty && !this.conta.controls.email.dirty && !tipoPerfil.dirty)
+            this.conta.markAsPristine();
+          this.sensibilidades.reset();
+        }
+        this.aviso.set(aviso);
+        concluido?.();
+      },
+      error: erro => {
+        if (!this.auth.token()) return;
+        if (operacao === 'conta' && erro.status === 409) {
+          this.duplicado.set(true);
+          focusFirstError();
+          return;
+        }
+        this.erro.set({ operacao, texto: erro.status === 403
+          ? 'Registre o consentimento antes de informar dados sensíveis.'
+          : requestError(erro) });
+      },
+    });
+  }
+
+  private focar(id: string): void {
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
   }
 }

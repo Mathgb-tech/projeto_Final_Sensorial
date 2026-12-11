@@ -20,20 +20,24 @@ export const sensoryFields = [
   ['odores', 'Odores'], ['luzesPiscantes', 'Luzes piscantes'],
 ] as const;
 
-type ProfileType = typeof profiles[number][0];
-type Sensitivities = Record<typeof sensoryFields[number][0], number | null>;
+export type ProfileType = typeof profiles[number][0];
+export type Sensitivities = Record<typeof sensoryFields[number][0], number | null>;
 type Session = { accessToken: string; expiresAt: string };
 
-export interface PerfilUsuario {
+export interface DadosConta {
   nome: string;
   email: string;
   tipoPerfil: ProfileType;
   nivelSuporte: number | null;
+}
+
+export interface PerfilUsuario extends DadosConta {
   sensibilidades: Sensitivities | null;
+  consentimentoPerfilEm: string | null;
 }
 
 export interface Registration {
-  perfil: { nome: string; email: string; tipoPerfil: ProfileType; nivelSuporte: number | null };
+  perfil: DadosConta;
   senha: string;
   consentimento: boolean;
   sensibilidades: Sensitivities | null;
@@ -76,6 +80,18 @@ export class AuthService {
 
   profile() {
     return this.http.get<PerfilUsuario>(environment.apiUrl + '/usuarios/me');
+  }
+
+  atualizarPerfil(dados: DadosConta) {
+    return this.http.put<PerfilUsuario>(environment.apiUrl + '/usuarios/me', dados);
+  }
+
+  atualizarSensibilidades(dados: Sensitivities) {
+    return this.http.put<PerfilUsuario>(environment.apiUrl + '/usuarios/me/sensibilidades', dados);
+  }
+
+  atualizarConsentimento(consentimento: boolean) {
+    return this.http.put<PerfilUsuario>(environment.apiUrl + '/usuarios/me/consentimento', { consentimento });
   }
 
   token(): string | null {

@@ -1,29 +1,37 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, profiles, requestError, sensitiveProfile, sensoryFields } from './auth';
 import { AuthLayout } from './auth-layout';
-import { focusFirstError, passwordBytes } from './forms';
+import { intencaoDeAcesso } from './auth-destino';
+import { ESCALA } from './avaliacoes/avaliacoes-dados';
+import { focusFirstError, passwordBytes, protegerRecarga } from './forms';
 
 @Component({
   imports: [AuthLayout, ReactiveFormsModule, RouterLink],
   templateUrl: './registration.html',
+  host: { '(window:beforeunload)': 'antesDeRecarregar($event)' },
 })
 export class RegistrationPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly destroyRef = inject(DestroyRef);
-  readonly steps = ['Dados pessoais', 'Identificação do perfil', 'Perfil sensorial'];
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+  readonly intencao = intencaoDeAcesso(this.query.get('acao'), this.query.get('local'));
+  readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
+  readonly steps = ['Dados da conta', 'Perfil opcional'];
   readonly profiles = profiles;
   readonly sensoryFields = sensoryFields;
-  readonly scale = ['Muito baixa', 'Baixa', 'Moderada', 'Alta', 'Muito alta'];
+  readonly scale = ESCALA;
+  readonly sensivel = sensitiveProfile;
   readonly step = signal(0);
   readonly pending = signal(false);
   readonly error = signal('');
-  readonly consentError = signal(false);
+  readonly emailDuplicado = signal(false);
+  private concluido = false;
 
   readonly personal = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(150), Validators.pattern(/\S/)]],
@@ -48,7 +56,13 @@ export class RegistrationPage {
     this.profile.controls.tipoPerfil.valueChanges.pipe(takeUntilDestroyed()).subscribe(tipo => {
       if (tipo !== 'Autista') this.profile.controls.nivelSuporte.reset();
     });
-    this.consent.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.consentError.set(false));
+    this.personal.controls.email.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.emailDuplicado.set(false));
+    this.consent.valueChanges.pipe(takeUntilDestroyed()).subscribe(aceito => {
+      if (aceito) return;
+      if (sensitiveProfile(this.profile.controls.tipoPerfil.value)) this.profile.controls.tipoPerfil.setValue('NaoInformado');
+      this.profile.controls.nivelSuporte.reset();
+      this.sensitivities.reset();
+    });
   }
 
   private optionalNumber() {
@@ -70,46 +84,56 @@ export class RegistrationPage {
     requestAnimationFrame(() => document.getElementById('step-heading')?.focus());
   }
 
-  clearSensitive(): void {
-    if (sensitiveProfile(this.profile.controls.tipoPerfil.value)) {
-      this.profile.controls.tipoPerfil.setValue('NaoInformado');
-    }
-    this.profile.controls.nivelSuporte.reset();
-    this.sensitivities.reset();
-    this.consentError.set(false);
-    document.getElementById('consent')?.focus();
+  camposOpcionais(): void {
+    if (this.validarConta()) this.goTo(1);
+  }
+
+  podeSair(): boolean {
+    return this.concluido || (!this.pending() &&
+      (!this.form.dirty || window.confirm('Descartar o preenchimento do cadastro?')));
+  }
+
+  antesDeRecarregar(evento: BeforeUnloadEvent): void {
+    protegerRecarga(evento, !this.concluido && (this.form.dirty || this.pending()));
+  }
+
+  private validarConta(): boolean {
+    if (!this.personal.invalid) return true;
+    if (this.step() !== 0) this.goTo(0);
+    this.personal.markAllAsTouched();
+    focusFirstError();
+    return false;
   }
 
   submit(): void {
-    if (this.pending()) return;
-    if (this.step() === 0 && this.personal.invalid) {
-      this.personal.markAllAsTouched();
-      focusFirstError();
-      return;
-    }
-    if (this.step() < 2) {
-      this.goTo(this.step() + 1);
-      return;
-    }
-
+    if (this.pending() || !this.validarConta()) return;
     const { personal, profile, sensitivities, consent } = this.form.getRawValue();
-    const hasSensitivities = Object.values(sensitivities).some(value => value !== null);
-    if (!consent && (sensitiveProfile(profile.tipoPerfil) || hasSensitivities)) {
-      this.consentError.set(true);
-      focusFirstError();
-      return;
-    }
-
+    const incluirPerfil = this.step() === 1;
+    const aceito = incluirPerfil && consent;
+    const tipoPerfil = incluirPerfil && (aceito || !sensitiveProfile(profile.tipoPerfil))
+      ? profile.tipoPerfil : 'NaoInformado';
     this.error.set('');
     this.pending.set(true);
     this.auth.register({
-      perfil: { nome: personal.nome.trim(), email: personal.email.trim(), ...profile },
+      perfil: { nome: personal.nome.trim(), email: personal.email.trim(), tipoPerfil,
+        nivelSuporte: aceito && tipoPerfil === 'Autista' ? profile.nivelSuporte : null },
       senha: personal.senha,
-      consentimento: consent,
-      sensibilidades: hasSensitivities ? sensitivities : null,
+      consentimento: aceito,
+      sensibilidades: aceito && Object.values(sensitivities).some(valor => valor !== null) ? sensitivities : null,
     }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
-      next: () => void this.router.navigate(['/login'], { state: { registered: true } }),
-      error: error => this.error.set(requestError(error, true)),
+      next: () => {
+        this.concluido = true;
+        void this.router.navigate(['/login'], { queryParams: this.intencao, state: { registered: true, sessaoExpirada: this.sessaoExpirada } });
+      },
+      error: erro => {
+        if (erro.status === 409) {
+          if (this.step() !== 0) this.goTo(0);
+          this.emailDuplicado.set(true);
+          focusFirstError();
+        } else {
+          this.error.set(requestError(erro, true));
+        }
+      },
     });
   }
 }

@@ -51,6 +51,7 @@ export class AvaliacoesPainel implements OnInit {
   readonly erroExperiencias = signal('');
   readonly carregandoExperiencias = signal(true);
   readonly mais = signal(false);
+  readonly paginou = signal(false);
   readonly propria = signal<AvaliacaoPropria | null>(null);
   readonly estadoPropria = signal<EstadoPropria>('inicial');
   readonly aberta = signal(false);
@@ -134,7 +135,9 @@ export class AvaliacoesPainel implements OnInit {
   }
 
   carregarMais(): void {
-    if (!this.carregandoExperiencias()) this.carregarExperiencias(this.pagina + 1);
+    if (this.carregandoExperiencias() || (!this.mais() && !this.erroExperiencias())) return;
+    this.carregarExperiencias(this.pagina + 1);
+    this.paginou.set(true);
   }
 
   iniciar(): void {
@@ -153,10 +156,13 @@ export class AvaliacoesPainel implements OnInit {
       state: { sessaoExpirada: this.sessaoExpirada() || !!this.auth.identidade() } });
   }
 
-  confirmarDescarte(): boolean {
+  alterada(): boolean {
     const formulario = this.formulario();
-    return !formulario || !(formulario.form.dirty || this.rascunhoRestaurado) ||
-      window.confirm('Descartar as alterações desta avaliação?');
+    return !!formulario && (formulario.form.dirty || this.rascunhoRestaurado);
+  }
+
+  confirmarDescarte(): boolean {
+    return !this.alterada() || window.confirm('Descartar as alterações desta avaliação?');
   }
 
   fecharFormulario(): void {
@@ -273,6 +279,7 @@ export class AvaliacoesPainel implements OnInit {
     this.carregandoExperiencias.set(true);
     this.erroExperiencias.set('');
     if (pagina === 1) {
+      this.paginou.set(false);
       this.pagina = 0;
       this.mais.set(false);
       this.experiencias.set([]);

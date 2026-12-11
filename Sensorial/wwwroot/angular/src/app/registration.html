@@ -1,6 +1,7 @@
 <app-auth-layout>
   <header class="page-heading register-heading">
     <h1>Crie sua conta</h1>
+    <p>Informe seus dados de acesso para contribuir no mapa.</p>
   </header>
   <ol class="steps" aria-label="Etapas do cadastro">
     @for (label of steps; track label; let i = $index) {
@@ -11,106 +12,107 @@
   </ol>
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <h2 id="step-heading" tabindex="-1">{{ steps[step()] }}</h2>
-    @switch (step()) {
-      @case (0) {
-        <div class="field-stack" formGroupName="personal">
-          <div class="field">
-            <label for="reg-name">Nome</label>
-            <input id="reg-name" name="name" autocomplete="name" maxlength="150" required formControlName="nome"
-              [attr.aria-invalid]="invalid(personal.controls.nome)"
-              [attr.aria-describedby]="invalid(personal.controls.nome) ? 'name-error' : null">
-            @if (invalid(personal.controls.nome)) { <p class="field-error" id="name-error">Informe seu nome.</p> }
-          </div>
-          <div class="field">
-            <label for="reg-email">E-mail</label>
-            <input id="reg-email" name="email" type="email" autocomplete="email" spellcheck="false"
-              maxlength="150" required formControlName="email" [attr.aria-invalid]="invalid(personal.controls.email)"
-              [attr.aria-describedby]="invalid(personal.controls.email) ? 'email-error' : null">
-            @if (invalid(personal.controls.email)) { <p class="field-error" id="email-error">Informe um e-mail válido.</p> }
-          </div>
-          <div class="field">
-            <label for="reg-password">Senha</label>
-            <input id="reg-password" name="new-password" type="password" autocomplete="new-password"
-              maxlength="72" required formControlName="senha" [attr.aria-invalid]="invalid(personal.controls.senha)"
-              [attr.aria-describedby]="invalid(personal.controls.senha) ? 'password-hint password-error' : 'password-hint'">
-            <p id="password-hint" class="hint">Use pelo menos 8 caracteres.</p>
-            @if (invalid(personal.controls.senha)) {
-              <p id="password-error" class="field-error">
-                {{ personal.controls.senha.hasError('passwordBytes') ? 'Use uma senha de até 72 bytes.' : 'Digite uma senha com pelo menos 8 caracteres.' }}
-              </p>
-            }
-          </div>
-          <div class="field">
-            <label for="reg-confirmation">Confirme a senha</label>
-            <input id="reg-confirmation" name="confirm-password" type="password" autocomplete="new-password"
-              maxlength="72" required formControlName="confirmation" [attr.aria-invalid]="confirmationInvalid"
-              [attr.aria-describedby]="confirmationInvalid ? 'confirmation-error' : null">
-            @if (confirmationInvalid) { <p id="confirmation-error" class="field-error">Repita a mesma senha.</p> }
-          </div>
-        </div>
-      }
-      @case (1) {
-        <p class="hint">Você pode seguir sem informar seu perfil.</p>
-        <div class="field-stack" formGroupName="profile">
-          <div class="field">
-            <label for="reg-profile">Tipo de perfil</label>
-            <select id="reg-profile" name="profile" formControlName="tipoPerfil">
-              @for (option of profiles; track option[0]) {
-                <option [value]="option[0]">{{ option[1] }}</option>
-              }
-            </select>
-          </div>
-          @if (profile.controls.tipoPerfil.value === 'Autista') {
+    <fieldset [disabled]="pending()" class="field-stack">
+      @switch (step()) {
+        @case (0) {
+          <div class="field-stack" formGroupName="personal">
             <div class="field">
-              <label for="support">Nível de suporte <span class="optional">· opcional</span></label>
-              <select id="support" name="support" formControlName="nivelSuporte">
-                <option [ngValue]="null">Prefiro não informar ou não sei</option>
-                <option [ngValue]="1">Nível 1</option>
-                <option [ngValue]="2">Nível 2</option>
-                <option [ngValue]="3">Nível 3</option>
-              </select>
+              <label for="reg-name">Nome</label>
+              <input id="reg-name" name="name" autocomplete="name" maxlength="150" required formControlName="nome"
+                [attr.aria-invalid]="invalid(personal.controls.nome)"
+                [attr.aria-describedby]="invalid(personal.controls.nome) ? 'name-error' : null">
+              @if (invalid(personal.controls.nome)) { <p class="field-error" id="name-error">Informe seu nome.</p> }
             </div>
-          }
-        </div>
-      }
-      @case (2) {
-        <p class="hint">Indique a intensidade das suas sensibilidades. Todas as respostas são opcionais.</p>
-        <div class="sensory-grid" formGroupName="sensitivities">
-          @for (field of sensoryFields; track field[0]) {
             <div class="field">
-              <label [for]="field[0]">{{ field[1] }}</label>
-              <select [id]="field[0]" [name]="field[0]" [formControlName]="field[0]">
-                <option [ngValue]="null">Sem resposta</option>
-                @for (description of scale; track description; let i = $index) {
-                  <option [ngValue]="i + 1">{{ i + 1 }} · {{ description }}</option>
+              <label for="reg-email">E-mail</label>
+              <input id="reg-email" name="email" type="email" autocomplete="email" spellcheck="false"
+                maxlength="150" required formControlName="email" [attr.aria-invalid]="emailDuplicado() || invalid(personal.controls.email)"
+                [attr.aria-describedby]="emailDuplicado() || invalid(personal.controls.email) ? 'email-error' : null">
+              @if (emailDuplicado() || invalid(personal.controls.email)) {
+                <p class="field-error" id="email-error" role="alert">{{ emailDuplicado() ? 'Esse e-mail já está cadastrado. Use outro endereço ou entre na sua conta.' : 'Informe um e-mail válido.' }}</p>
+              }
+            </div>
+            <div class="field">
+              <label for="reg-password">Senha</label>
+              <input id="reg-password" name="new-password" type="password" autocomplete="new-password"
+                maxlength="72" required formControlName="senha" [attr.aria-invalid]="invalid(personal.controls.senha)"
+                [attr.aria-describedby]="invalid(personal.controls.senha) ? 'password-hint password-error' : 'password-hint'">
+              <p id="password-hint" class="hint">Use pelo menos 8 caracteres.</p>
+              @if (invalid(personal.controls.senha)) {
+                <p id="password-error" class="field-error">
+                  {{ personal.controls.senha.hasError('passwordBytes') ? 'Use uma senha de até 72 bytes.' : 'Digite uma senha com pelo menos 8 caracteres.' }}
+                </p>
+              }
+            </div>
+            <div class="field">
+              <label for="reg-confirmation">Confirme a senha</label>
+              <input id="reg-confirmation" name="confirm-password" type="password" autocomplete="new-password"
+                maxlength="72" required formControlName="confirmation" [attr.aria-invalid]="confirmationInvalid"
+                [attr.aria-describedby]="confirmationInvalid ? 'confirmation-error' : null">
+              @if (confirmationInvalid) { <p id="confirmation-error" class="field-error">Repita a mesma senha.</p> }
+            </div>
+          </div>
+        }
+        @case (1) {
+          <div class="consent-box">
+            <p id="consent-help">Estas informações são opcionais. Dados sensíveis ficam no seu perfil privado e podem ser removidos depois em Meu perfil.</p>
+            <label for="consent">
+              <input id="consent" name="consent" type="checkbox" formControlName="consent" aria-describedby="consent-help">
+              <span>Autorizo o tratamento dos dados sensíveis informados no meu perfil.</span>
+            </label>
+          </div>
+          <div class="field-stack" formGroupName="profile">
+            <div class="field">
+              <label for="reg-profile">Tipo de perfil</label>
+              <select id="reg-profile" name="profile" formControlName="tipoPerfil">
+                @for (option of profiles; track option[0]) {
+                  <option [value]="option[0]" [disabled]="!consent.value && sensivel(option[0])">{{ option[1] }}</option>
                 }
               </select>
             </div>
+            @if (profile.controls.tipoPerfil.value === 'Autista') {
+              <div class="field">
+                <label for="support">Nível de suporte <span class="optional">· opcional</span></label>
+                <select id="support" name="support" formControlName="nivelSuporte">
+                  <option [ngValue]="null">Prefiro não informar ou não sei</option>
+                  <option [ngValue]="1">Nível 1</option>
+                  <option [ngValue]="2">Nível 2</option>
+                  <option [ngValue]="3">Nível 3</option>
+                </select>
+              </div>
+            }
+          </div>
+          @if (consent.value) {
+            <p class="hint">Indique a intensidade das suas sensibilidades. Todas as respostas são opcionais.</p>
+          <div class="sensory-grid" formGroupName="sensitivities">
+            @for (field of sensoryFields; track field[0]) {
+              <div class="field">
+                <label [for]="field[0]">{{ field[1] }}</label>
+                <select [id]="field[0]" [name]="field[0]" [formControlName]="field[0]">
+                  <option [ngValue]="null">Sem resposta</option>
+                  @for (description of scale; track description; let i = $index) {
+                    <option [ngValue]="i + 1">{{ i + 1 }} · {{ description }}</option>
+                  }
+                </select>
+              </div>
+            }
+          </div>
           }
-        </div>
-        <div class="consent-box">
-          <label for="consent">
-            <input id="consent" name="consent" type="checkbox" formControlName="consent"
-              [attr.aria-invalid]="consentError()" [attr.aria-describedby]="consentError() ? 'consent-help consent-error' : 'consent-help'">
-            <span>Autorizo o tratamento dos dados sensíveis informados no meu perfil.</span>
-          </label>
-          <p id="consent-help" class="hint">A autorização é opcional. Você pode criar uma conta sem esses dados.</p>
-          @if (consentError()) {
-            <p class="field-error" id="consent-error" role="alert">Autorize o tratamento ou remova os dados sensíveis para continuar.</p>
-            <button type="button" class="text-button" (click)="clearSensitive()">Remover dados sensíveis</button>
-          }
-        </div>
+        }
       }
-    }
+    </fieldset>
     @if (error()) { <p class="error-notice" role="alert">{{ error() }}</p> }
     <div class="form-actions">
       @if (step() > 0) {
         <button class="secondary" type="button" [disabled]="pending()" (click)="goTo(step() - 1)">Voltar</button>
       }
       <button class="primary" type="submit" [disabled]="pending()">
-        {{ pending() ? 'Criando conta…' : step() === 2 ? 'Criar conta' : step() === 0 ? 'Continuar para perfil' : 'Continuar para sensibilidades' }}
+        {{ pending() ? 'Criando conta…' : 'Criar conta' }}
       </button>
     </div>
+    @if (step() === 0) {
+      <button type="button" class="secondary" (click)="camposOpcionais()" [disabled]="pending()">Preencher perfil opcional</button>
+    }
   </form>
-  <p class="switch-page">Já tem uma conta? <a routerLink="/login">Entre no Sensorial</a></p>
+  <p class="switch-page">Já tem uma conta? <a routerLink="/login" [queryParams]="intencao" [state]="{sessaoExpirada}">Entre no Sensorial</a></p>
 </app-auth-layout>

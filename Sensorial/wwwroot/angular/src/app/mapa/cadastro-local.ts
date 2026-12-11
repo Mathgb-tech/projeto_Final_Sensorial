@@ -14,6 +14,8 @@ import { RascunhoLocal } from './rascunho-local';
 import { ViaCepApi } from './viacep-api';
 import { normalizarCep, situacaoViaCep } from './cep';
 
+const formatoCoordenada = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+
 @Component({
   selector: 'app-cadastro-local',
   imports: [ReactiveFormsModule, DecimalPipe],
@@ -221,6 +223,10 @@ export class CadastroLocalPainel {
     this.distinto.set(false);
     this.conflitoFinal.set(false);
     this.candidatos.set([]);
+  }
+
+  coordenada(valor: number): string {
+    return formatoCoordenada.format(valor);
   }
 
   private irPara(etapa: 1 | 2 | 3): void {

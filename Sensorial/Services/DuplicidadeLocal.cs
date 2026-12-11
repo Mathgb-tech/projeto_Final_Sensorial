@@ -9,6 +9,7 @@ public static class DuplicidadeLocal
     public const string BloqueioCadastroSql = "SELECT pg_advisory_xact_lock(197001, 1)";
     private const double RaioTerrestreMetros = 6_371_008.8;
     private const double RadianosPorGrau = Math.PI / 180;
+    private const int ComprimentoMinimoNomeParcial = 5;
 
     public static (decimal MinLat, decimal MaxLat, decimal MinLng, decimal MaxLng) Limites(decimal lat, decimal lng)
     {
@@ -64,10 +65,16 @@ public static class DuplicidadeLocal
         if (primeiro == segundo)
             return true;
 
-        var maior = Math.Max(primeiro.Length, segundo.Length);
-        var menor = Math.Min(primeiro.Length, segundo.Length);
-        var maxEdicoes = maior * 15 / 100;
-        if (menor < 5 || maior - menor > maxEdicoes)
+        var (curto, longo) = primeiro.Length <= segundo.Length ? (primeiro, segundo) : (segundo, primeiro);
+        if (curto.Length < ComprimentoMinimoNomeParcial)
+            return false;
+
+        if (curto.Length < longo.Length && longo[curto.Length] == ' ' &&
+            longo.StartsWith(curto, StringComparison.Ordinal))
+            return true;
+
+        var maxEdicoes = longo.Length * 15 / 100;
+        if (longo.Length - curto.Length > maxEdicoes)
             return false;
 
         // Distância de Levenshtein com duas linhas da matriz.

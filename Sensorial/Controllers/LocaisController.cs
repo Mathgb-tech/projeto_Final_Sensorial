@@ -20,6 +20,22 @@ public class LocaisController(LocalService locais) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<LocalResposta>>> Listar([FromQuery] FiltroLocais filtro, CancellationToken ct) =>
         Ok(await locais.ListarAsync(filtro, ct));
 
+    [HttpGet("recomendacoes")]
+    [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None, Order = -3000)]
+    [EndpointSummary("Lista locais ordenados pela compatibilidade estimada com o perfil autenticado.")]
+    [EndpointDescription("Use os mesmos filtros da listagem pública. Requer consentimento e pelo menos uma sensibilidade. Locais com cobertura incompleta aparecem após os locais com índice.")]
+    [ProducesResponseType<IReadOnlyList<LocalRecomendado>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<LocalRecomendado>>> Recomendar(
+        [FromQuery] FiltroLocais filtro, [FromServices] RecomendacaoService recomendacoes, CancellationToken ct)
+    {
+        var usuarioId = int.Parse(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value, CultureInfo.InvariantCulture);
+        return Ok(await recomendacoes.ListarAsync(usuarioId, filtro, ct));
+    }
+
     [HttpGet("{id:int}")]
     [AllowAnonymous]
     [EndpointSummary("Consulta um local pelo ID.")]

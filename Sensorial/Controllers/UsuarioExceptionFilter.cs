@@ -19,17 +19,24 @@ public class UsuarioExceptionFilter : IExceptionFilter
             AvaliacaoException { Falha: FalhaAvaliacao.AutorInexistente } => StatusCodes.Status401Unauthorized,
             AvaliacaoException { Falha: FalhaAvaliacao.NaoEncontrada } => StatusCodes.Status404NotFound,
             AvaliacaoException { Falha: FalhaAvaliacao.Duplicada } => StatusCodes.Status409Conflict,
+            RecomendacaoException { Codigo: "usuario_indisponivel" } => StatusCodes.Status401Unauthorized,
+            RecomendacaoException { Codigo: "consentimento_necessario" } => StatusCodes.Status403Forbidden,
+            RecomendacaoException { Codigo: "sensibilidades_necessarias" } => StatusCodes.Status400BadRequest,
             _ => 0
         };
 
         if (status == 0)
             return;
 
-        context.Result = new ObjectResult(new ProblemDetails
+        var problema = new ProblemDetails
         {
             Status = status,
             Title = context.Exception.Message
-        }) { StatusCode = status };
+        };
+        if (context.Exception is RecomendacaoException recomendacao)
+            problema.Extensions["codigo"] = recomendacao.Codigo;
+
+        context.Result = new ObjectResult(problema) { StatusCode = status };
         context.ExceptionHandled = true;
     }
 }

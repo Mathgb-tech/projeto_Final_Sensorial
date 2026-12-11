@@ -22,7 +22,36 @@ public class LocalRepository(AppDbContext db)
     public Task<LocalResposta?> BuscarAsync(int id, CancellationToken ct) =>
         Ativos.Where(local => local.Id == id).Select(Projecao).SingleOrDefaultAsync(ct);
 
-    public Task<List<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct)
+    public Task<List<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct) =>
+        Filtrar(filtro).OrderBy(local => local.Nome).ThenBy(local => local.Id)
+            .Skip((filtro.Pagina - 1) * filtro.Limite).Take(filtro.Limite).Select(Projecao).ToListAsync(ct);
+
+    public Task<List<LocalClassificado>> ClassificarAsync(FiltroLocais filtro, Sensibilidades perfil, CancellationToken ct)
+    {
+        var dados = from local in Filtrar(filtro)
+            join avaliacao in db.Avaliacoes.AsNoTracking() on local.Id equals avaliacao.LocalId into avaliacoes
+            from avaliacao in avaliacoes.DefaultIfEmpty()
+            group avaliacao by local into grupo
+            select new DadosSensoriaisLocal
+            {
+                Local = grupo.Key,
+                Total = grupo.Count(a => a != null),
+                MediaRuido = grupo.Average(a => (decimal?)a!.NivelRuido),
+                QuantidadeRuido = grupo.Count(a => a!.NivelRuido != null),
+                MediaIluminacao = grupo.Average(a => (decimal?)a!.NivelIluminacao),
+                QuantidadeIluminacao = grupo.Count(a => a!.NivelIluminacao != null),
+                MediaAglomeracao = grupo.Average(a => (decimal?)a!.NivelAglomeracao),
+                QuantidadeAglomeracao = grupo.Count(a => a!.NivelAglomeracao != null),
+                MediaOdores = grupo.Average(a => (decimal?)a!.NivelOdores),
+                QuantidadeOdores = grupo.Count(a => a!.NivelOdores != null),
+                LuzesSim = grupo.Count(a => a!.LuzesPiscantes == true),
+                QuantidadeLuzes = grupo.Count(a => a!.LuzesPiscantes != null)
+            };
+        return CompatibilidadeSensorial.Ordenar(dados, perfil)
+            .Skip((filtro.Pagina - 1) * filtro.Limite).Take(filtro.Limite).ToListAsync(ct);
+    }
+
+    private IQueryable<Local> Filtrar(FiltroLocais filtro)
     {
         var consulta = Ativos;
         if (!string.IsNullOrWhiteSpace(filtro.Nome))
@@ -68,8 +97,7 @@ public class LocalRepository(AppDbContext db)
                 local.Longitude >= minLng && local.Longitude <= maxLng);
         }
 
-        return consulta.OrderBy(local => local.Nome).ThenBy(local => local.Id)
-            .Skip((filtro.Pagina - 1) * filtro.Limite).Take(filtro.Limite).Select(Projecao).ToListAsync(ct);
+        return consulta;
     }
 
     public record Vizinho(int Id, string Nome, string Categoria, string? Endereco, string? Bairro, decimal Latitude, decimal Longitude);

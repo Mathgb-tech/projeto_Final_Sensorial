@@ -108,4 +108,12 @@ Perfis aceitos: Autista, SensibilidadeSensorial, FamiliarCuidador, Colaborador, 
 - RN79: as médias refletem cadastro, edição e exclusão de avaliações permitidos.
 - RN80: as avaliações são independentes dos dados externos de importação.
 
-O estado atual da implementação e os contratos da API estão no [guia de locais](locais.md).
+## Recomendações por compatibilidade sensorial
+
+- RN81: somente o usuário autenticado com consentimento e pelo menos uma sensibilidade registrada pode consultar recomendações. A API lê o perfil atual em cada consulta.
+- RN82: a exposição ponderada usa as sensibilidades declaradas, as quatro médias ambientais e a proporção válida de luzes piscantes. Tipo de perfil, nível de suporte e espaço tranquilo ficam fora do cálculo.
+- RN83: o índice é apresentado somente com cobertura completa. Resultados incompletos permanecem disponíveis com contagens e características ausentes.
+- RN84: a ordem considera cobertura completa, índice decrescente, menor contagem de respostas comparáveis em ordem decrescente, nome e ID. A paginação ocorre após a ordenação.
+- RN85: o índice indica compatibilidade estimada, sem interpretação clínica ou garantia de conforto. A API protege as respostas personalizadas contra armazenamento em cache.
+
+[Guia de locais](locais.md) · [API de recomendações](recomendacoes.md)

@@ -14,6 +14,7 @@ Autenticação, perfil e telas iniciais Angular implementados. A API de locais o
 ## Documentação
 
 - [API de avaliações sensoriais e exemplos para Swagger](docs/avaliacoes.md)
+- [API de recomendações por compatibilidade sensorial](docs/recomendacoes.md)
 - [Requisitos](docs/requisitos.md)
 - [Regras de negócio](docs/regras-de-negocio.md)
 - [Arquitetura](docs/arquitetura.md)

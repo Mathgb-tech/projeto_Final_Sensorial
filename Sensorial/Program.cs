@@ -77,6 +77,7 @@ builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<UsuarioService>();
 builder.Services.AddScoped<LocalRepository>();
 builder.Services.AddScoped<LocalService>();
+builder.Services.AddScoped<RecomendacaoService>();
 builder.Services.AddScoped<AvaliacaoRepository>();
 builder.Services.AddScoped<AvaliacaoService>();
 builder.Services.AddSingleton(_ => GeografiaSalvador.CarregarPadrao());

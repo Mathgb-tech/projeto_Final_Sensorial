@@ -13,8 +13,9 @@
 | RF09 | Base inicial de estabelecimentos do OpenStreetMap extraída via Overpass, com referência de origem e atribuição ODbL. |
 | RF10 | Validação territorial de Salvador e identificação de bairro no back-end a partir de polígonos do IBGE. |
 | RF11 | Consulta e complementação de endereço via ViaCEP. |
+| RF12 | Pesquisa autenticada de locais ordenada por compatibilidade sensorial, condicionada ao consentimento e ao perfil atual. API implementada. Integração Angular planejada. |
 
 A API de locais contempla a pesquisa, os limites de região e a verificação de duplicidades. A identificação de bairros e o importador manual de GeoJSON OSM estão implementados. A visualização, a pesquisa e a seleção de posição pelo mapa estão implementadas. O ViaCEP auxilia endereços no cadastro. RF06–RF08 estão implementados na API e no Angular. O painel do mapa oferece cadastro, edição e exclusão da própria avaliação, consulta pública de perfis e experiências, e exibição das médias e contagens calculadas no banco. A validação completa do território segue planejada. Consulte os guias de [locais](locais.md) e [avaliações](avaliacoes.md).
 
 ## Fora do MVP (se houver tempo / versões futuras)
-Filtros sensoriais, resumo estatístico ampliado, geocodificação externa, avaliações por período, favoritos, denúncias, síntese de comentários por IA, mapas de calor, recomendações personalizadas, rotas adaptadas. O perfil cadastrado prepara o sistema para recomendações futuras; não implementar o algoritmo agora.
+Filtros sensoriais, resumo estatístico ampliado, geocodificação externa, avaliações por período, favoritos, denúncias, síntese de comentários por IA, mapas de calor e rotas adaptadas. A compatibilidade sensorial tem contrato próprio. [API de recomendações](recomendacoes.md)

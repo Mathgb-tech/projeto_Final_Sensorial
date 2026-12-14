@@ -52,15 +52,19 @@
               @if (confirmationInvalid) { <p id="confirmation-error" class="field-error">Repita a mesma senha.</p> }
             </div>
           </div>
+          @if (consent.value) {
+            <p class="hint">Sua autorização e as respostas preenchidas serão enviadas com o cadastro.</p>
+          }
         }
         @case (1) {
-          <div class="consent-box">
-            <p id="consent-help">Estas informações são opcionais. Dados sensíveis ficam no seu perfil privado e podem ser removidos depois em Meu perfil.</p>
+          <section class="consent-box field-stack" aria-labelledby="consent-heading">
+            <h3 id="consent-heading">Privacidade e consentimento</h3>
+            <p id="consent-help">O preenchimento é opcional. Seus dados sensoriais são privados e serão usados para personalizar suas recomendações. Em Meu perfil, você pode alterar as respostas ou retirar o consentimento.</p>
             <label for="consent">
               <input id="consent" name="consent" type="checkbox" formControlName="consent" aria-describedby="consent-help">
-              <span>Autorizo o tratamento dos dados sensíveis informados no meu perfil.</span>
+              <span>Autorizo o tratamento dos meus dados sensíveis para a personalização da experiência no Sensorial.</span>
             </label>
-          </div>
+          </section>
           <div class="field-stack" formGroupName="profile">
             <div class="field">
               <label for="reg-profile">Tipo de perfil</label>
@@ -70,7 +74,7 @@
                 }
               </select>
             </div>
-            @if (profile.controls.tipoPerfil.value === 'Autista') {
+            @if (consent.value && profile.controls.tipoPerfil.value === 'Autista') {
               <div class="field">
                 <label for="support">Nível de suporte <span class="optional">· opcional</span></label>
                 <select id="support" name="support" formControlName="nivelSuporte">
@@ -82,13 +86,15 @@
               </div>
             }
           </div>
-          @if (consent.value) {
-            <p class="hint">Indique a intensidade das suas sensibilidades. Todas as respostas são opcionais.</p>
+          <p class="hint" id="sensitivities-help">
+            {{ consent.value ? 'Indique a intensidade das suas sensibilidades. Todas as respostas são opcionais.'
+              : 'Autorize o tratamento dos dados sensíveis para habilitar estes campos.' }}
+          </p>
           <div class="sensory-grid" formGroupName="sensitivities">
             @for (field of sensoryFields; track field[0]) {
               <div class="field">
                 <label [for]="field[0]">{{ field[1] }}</label>
-                <select [id]="field[0]" [name]="field[0]" [formControlName]="field[0]">
+                <select [id]="field[0]" [name]="field[0]" [formControlName]="field[0]" aria-describedby="sensitivities-help">
                   <option [ngValue]="null">Sem resposta</option>
                   @for (description of scale; track description; let i = $index) {
                     <option [ngValue]="i + 1">{{ i + 1 }} · {{ description }}</option>
@@ -97,7 +103,6 @@
               </div>
             }
           </div>
-          }
         }
       }
     </fieldset>
@@ -112,6 +117,9 @@
     </div>
     @if (step() === 0) {
       <button type="button" class="secondary" (click)="camposOpcionais()" [disabled]="pending()">Preencher perfil opcional</button>
+    }
+    @if (step() === 1 || consent.value) {
+      <button type="button" class="secondary" (click)="submit(true)" [disabled]="pending()">Criar conta sem perfil sensorial</button>
     }
   </form>
   <p class="switch-page">Já tem uma conta? <a routerLink="/login" [queryParams]="intencao" [state]="{sessaoExpirada}">Entre no Sensorial</a></p>

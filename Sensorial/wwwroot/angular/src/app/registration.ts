@@ -53,12 +53,17 @@ export class RegistrationPage {
   readonly form = this.fb.group({ personal: this.personal, profile: this.profile, sensitivities: this.sensitivities, consent: this.consent });
 
   constructor() {
+    this.sensitivities.disable();
     this.profile.controls.tipoPerfil.valueChanges.pipe(takeUntilDestroyed()).subscribe(tipo => {
       if (tipo !== 'Autista') this.profile.controls.nivelSuporte.reset();
     });
     this.personal.controls.email.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.emailDuplicado.set(false));
     this.consent.valueChanges.pipe(takeUntilDestroyed()).subscribe(aceito => {
-      if (aceito) return;
+      if (aceito) {
+        this.sensitivities.enable();
+        return;
+      }
+      this.sensitivities.disable();
       if (sensitiveProfile(this.profile.controls.tipoPerfil.value)) this.profile.controls.tipoPerfil.setValue('NaoInformado');
       this.profile.controls.nivelSuporte.reset();
       this.sensitivities.reset();
@@ -105,21 +110,20 @@ export class RegistrationPage {
     return false;
   }
 
-  submit(): void {
+  submit(semPerfilSensorial = false): void {
     if (this.pending() || !this.validarConta()) return;
+    if (semPerfilSensorial) this.consent.setValue(false);
     const { personal, profile, sensitivities, consent } = this.form.getRawValue();
-    const incluirPerfil = this.step() === 1;
-    const aceito = incluirPerfil && consent;
-    const tipoPerfil = incluirPerfil && (aceito || !sensitiveProfile(profile.tipoPerfil))
+    const tipoPerfil = consent || !sensitiveProfile(profile.tipoPerfil)
       ? profile.tipoPerfil : 'NaoInformado';
     this.error.set('');
     this.pending.set(true);
     this.auth.register({
       perfil: { nome: personal.nome.trim(), email: personal.email.trim(), tipoPerfil,
-        nivelSuporte: aceito && tipoPerfil === 'Autista' ? profile.nivelSuporte : null },
+        nivelSuporte: consent && tipoPerfil === 'Autista' ? profile.nivelSuporte : null },
       senha: personal.senha,
-      consentimento: aceito,
-      sensibilidades: aceito && Object.values(sensitivities).some(valor => valor !== null) ? sensitivities : null,
+      consentimento: consent,
+      sensibilidades: consent && Object.values(sensitivities).some(valor => valor !== null) ? sensitivities : null,
     }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
       next: () => {
         this.concluido = true;

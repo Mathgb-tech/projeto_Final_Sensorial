@@ -78,8 +78,7 @@
 .acoes-personalizacao { display: flex; flex-wrap: wrap; gap: .375rem; margin-block-start: .375rem; }
 .acoes-personalizacao a { display: inline-flex; text-decoration: none; }
 .compatibilidade {
-  margin-block-start: 1rem; padding-block: .875rem; border-block-start: 1px solid var(--divider);
-  font-size: .9375rem;
+  margin-block-start: .875rem; font-size: .9375rem;
 }
 .compatibilidade h3 { color: var(--mineral-deep); font-size: 1.125rem; }
 .compatibilidade h4 { margin-block: .75rem .25rem; font-size: .9375rem; }

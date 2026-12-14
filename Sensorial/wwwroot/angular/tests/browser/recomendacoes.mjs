@@ -144,7 +144,13 @@ try {
       return json({ localId: item.id, totalAvaliacoes: item.totalAvaliacoes, ruido: media, iluminacao: media,
         aglomeracao: media, odores: media, luzesPiscantes: frequencia, espacoTranquilo: frequencia });
     }
-    if (caminho[2] === '/avaliacoes' && metodo === 'GET') return json([]);
+    if (caminho[2] === '/avaliacoes' && metodo === 'GET') return json(
+      item.id === 10 || item.id === 12 ? [{
+        id: 44, nomeAutor: 'Pessoa visitante', dataVisita: '2025-12-09T14:00:00Z',
+        comentario: 'O ambiente estava tranquilo antes do almoço.',
+        nivelRuido: 2, nivelIluminacao: 3, nivelAglomeracao: 2, nivelOdores: null,
+        luzesPiscantes: false, espacoTranquilo: true,
+      }] : []);
     if (caminho[2] === '/avaliacoes/minha' && metodo === 'GET') return propria ? json(propria) : json({}, 404);
     if (metodo === 'DELETE') {
       propria = null;
@@ -166,6 +172,8 @@ try {
   const indices = page.locator('.result-compatibilidade');
   const aviso = page.locator('#aviso-personalizacao');
   const atualizacao = page.locator('.compatibilidade').getByRole('status');
+  const abaPerfil = page.getByRole('tab', { name: 'Perfil sensorial', exact: true });
+  const abaExperiencias = page.getByRole('tab', { name: 'Experiências', exact: true });
   const atrasarRecomendacao = () => {
     let responder;
     segurarRecomendacao = new Promise(resolve => { responder = resolve; });
@@ -333,7 +341,25 @@ try {
     await page.getByText(/1 de 2 necessárias/).waitFor();
     await page.getByText('0 · Sem dados').waitFor();
     await page.getByRole('heading', { name: 'Perfil sensorial' }).waitFor();
-    await captura('recomendacoes-detalhe');
+    assert.equal(await abaPerfil.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.getByText('O ambiente estava tranquilo antes do almoço.').isVisible(), false);
+    await captura('desktop-aba-perfil');
+    await page.locator('#acao-avaliar').waitFor({ state: 'attached' });
+    const inicio = pedidos.length;
+    const obterZoom = () => page.evaluate(() => window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa.getZoom());
+    const zoom = await obterZoom();
+    await abaPerfil.press('ArrowRight');
+    await page.getByText('O ambiente estava tranquilo antes do almoço.').waitFor();
+    assert.equal(await abaExperiencias.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'aba-experiencias');
+    await page.locator('.compatibilidade').waitFor({ state: 'hidden' });
+    await captura('desktop-aba-experiencias');
+    await abaExperiencias.press('Home');
+    await atualizacao.waitFor();
+    assert.equal(await obterZoom(), zoom);
+    assert.equal(pedidos.length, inicio);
+    await page.getByRole('heading', { name: 'M café', exact: true }).waitFor();
+    assert.equal(await busca.inputValue(), 'café');
     await botao('Voltar aos resultados').click();
   });
 
@@ -383,17 +409,28 @@ try {
 
   await verificar('guarda do rascunho e atualização após publicar, editar e excluir', async () => {
     await detalhar(10);
+    assert.equal(await abaPerfil.getAttribute('aria-selected'), 'true');
+    await abaExperiencias.click();
     await botao('Avaliar este local').click();
     const [ruido] = await page.locator('#nivelRuido').selectOption({ label: '2 · Baixa' });
     page.once('dialog', dialogo => dialogo.dismiss());
     await modo.click();
     assert.equal(await modo.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#nivelRuido').inputValue(), ruido);
+    await abaPerfil.click();
+    await page.locator('#nivelRuido').waitFor({ state: 'hidden' });
+    await abaExperiencias.click();
+    assert.equal(await page.locator('#nivelRuido').inputValue(), ruido);
+    let total = 2;
     for (const [acao, novo] of [['Publicar avaliação', '64/100'], ['Salvar alterações', '43/100'], ['Confirmar exclusão', '52/100']]) {
+      await abaExperiencias.click();
       if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
       if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
       await botao(acao).click();
+      total += acao === 'Publicar avaliação' ? 1 : acao === 'Confirmar exclusão' ? -1 : 0;
+      await abaPerfil.click();
       await page.locator('.compatibilidade').getByText(novo, { exact: true }).waitFor();
+      await page.locator('app-perfil-sensorial').getByText(new RegExp(total + ' avaliações')).waitFor();
       await page.getByRole('heading', { name: 'Z café' }).waitFor();
     }
   });
@@ -408,6 +445,7 @@ try {
       await botao('Carregar mais locais').click();
       await detalhar(999);
       await atualizacao.getByText('99,98/100', { exact: true }).waitFor();
+      await abaExperiencias.click();
       if (acao === 'Publicar avaliação') {
         await botao('Avaliar este local').click();
         await page.locator('#nivelRuido').selectOption({ label: '2 · Baixa' });
@@ -417,6 +455,7 @@ try {
       const inicio = pedidos.length;
       const responder = atrasarRecomendacao();
       await consultar(recomendacoes, { nome: 'paginada', pagina: '1' }, () => botao(acao).click());
+      await abaPerfil.click();
       await atualizacao.filter({ hasText: 'Atualizando compatibilidade…' }).waitFor();
       assert.equal(await atualizacao.getByText('99,98/100').count(), 0);
       responder();
@@ -519,7 +558,11 @@ try {
     await page.getByRole('heading', { name: 'Z café', exact: true }).waitFor();
     await alca.press('End');
     await esperarPosicao('expandido');
-    await captura('mobile-detalhes-expandidos');
+    await captura('mobile-aba-perfil');
+    await abaExperiencias.tap();
+    await page.getByText('O ambiente estava tranquilo antes do almoço.').waitFor();
+    await esperarPosicao('expandido');
+    await captura('mobile-aba-experiencias');
     await botao('Avaliar este local').click();
     const comentario = page.locator('textarea').first();
     await comentario.fill('Rascunho no painel móvel');
@@ -580,6 +623,19 @@ try {
     await botao('Fechar menu da conta').tap();
     await botao('Adicionar estabelecimento').tap();
     await page.waitForURL(url => url.pathname === '/login' && url.searchParams.get('acao') === 'cadastrar-local');
+  });
+
+  await verificar('login contextual volta à aba Experiências com o formulário aberto', async () => {
+    await page.goto(origem);
+    await busca.fill('café');
+    await detalhar(10);
+    await abaExperiencias.click();
+    await botao('Avaliar este local').click();
+    await page.waitForURL(url => url.pathname === '/login' && url.searchParams.get('acao') === 'avaliar-local');
+    await login();
+    await page.locator('#titulo-formulario-avaliacao').waitFor();
+    assert.equal(await abaExperiencias.getAttribute('aria-selected'), 'true');
+    await page.getByRole('heading', { name: 'Z café', exact: true }).waitFor();
   });
 
   assert.equal(pedidos.some(p => p.rota === api && p.metodo === 'GET' && p.jwt), false);

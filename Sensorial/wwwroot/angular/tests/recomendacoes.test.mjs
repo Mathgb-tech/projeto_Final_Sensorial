@@ -23,7 +23,9 @@ test('somente GET na rota exata da origem da API é uma recomendação protegida
 
 test('índice usa a precisão visual local e distingue zero de dados insuficientes', () => {
   const calculado = { estado: 'CompatibilidadeCalculada', compatibilidade: 92.53, cobertura: 100 };
-  assert.equal(indiceEstimado(calculado), '92,5/100');
+  assert.equal(indiceEstimado(calculado), '92,53/100');
+  assert.equal(indiceEstimado({ ...calculado, compatibilidade: 99.98 }), '99,98/100');
+  assert.equal(indiceEstimado({ ...calculado, compatibilidade: 100 }), '100/100');
   assert.equal(calculado.compatibilidade, 92.53);
   assert.equal(indiceEstimado({ ...calculado, compatibilidade: 0 }), '0/100');
   assert.equal(indiceEstimado({ ...calculado, compatibilidade: null }), null);

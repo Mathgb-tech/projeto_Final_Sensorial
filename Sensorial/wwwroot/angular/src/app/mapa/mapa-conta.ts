@@ -1,4 +1,5 @@
-import { Component, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
+import { afterRenderEffect, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService, PerfilUsuario, profiles, sensoryFields } from '../auth';
@@ -6,7 +7,7 @@ import { ESCALA } from '../avaliacoes/avaliacoes-dados';
 
 @Component({
   selector: 'app-mapa-conta',
-  imports: [RouterLink],
+  imports: [RouterLink, NgTemplateOutlet],
   templateUrl: './mapa-conta.html',
   styleUrl: './mapa-conta.css',
   host: { '(document:click)': 'fecharFora($event)', '(keydown.escape)': 'esc($event)' },
@@ -14,6 +15,7 @@ import { ESCALA } from '../avaliacoes/avaliacoes-dados';
 export class MapaConta {
   protected readonly auth = inject(AuthService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly modal = viewChild<ElementRef<HTMLDialogElement>>('modalConta');
   private requisicao?: Subscription;
   readonly aberto = signal(false);
   readonly mobile = input(false);
@@ -29,6 +31,15 @@ export class MapaConta {
       const token = this.auth.token();
       if (token !== this.sessaoAberta || (!token && !this.mobile())) this.fechar();
     });
+    afterRenderEffect({
+      mixedReadWrite: () => {
+        const dialogo = this.modal()?.nativeElement;
+        if (this.aberto() && dialogo && !dialogo.open) {
+          dialogo.showModal();
+          dialogo.querySelector<HTMLElement>('#titulo-menu-conta')?.focus();
+        }
+      },
+    });
     inject(DestroyRef).onDestroy(() => this.requisicao?.unsubscribe());
   }
 
@@ -42,7 +53,7 @@ export class MapaConta {
     this.sessaoAberta = token;
     this.aberto.set(true);
     this.carregar();
-    requestAnimationFrame(() => this.host.querySelector<HTMLElement>('#titulo-menu-conta')?.focus());
+    if (!this.mobile()) requestAnimationFrame(() => this.host.querySelector<HTMLElement>('#titulo-menu-conta')?.focus());
   }
 
   carregar(): void {
@@ -63,6 +74,7 @@ export class MapaConta {
   }
 
   fechar(focar = false): void {
+    this.modal()?.nativeElement.close();
     this.requisicao?.unsubscribe();
     this.requisicao = undefined;
     this.sessaoAberta = null;
@@ -79,6 +91,7 @@ export class MapaConta {
 
   esc(evento: Event): void {
     if (!this.aberto()) return;
+    evento.preventDefault();
     evento.stopPropagation();
     this.fechar(true);
   }

@@ -16,8 +16,18 @@
   }
   <img src="sensorial-logo-mark-mineral.svg" alt="Sensorial" class="account-mark" width="48" height="48" translate="no">
 </nav>
-@if (aberto()) {
+@if (mobile()) {
+  <dialog #modalConta class="account-dialog" id="menu-conta" aria-labelledby="titulo-menu-conta"
+    (cancel)="$event.preventDefault(); fechar(true)">
+    @if (aberto()) { <ng-container *ngTemplateOutlet="conteudoConta" /> }
+  </dialog>
+} @else if (aberto()) {
   <section class="account-menu" id="menu-conta" aria-labelledby="titulo-menu-conta">
+    <ng-container *ngTemplateOutlet="conteudoConta" />
+  </section>
+}
+
+<ng-template #conteudoConta>
     <div class="account-heading">
       <h2 id="titulo-menu-conta" tabindex="-1">Sua conta</h2>
       <button type="button" class="map-button map-button-plain" aria-label="Fechar menu da conta" (click)="fechar(true)">
@@ -35,28 +45,59 @@
       <p class="field-error" role="alert">Não foi possível consultar sua conta.</p>
       <button type="button" class="map-button" (click)="carregar()">Tentar novamente</button>
     } @else if (perfil(); as dados) {
-      <p class="account-name">{{ dados.nome || 'Não informado' }}</p>
-      <p class="account-email">{{ dados.email || 'Não informado' }}</p>
-      <dl class="account-fields">
-        <dt>Tipo de perfil</dt><dd>{{ rotuloPerfil(dados.tipoPerfil) }}</dd>
-        @if (dados.tipoPerfil === 'Autista') {
-          <dt>Nível de suporte</dt><dd>{{ dados.nivelSuporte == null ? 'Não informado' : 'Nível ' + dados.nivelSuporte }}</dd>
+      <div class="account-summary">
+        @if (mobile()) {
+          <span class="account-initial" aria-hidden="true">{{ dados.nome.trim().charAt(0).toLocaleUpperCase('pt-BR') }}</span>
         }
-      </dl>
+        <div class="account-identity">
+          <p class="account-name">{{ dados.nome || 'Não informado' }}</p>
+          <p class="account-email">{{ dados.email || 'Não informado' }}</p>
+        </div>
+        <dl class="account-fields">
+          <dt>Tipo de perfil</dt><dd>{{ rotuloPerfil(dados.tipoPerfil) }}</dd>
+          @if (dados.tipoPerfil === 'Autista') {
+            <dt>Nível de suporte</dt><dd>{{ dados.nivelSuporte == null ? 'Não informado' : 'Nível ' + dados.nivelSuporte }}</dd>
+          }
+        </dl>
+      </div>
       <section class="account-sensitivities" aria-labelledby="titulo-sensibilidades">
-        <h3 id="titulo-sensibilidades">Sensibilidades informadas</h3>
+        <h3 id="titulo-sensibilidades">{{ mobile() ? 'Minhas sensibilidades' : 'Sensibilidades informadas' }}</h3>
         <dl class="account-fields">
           @for (campo of campos; track campo[0]) {
-            <dt>{{ campo[1] }}</dt><dd>{{ intensidade(dados.sensibilidades?.[campo[0]]) }}</dd>
+            @let valor = dados.sensibilidades?.[campo[0]];
+            @if (mobile()) {
+              <div class="account-sensitivity">
+                <dt>{{ campo[1] }}</dt>
+                <dd>{{ valor != null ? valor + '/5' : 'Não informado' }}</dd>
+                @if (valor != null) { <span aria-hidden="true"><i [style.inline-size.%]="valor * 20"></i></span> }
+              </div>
+            } @else {
+              <dt>{{ campo[1] }}</dt><dd>{{ intensidade(valor) }}</dd>
+            }
           }
         </dl>
       </section>
+      @if (mobile()) {
+        <section class="account-privacy" aria-labelledby="titulo-privacidade-conta">
+          <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#shield"/></svg>
+          <div>
+            <h3 id="titulo-privacidade-conta">Privacidade</h3>
+            <p>{{ dados.consentimentoPerfilEm ? 'Consentimento registrado' : 'Consentimento não registrado' }}</p>
+          </div>
+        </section>
+      }
     }
     @if (auth.token()) {
       <div class="account-actions">
-        <a class="map-button map-button-primary" routerLink="/meu-perfil">Meu perfil</a>
-        <button type="button" class="map-button" (click)="sair.emit()">Sair</button>
+        <a class="map-button" [class.map-button-primary]="!mobile()" routerLink="/meu-perfil">
+          @if (mobile()) { <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#user"/></svg> }
+          Meu perfil
+          @if (mobile()) { <svg class="map-icon account-chevron" aria-hidden="true"><use href="sensorial-mapa-icones.svg#chevron-right"/></svg> }
+        </a>
+        <button type="button" class="map-button" (click)="sair.emit()">
+          @if (mobile()) { <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#log-out"/></svg> }
+          Sair
+        </button>
       </div>
     }
-  </section>
-}
+</ng-template>

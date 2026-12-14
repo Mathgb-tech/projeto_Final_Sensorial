@@ -294,7 +294,7 @@ export class MapaPage {
     this.rascunho.limpar();
     if (this.router.parseUrl(this.router.url).queryParams['acao'] === INTENCAO_CADASTRO)
       void this.router.navigate(['/'], { replaceUrl: true });
-    if (focar) requestAnimationFrame(() => document.getElementById('cadastrar-local')?.focus());
+    if (focar) this.focar(this.mobile() ? 'abrir-acoes-mapa' : 'cadastrar-local');
   }
 
   usarLocalExistente(id: number): void {
@@ -444,7 +444,7 @@ export class MapaPage {
 
   dispensarAviso(): void {
     this.avisoPersonalizacao.set(null);
-    this.focar('personalizar-mapa');
+    this.focar(this.mobile() ? 'abrir-acoes-mapa' : 'personalizar-mapa');
   }
 
   abrirLista(): void {

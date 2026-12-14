@@ -28,6 +28,30 @@
       (localSelecionado)="selecionar($event)" />
   </section>
 
+  @if (mobile() && !cadastrando()) {
+    <button id="abrir-acoes-mapa" class="map-button map-button-primary mobile-map-actions" type="button"
+      [attr.aria-label]="personalizado() ? 'Ações do mapa, Para mim ativo' : 'Ações do mapa'"
+      popovertarget="acoes-mapa">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#sliders"/></svg>
+    </button>
+    <section id="acoes-mapa" #acoesMapa class="map-actions-popover" popover="auto" aria-labelledby="titulo-acoes-mapa">
+      <h2 id="titulo-acoes-mapa">Ações do mapa</h2>
+      <button id="personalizar-mapa" type="button" class="map-button"
+        aria-describedby="descricao-personalizacao-mobile"
+        [attr.aria-pressed]="personalizado()" [class.map-button-tinted]="personalizado()"
+        [disabled]="salvandoAvaliacao()" (click)="acoesMapa.hidePopover(); alternarPersonalizacao()">
+        <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#sliders"/></svg>
+        Para mim
+      </button>
+      <span id="descricao-personalizacao-mobile" class="sr-only">Priorizar locais compatíveis com minhas sensibilidades.</span>
+      <button id="cadastrar-local" type="button" class="map-button" [disabled]="salvandoAvaliacao()"
+        (click)="acoesMapa.hidePopover(); iniciarCadastro()">
+        <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
+        Cadastrar novo local
+      </button>
+    </section>
+  }
+
   @if (!mobile() && !cadastrando() && selecionado() === null && !listaAberta()) {
     <button id="abrir-resultados" class="map-button map-list-trigger" type="button" (click)="abrirLista()">
       <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#list"/></svg>

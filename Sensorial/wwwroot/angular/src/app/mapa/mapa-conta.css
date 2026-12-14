@@ -15,8 +15,8 @@
 .account-email { margin-top: .4375rem; color: var(--muted); overflow-wrap: anywhere; }
 .account-menu dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: .375rem 1rem; margin: 0; font-size: .9375rem; }
 .account-menu dd { margin: 0; overflow-wrap: anywhere; }
-.account-menu > dl, .account-sensitivities, .account-actions { border-top: 1px solid var(--divider); padding-top: .875rem; margin-top: .875rem; }
-.account-menu > dl dd { font-weight: 700; }
+.account-menu .account-summary > dl, .account-sensitivities, .account-actions { border-top: 1px solid var(--divider); padding-top: .875rem; margin-top: .875rem; }
+.account-menu .account-summary > dl dd { font-weight: 700; }
 .account-sensitivities h3 { font-size: 1.0625rem; margin: 0 0 .4375rem; }
 .account-sensitivities dd { color: var(--muted); }
 .account-actions { display: grid; grid-template-columns: 1.2fr 1fr; gap: .75rem; }
@@ -25,7 +25,52 @@
 }
 :host-context(.map-page-mobile:not(.map-page-cadastro)) .account-mark { display: none; }
 :host-context(.map-page-mobile) .account-controls button { inline-size: var(--map-hit); block-size: var(--map-hit); }
-:host-context(.map-page-mobile) .account-menu {
-  inset-block-start: calc(var(--map-hit) + .5rem);
-  max-block-size: calc(var(--map-viewport, 100dvh) - var(--map-top) - var(--map-hit) - 1rem);
+
+:host-context(.map-page-mobile) .account-controls button {
+  border-radius: 50%; border-color: var(--divider); background: var(--panel);
 }
+.account-identity { min-inline-size: 0; }
+.account-dialog {
+  margin: 0; border: 0; box-sizing: border-box; max-inline-size: none; max-block-size: none;
+  inset: var(--map-viewport-top, 0px) 0 auto;
+  inline-size: 100%; block-size: var(--map-viewport, 100dvh); overflow: auto; overscroll-behavior-y: contain;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--canvas); color: var(--ink);
+}
+.account-dialog[open] { display: grid; grid-template-columns: minmax(0, 30rem); justify-content: center; align-content: start; gap: .875rem; }
+.account-dialog .map-button {
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--mineral) 20%, transparent);
+}
+.account-dialog .account-heading { margin: 0; }
+.account-dialog .account-heading h2 { font: 500 1.5rem/1.15 var(--font-display); }
+.account-dialog :is(.account-summary, .account-sensitivities, .account-actions, .account-privacy) {
+  padding: 1rem; border: 1px solid var(--divider); border-radius: 1rem;
+  margin: 0; background: var(--map-surface);
+}
+.account-dialog .account-summary { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .875rem; }
+.account-initial {
+  inline-size: 3.25rem; block-size: 3.25rem; display: grid; place-items: center; border-radius: 50%;
+  background: var(--mineral); color: var(--white); font: 500 1.5rem/1 var(--font-display);
+}
+.account-dialog .account-name { font: 500 1.375rem/1.15 var(--font-display); }
+.account-dialog .account-email { font-size: .9375rem; }
+.account-dialog dl { margin: 0; }
+.account-dialog .account-summary dl {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem .75rem; padding-block-start: .875rem; border-block-start: 1px solid var(--divider);
+}
+.account-dialog dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.account-dialog h3 { font-size: 1rem; margin: 0; }
+.account-dialog .account-sensitivities h3 { margin-block-end: .75rem; }
+.account-sensitivity { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; font-size: .9375rem; }
+.account-sensitivity + .account-sensitivity { margin-block-start: .625rem; }
+.account-sensitivity span { grid-column: 1 / -1; background: var(--panel); border-radius: 1rem; }
+.account-sensitivity i { display: block; block-size: .3125rem; background: var(--mineral); border-radius: 1rem; }
+.account-privacy { display: flex; align-items: center; gap: .75rem; }
+.account-privacy svg { color: var(--mineral-deep); }
+.account-privacy p { margin-block-start: .125rem; font-size: .875rem; color: var(--muted); }
+.account-dialog .account-actions { grid-template-columns: 1fr; gap: 0; padding-block: .25rem; }
+.account-dialog .account-actions .map-button { justify-content: flex-start; padding-inline: 0; border-color: transparent; gap: .625rem; }
+.account-dialog .account-actions .map-button + .map-button { border-block-start-color: var(--divider); }
+.account-chevron { margin-inline-start: auto; }

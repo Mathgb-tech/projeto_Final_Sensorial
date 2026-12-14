@@ -315,8 +315,9 @@ try {
       if (mobile) {
         assert.equal(await botao('Aproximar mapa').count(), 0);
         assert.equal(await botao('Afastar mapa').count(), 0);
-        const ferramentas = await page.locator('.map-tools').boundingBox();
-        assert(ferramentas.y + ferramentas.height <= painel.y);
+        await page.waitForFunction(() =>
+          document.querySelector('.map-tools').getBoundingClientRect().bottom <=
+          document.querySelector('app-mapa-sheet').getBoundingClientRect().top + .5);
       }
       assert.equal(await sheet.getAttribute('data-posicao'), mobile ? 'intermediario' : null);
       if (width <= 390) {

@@ -17,8 +17,10 @@
         </dt>
         <dd>
           @if (medida.media !== null) {
-            <strong>{{ faixaDaIntensidade(medida.media) }}</strong>
-            <span class="sr-only">Média {{ textoMedia(medida.media) }}. {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}.</span>
+            <strong><span aria-hidden="true">{{ numeroResumido.format(medida.media) }}</span> {{ faixaDaIntensidade(medida.media) }}</strong>
+            @if (!detalhesVisiveis()) {
+              <span class="sr-only">Média {{ textoMedia(medida.media) }}. {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}.</span>
+            }
           } @else {
             <span class="sem-dados">Sem dados</span>
             <span class="sr-only">Nenhuma resposta válida.</span>
@@ -31,6 +33,10 @@
             }
           </dd>
         }
+        <dd class="dado-intensidade" [id]="'dado-sensorial-' + item.perfil" [hidden]="!detalhesVisiveis()">
+          @if (medida.media !== null) { Média: {{ numeroDetalhado.format(medida.media) }}/5 · }
+          {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}
+        </dd>
       </div>
     }
   </dl>
@@ -49,8 +55,17 @@
           <dd>
             <span>{{ resumoFrequencia(medida) }}</span>
             @if (medida.percentualSim !== null) {
-              <span class="sr-only">{{ textoFrequencia(medida) }}</span>
+              @if (!detalhesVisiveis()) { <span class="sr-only">{{ textoFrequencia(medida) }}</span> }
               <span class="barra-frequencia" aria-hidden="true"><i [style.inline-size.%]="medida.percentualSim"></i></span>
+            }
+          </dd>
+          <dd class="dado-frequencia" [id]="'dado-sensorial-' + item.campo" [hidden]="!detalhesVisiveis()">
+            @if (medida.percentualSim !== null) {
+              {{ medida.sim }} de {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta' : 'respostas' }} ·
+              {{ numeroDetalhado.format(medida.percentualSim) }}%
+              <span class="sr-only">. {{ medida.nao }} {{ medida.nao === 1 ? 'resposta negativa' : 'respostas negativas' }}.</span>
+            } @else {
+              0 respostas válidas
             }
           </dd>
         </div>
@@ -58,26 +73,11 @@
     </dl>
   </section>
 
-  <app-dados-detalhados painelId="dados-perfil-sensorial">
-    <p class="escala">Escala de intensidade de 1 a 5</p>
-    <dl class="estatisticas">
-      @for (item of intensidades; track item.perfil) {
-        @let medida = dados[item.perfil];
-        <div>
-          <dt>{{ item.titulo }}</dt>
-          <dd>{{ textoMedia(medida.media) }} · {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}</dd>
-        </div>
-      }
-      @for (item of frequencias; track item.campo) {
-        @let medida = dados[item.campo];
-        <div>
-          <dt>{{ item.titulo }}</dt>
-          <dd>
-            {{ textoFrequencia(medida) }}
-            <span class="contagens">{{ medida.sim }} sim · {{ medida.nao }} não · {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}</span>
-          </dd>
-        </div>
-      }
-    </dl>
-  </app-dados-detalhados>
+  <div class="controle-detalhes">
+    <button type="button" class="map-button map-button-plain" [attr.aria-expanded]="detalhesVisiveis()"
+      [attr.aria-controls]="idsDetalhes" (click)="detalhesVisiveis.set(!detalhesVisiveis())">
+      {{ detalhesVisiveis() ? 'Ocultar dados detalhados' : 'Ver dados detalhados' }}
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#chevron-down"/></svg>
+    </button>
+  </div>
 }

@@ -1,8 +1,8 @@
 :host { display: block; }
 .cabecalho-sintese { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .625rem; }
 .cabecalho-sintese h3 { font-size: 1.0625rem; margin: 0; }
-.cabecalho-sintese p, .sem-avaliacoes, .sem-dados, .escala { color: var(--muted); }
-.cabecalho-sintese p, .escala { font-size: .875rem; }
+.cabecalho-sintese p, .sem-avaliacoes, .sem-dados { color: var(--muted); }
+.cabecalho-sintese p { font-size: .875rem; }
 dl { display: grid; gap: .75rem; margin: 0; }
 dt, dd { min-inline-size: 0; }
 dd { margin: 0; overflow-wrap: anywhere; }
@@ -11,6 +11,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .medida dt { display: flex; align-items: center; gap: .5rem; }
 .medida dd { text-align: end; font-size: .875rem; }
 .medida strong { color: var(--mineral-deep); font-weight: 650; }
+.medida strong span { font-variant-numeric: tabular-nums; }
 .icone {
   display: block; flex: none; inline-size: 1.875rem; block-size: 1.875rem;
   padding: .375rem; border-radius: .5rem; color: var(--mineral-deep); background: var(--panel);
@@ -31,8 +32,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .frequencia .icone { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
 .frequencia dd { color: var(--muted); font-size: .875rem; }
 .barra-frequencia { margin-block-start: .25rem; block-size: .3125rem; }
-.escala { margin-block: .25rem .625rem; }
-.estatisticas { gap: .5rem; font-size: .875rem; }
-.estatisticas > div { border-block-start: 1px solid var(--divider); padding-block-start: .5rem; }
-.estatisticas dt { font-weight: 650; }
-.contagens { display: block; color: var(--muted); }
+.medida .dado-intensidade, .frequencia .dado-frequencia { color: var(--muted); font-size: .8125rem; }
+.medida .dado-intensidade { grid-column: 1 / -1; text-align: start; }
+.dado-frequencia { margin-block-start: .25rem; }
+.controle-detalhes { margin-block-start: .75rem; border-block-start: 1px solid var(--divider); }
+.controle-detalhes button { width: 100%; min-height: 2.75rem; gap: .375rem; }
+.controle-detalhes button[aria-expanded='true'] svg { transform: rotate(180deg); }

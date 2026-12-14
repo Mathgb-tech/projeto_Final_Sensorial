@@ -7,12 +7,12 @@
 .abas-detalhe button {
   min-block-size: 3rem; padding: .375rem .125rem;
   border: 0; border-block-end: 3px solid var(--divider);
-  background: transparent; color: var(--muted);
+  background: transparent; color: var(--muted); -webkit-tap-highlight-color: transparent;
 }
 .abas-detalhe button[aria-selected='true'] {
   color: var(--mineral-deep); font-weight: 700; border-block-end-color: var(--mineral);
 }
-.abas-detalhe button:hover { background: var(--panel); }
+.abas-detalhe button:is(:hover, :active) { background: var(--panel); }
 .abas-detalhe button:focus-visible { outline-offset: -4px; }
 [role='tabpanel'] { scroll-margin-block-start: 3rem; }
 .bloco { border-top: 1px solid var(--divider); padding-top: .875rem; margin-top: .875rem; }

@@ -67,6 +67,28 @@
 .result-text .result-reviews { color: var(--mineral-deep); font-weight: 700; }
 .result-arrow { color: var(--mineral-deep); }
 .more-results { margin-top: .75rem; }
+.ordenacao, .result-text .result-compatibilidade {
+  color: var(--mineral-deep); font-size: .875rem;
+}
+.ordenacao, .result-text .result-compatibilidade { margin-block-start: .375rem; }
+.indice, .result-compatibilidade b, .compatibilidade dd { font-variant-numeric: tabular-nums; }
+.aviso-personalizacao {
+  margin-block: .75rem; padding: .75rem; border-radius: .375rem; background: var(--panel);
+}
+.acoes-personalizacao { display: flex; flex-wrap: wrap; gap: .375rem; margin-block-start: .375rem; }
+.acoes-personalizacao a { display: inline-flex; text-decoration: none; }
+.compatibilidade {
+  margin-block-start: 1rem; padding-block: .875rem; border-block-start: 1px solid var(--divider);
+  font-size: .9375rem;
+}
+.compatibilidade h3 { color: var(--mineral-deep); font-size: 1.125rem; }
+.compatibilidade h4 { margin-block: .75rem .25rem; font-size: .9375rem; }
+.compatibilidade p { margin-block-start: .375rem; }
+.compatibilidade .indice strong { margin-inline-end: .25rem; color: var(--mineral-deep); }
+.compatibilidade dl { margin: 0; }
+.compatibilidade dl div { display: flex; justify-content: space-between; gap: .75rem; padding-block: .25rem; }
+.compatibilidade dd { margin: 0; text-align: end; }
+.compatibilidade-contexto { color: var(--muted); }
 
 @media (max-width: 70rem) {
   .map-page {

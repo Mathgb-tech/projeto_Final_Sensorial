@@ -1,4 +1,4 @@
-export function destinoProtegido(url: string, metodo: string, apiUrl: string, base: string): 'usuarios' | 'cadastro' | 'avaliacao' | null {
+export function destinoProtegido(url: string, metodo: string, apiUrl: string, base: string): 'usuarios' | 'cadastro' | 'avaliacao' | 'recomendacao' | null {
   let api: URL;
   let destino: URL;
   try {
@@ -11,6 +11,8 @@ export function destinoProtegido(url: string, metodo: string, apiUrl: string, ba
 
   const raiz = api.pathname.replace(/\/$/, '');
   const caminho = destino.pathname;
+  if (metodo === 'GET' && caminho === raiz + '/locais/recomendacoes')
+    return 'recomendacao';
   if (metodo === 'POST' && (caminho === raiz + '/locais' || caminho === raiz + '/locais/possiveis-duplicados'))
     return 'cadastro';
   if ((metodo === 'GET' || metodo === 'PUT') && caminho === raiz + '/usuarios/me')

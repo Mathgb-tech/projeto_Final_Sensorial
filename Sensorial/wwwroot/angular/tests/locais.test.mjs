@@ -20,7 +20,7 @@ test('carregamento regional para na primeira página incompleta e remove IDs rep
   const resultado = await firstValueFrom(carregarPaginas(pagina => {
     pedidos.push(pagina);
     return of(pagina === 1 ? paginaCompleta(1) : [local(200), local(201)]);
-  }));
+  }, item => item.id));
   assert.deepEqual(pedidos, [1, 2]);
   assert.equal(resultado.locais.length, 201);
   assert.equal(resultado.incompleto, false);
@@ -31,7 +31,7 @@ test('carregamento regional limita a consulta a 600 locais e sinaliza página ch
   const resultado = await firstValueFrom(carregarPaginas(pagina => {
     pedidos.push(pagina);
     return of(paginaCompleta(1 + (pagina - 1) * TAMANHO_PAGINA));
-  }));
+  }, item => item.id));
   assert.deepEqual(pedidos, [1, 2, 3]);
   assert.equal(resultado.locais.length, 600);
   assert.equal(resultado.incompleto, true);
@@ -40,7 +40,7 @@ test('carregamento regional limita a consulta a 600 locais e sinaliza página ch
 test('cancelar a consulta encerra a página em andamento e impede emissão obsoleta', () => {
   let cancelada = false;
   const subscription = carregarPaginas(pagina => pagina === 1 ? of(paginaCompleta(1))
-    : new Observable(() => () => { cancelada = true; }))
+    : new Observable(() => () => { cancelada = true; }), item => item.id)
     .subscribe({ next: () => assert.fail('Uma consulta cancelada não emite resultados.') });
   assert.equal(cancelada, false);
   subscription.unsubscribe();

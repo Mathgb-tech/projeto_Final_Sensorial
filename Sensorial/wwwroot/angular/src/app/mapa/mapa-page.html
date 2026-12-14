@@ -1,13 +1,15 @@
 <main id="conteudo" tabindex="-1" class="map-page"
   [class.map-page-picking]="cadastrando() && rascunho.etapa() === 1">
   <h1 class="sr-only">Mapa de Salvador · Sensorial</h1>
+  <p class="sr-only" role="status">{{ personalizado() ? 'Ordenados pelo seu perfil sensorial.' : 'Busca pública.' }}</p>
 
   @if (!cadastrando()) {
     <app-mapa-busca #buscaMapa class="map-search" [texto]="texto()" (textoChange)="editarBusca($event)"
       [campo]="campo()" (campoChange)="editarCampo($event)" [categoria]="categoria()"
       [erro]="erroBusca()" [bloqueada]="salvandoAvaliacao()" (buscar)="buscar()"
       [resultadosAbertos]="resultadosAbertos()" (focarResultados)="focarPrimeiroResultado($event)"
-      (cadastrar)="iniciarCadastro()" (filtrar)="filtrar($event)" />
+      (cadastrar)="iniciarCadastro()" (filtrar)="filtrar($event)"
+      [personalizado]="personalizado()" (alternarPersonalizacao)="alternarPersonalizacao()" />
   }
 
   <app-mapa-conta class="map-account" (sair)="sair()" />
@@ -61,11 +63,33 @@
           @if (dados.descricao) { <p class="local-description">{{ dados.descricao }}</p> }
         }
       </header>
+      <ng-container *ngTemplateOutlet="aviso" />
       @if (sucessoCadastro()) { <p class="notice" role="status">{{ sucessoCadastro() }}</p> }
       @if (local(); as dados) {
+        @if (recomendacoes()?.get(dados.id); as recomendado) {
+          <section class="compatibilidade" aria-labelledby="titulo-compatibilidade">
+            <h3 id="titulo-compatibilidade">Compatibilidade com seu perfil</h3>
+            @if (indiceEstimado(recomendado); as indice) {
+              <p class="indice"><strong>{{ indice }}</strong> Compatibilidade estimada</p>
+            } @else {
+              <p>Dados sensoriais insuficientes.</p>
+            }
+            <p>Características comparáveis: {{ recomendado.caracteristicasComparaveis }} de {{ recomendado.caracteristicasNecessarias }} necessárias.</p>
+            <h4>Respostas válidas por característica</h4>
+            <dl>
+              @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
+                <div>
+                  <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
+                  <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
+                </div>
+              }
+            </dl>
+            <p class="compatibilidade-contexto">Estimativa baseada nas experiências da comunidade e nas sensibilidades informadas em seu perfil. As condições do ambiente podem variar.</p>
+          </section>
+        }
         @for (item of [dados]; track item.id) {
           <app-avaliacoes [localId]="item.id" [retomar]="retomarAvaliacao() === item.id"
-            (contagem)="atualizarContagem($event)" />
+            (contagem)="atualizarContagem($event)" (avaliacaoAlterada)="atualizarRecomendacoes()" />
         }
       } @else if (erroDetalhe()) {
         <p class="error-notice" role="alert">{{ erroDetalhe() }}</p>
@@ -89,6 +113,10 @@
         }
         {{ pesquisa() ? 'Busca em Salvador' : 'Região visível do mapa' }}
       </p>
+      @if (personalizado()) {
+        <p class="ordenacao">Ordenados pelo seu perfil sensorial.</p>
+      }
+      <ng-container *ngTemplateOutlet="aviso" />
       @if (pesquisa(); as busca) {
         <p class="search-term">{{ tipos[busca.campo].rotulo }}: {{ busca.texto }}{{ categoria() ? ' · Categoria: ' + categoria() : '' }}</p>
         <button class="map-button map-button-plain clear-search" type="button" (click)="limpar()">Limpar pesquisa</button>
@@ -108,6 +136,9 @@
       } @else if (incompleto()) {
         <p class="map-limit" role="status">Há mais locais nesta área. Aproxime o mapa para refinar os resultados.</p>
       }
+      @if (!carregando() && !erro() && semDadosSuficientes()) {
+        <p class="results-state">Ainda faltam dados sensoriais para personalizar os locais carregados nesta consulta.</p>
+      }
       @if (locais().length) {
         <ul class="local-list">
           @for (item of locais(); track item.id) {
@@ -119,6 +150,15 @@
                   <span>{{ item.categoria }}{{ item.bairro ? ' · ' + item.bairro : '' }}</span>
                   @if (item.endereco) { <span>{{ item.endereco }}{{ item.numero ? ', ' + item.numero : '' }}</span> }
                   <span class="result-reviews">{{ item.totalAvaliacoes === 0 ? 'Sem avaliações' : item.totalAvaliacoes + (item.totalAvaliacoes === 1 ? ' avaliação' : ' avaliações') }}</span>
+                  @if (recomendacoes()?.get(item.id); as recomendado) {
+                    <span class="result-compatibilidade">
+                      @if (indiceEstimado(recomendado); as indice) {
+                        <b>{{ indice }}</b> Compatibilidade estimada
+                      } @else {
+                        Dados sensoriais insuficientes
+                      }
+                    </span>
+                  }
                 </span>
                 <svg class="map-icon result-arrow" aria-hidden="true"><use href="sensorial-mapa-icones.svg#chevron-right"/></svg>
               </button>
@@ -137,3 +177,27 @@
     </section>
   }
 </main>
+
+<ng-template #aviso>
+  @if (avisoPersonalizacao(); as estado) {
+    <div class="aviso-personalizacao">
+      <p id="aviso-personalizacao" tabindex="-1" role="status">
+        @switch (estado) {
+          @case ('visitante') { Entre na sua conta para encontrar locais de acordo com suas sensibilidades. }
+          @case ('sessao') { Sua sessão expirou. Entre novamente para usar a personalização. }
+          @case ('consentimento') { Autorize o uso das suas sensibilidades em Meu perfil para personalizar os resultados. }
+          @case ('sensibilidades') { Informe pelo menos uma sensibilidade em Meu perfil para personalizar os resultados. }
+        }
+      </p>
+      <div class="acoes-personalizacao">
+        @if (estado === 'visitante' || estado === 'sessao') {
+          <a class="map-button" routerLink="/login">Entrar na conta</a>
+          @if (estado === 'visitante') { <a class="map-button map-button-plain" routerLink="/cadastro">Criar conta</a> }
+        } @else {
+          <a class="map-button" routerLink="/meu-perfil">Meu perfil</a>
+        }
+        <button type="button" class="map-button map-button-plain" (click)="dispensarAviso()">Dispensar aviso</button>
+      </div>
+    </div>
+  }
+</ng-template>

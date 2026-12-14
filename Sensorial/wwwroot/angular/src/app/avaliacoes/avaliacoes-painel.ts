@@ -44,6 +44,7 @@ export class AvaliacoesPainel implements OnInit {
   readonly localId = input.required<number>();
   readonly retomar = input(false);
   readonly contagem = output<{ id: number; total: number }>();
+  readonly avaliacaoAlterada = output<void>();
   readonly perfil = signal<PerfilSensorial | null>(null);
   readonly erroPerfil = signal('');
   readonly carregandoPerfil = signal(true);
@@ -270,6 +271,7 @@ export class AvaliacoesPainel implements OnInit {
     this.aberta.set(false);
     this.confirmandoExclusao.set(false);
     this.sucesso.set(mensagem);
+    this.avaliacaoAlterada.emit();
     this.atualizarPerfil(true);
     this.carregarExperiencias(1);
     this.focar('acao-avaliar');

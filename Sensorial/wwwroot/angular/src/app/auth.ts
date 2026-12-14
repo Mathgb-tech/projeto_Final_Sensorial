@@ -124,7 +124,7 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   const authorized = token ? request.clone({ setHeaders: { Authorization: 'Bearer ' + token } }) : request;
   return next(authorized).pipe(catchError(error => {
     if (error instanceof HttpErrorResponse && error.status === 401) {
-      if (auth.expirarSessao(token) && destino !== 'avaliacao') {
+      if (auth.expirarSessao(token) && destino !== 'avaliacao' && destino !== 'recomendacao') {
         if (destino !== 'cadastro') auth.logout();
         void router.navigate(['/login'], destino === 'cadastro'
           ? { queryParams: { acao: INTENCAO_CADASTRO }, state: { sessaoExpirada: true } } : undefined);

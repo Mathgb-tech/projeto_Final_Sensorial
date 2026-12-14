@@ -38,7 +38,8 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce',
-    hasTouch: true, isMobile: true });
+    hasTouch: true, isMobile: true, permissions: ['geolocation'],
+    geolocation: { latitude: -12.975, longitude: -38.469 } });
   const cdp = await page.context().newCDPSession(page);
   const erros = [];
   page.on('pageerror', erro => erros.push(erro.message));
@@ -206,8 +207,33 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await esperarPosicao('recolhido');
     await botao('Minha localização').waitFor();
+    await page.locator('.legenda').waitFor();
     await page.waitForFunction(() => window.ng.getOwningComponent(document.querySelector('.map-page')).locais().length > 0);
     await captura('mobile-inicial-390x844');
+    const controles = page.locator('.map-tools button');
+    assert.deepEqual(await controles.evaluateAll(botoes => botoes.map(b => b.getAttribute('aria-label'))),
+      ['Minha localização', 'Adicionar estabelecimento', 'Para mim']);
+    const posicoes = await controles.evaluateAll(botoes => botoes.map(b => b.getBoundingClientRect().top));
+    assert(posicoes[0] < posicoes[1] && posicoes[1] < posicoes[2]);
+    await botao('Minha localização').tap();
+    await page.getByText('Mapa centralizado na sua localização.').waitFor();
+    const zoomAtual = () => page.evaluate(() => window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa.getZoom());
+    const antesPinca = await zoomAtual();
+    const pinca = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await pinca('touchStart', [{ x: 155, y: 400, id: 0 }, { x: 235, y: 400, id: 1 }]);
+    await pinca('touchMove', [{ x: 115, y: 400, id: 0 }, { x: 275, y: 400, id: 1 }]);
+    await pinca('touchMove', [{ x: 75, y: 400, id: 0 }, { x: 315, y: 400, id: 1 }]);
+    await pinca('touchEnd');
+    assert(await zoomAtual() > antesPinca);
+    const antesTecla = await zoomAtual();
+    await page.locator('canvas.maplibregl-canvas').press('Minus');
+    await page.waitForFunction(zoom =>
+      window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa.getZoom() < zoom, antesTecla);
+    await modo.click();
+    await botao('Dispensar aviso').click();
+    await page.waitForFunction(() => document.activeElement.id === 'personalizar-mapa');
+    await botao('Fechar resultados').click();
+    await esperarPosicao('recolhido');
     assert.equal(await page.locator('#conteudo-painel').getAttribute('inert'), '');
     await botao('Opções da conta').tap();
     await link('Entrar').waitFor();
@@ -226,6 +252,7 @@ try {
     await alca.press('End');
     await esperarPosicao('expandido');
     assert((await sheet.boundingBox()).height > quadro.height);
+    await modo.waitFor({ state: 'hidden' });
     await moverComToque(100);
     await esperarPosicao('intermediario');
     await botao('Recolher painel').press('Enter');
@@ -233,6 +260,8 @@ try {
     assert.equal(pedidos.filter(pedido => pedido.rota === api).length, antes);
     await page.setViewportSize({ width: 1440, height: 900 });
     await botao('Fechar resultados').click();
+    await botao('Aproximar mapa').waitFor();
+    await botao('Afastar mapa').waitFor();
   });
 
   await verificar('visitante continua na pesquisa pública sem enviar JWT', async () => {
@@ -283,6 +312,12 @@ try {
       assert(caixa.x >= 0 && caixa.x + caixa.width < width);
       assert(caixa.y + caixa.height < painel.y);
       if (!mobile) assert(caixa.x + caixa.width <= categorias.x);
+      if (mobile) {
+        assert.equal(await botao('Aproximar mapa').count(), 0);
+        assert.equal(await botao('Afastar mapa').count(), 0);
+        const ferramentas = await page.locator('.map-tools').boundingBox();
+        assert(ferramentas.y + ferramentas.height <= painel.y);
+      }
       assert.equal(await sheet.getAttribute('data-posicao'), mobile ? 'intermediario' : null);
       if (width <= 390) {
         await botao('Outros').focus();
@@ -453,7 +488,13 @@ try {
     await esperarPosicao('intermediario');
     await page.locator('#resultado-10').waitFor();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'busca-local');
-    await botao('Ações do mapa').tap();
+    await modo.tap();
+    await indices.first().waitFor();
+    assert.equal(await modo.getAttribute('aria-pressed'), 'true');
+    assert.equal(await modo.locator('.personalizacao-ativa').count(), 1);
+    await modo.tap();
+    await page.locator('#personalizar-mapa[aria-pressed="false"]').waitFor();
+    await page.locator('#resultado-10').waitFor();
     await modo.tap();
     await indices.first().waitFor();
     await detalhar(10);
@@ -500,8 +541,11 @@ try {
     await page.locator('#resultado-10').waitFor();
     assert.equal(await busca.inputValue(), 'café');
 
-    await botao('Ações do mapa, Para mim ativo').tap();
-    await botao('Cadastrar novo local').tap();
+    await botao('Adicionar estabelecimento').tap();
+    await esperarPosicao('intermediario');
+    await botao('Cancelar cadastro').click();
+    await page.waitForFunction(() => document.activeElement.id === 'cadastrar-local');
+    await botao('Adicionar estabelecimento').tap();
     await esperarPosicao('intermediario');
     await botao('Usar centro do mapa').tap();
     await page.getByText(/Posição selecionada/).waitFor();
@@ -532,6 +576,9 @@ try {
     await botao('Sair').tap();
     await botao('Opções da conta').tap();
     await link('Entrar').waitFor();
+    await botao('Fechar menu da conta').tap();
+    await botao('Adicionar estabelecimento').tap();
+    await page.waitForURL(url => url.pathname === '/login' && url.searchParams.get('acao') === 'cadastrar-local');
   });
 
   assert.equal(pedidos.some(p => p.rota === api && p.metodo === 'GET' && p.jwt), false);

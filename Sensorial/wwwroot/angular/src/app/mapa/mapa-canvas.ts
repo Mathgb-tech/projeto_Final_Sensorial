@@ -15,21 +15,44 @@ const ZOOM_MAX_AGRUPAMENTO = 15;
   selector: 'app-mapa-canvas',
   template: `
     <div #canvas class="canvas" aria-label="Mapa interativo de Salvador"></div>
-    @if (pronto()) {
+    @if (mobile()) {
+      <span id="ajuda-zoom-mapa" class="sr-only">Com o mapa em foco, use as teclas mais e menos para ajustar o zoom.</span>
+    }
+    @if (pronto() || (mobile() && !cadastrando())) {
       <div class="map-tools">
         <button type="button" class="map-button" aria-label="Minha localização" title="Minha localização"
-          (click)="localizar()" [disabled]="localizando()">
+          (click)="localizar()" [disabled]="!pronto() || localizando()">
           <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#locate-fixed"/></svg>
         </button>
-        <div class="zoom-controls" aria-label="Zoom do mapa" role="group">
-          <button type="button" class="map-button" aria-label="Aproximar mapa" title="Aproximar mapa" (click)="zoom(1)">
-            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
-          </button>
-          <button type="button" class="map-button" aria-label="Afastar mapa" title="Afastar mapa" (click)="zoom(-1)">
-            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#minus"/></svg>
-          </button>
-        </div>
+        @if (mobile()) {
+          @if (!cadastrando()) {
+            <button id="cadastrar-local" type="button" class="map-button" aria-label="Adicionar estabelecimento"
+              title="Adicionar estabelecimento" [disabled]="bloqueado()" (click)="cadastrar.emit()">
+              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
+            </button>
+            <button id="personalizar-mapa" type="button" class="map-button botao-personalizar" aria-label="Para mim"
+              title="Para mim" aria-describedby="descricao-personalizacao-mobile" [attr.aria-pressed]="personalizado()"
+              [class.map-button-primary]="personalizado()" [disabled]="bloqueado()" (click)="personalizar.emit()">
+              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#sliders"/></svg>
+              @if (personalizado()) {
+                <svg class="map-icon personalizacao-ativa" aria-hidden="true"><use href="sensorial-mapa-icones.svg#check"/></svg>
+              }
+            </button>
+            <span id="descricao-personalizacao-mobile" class="sr-only">Priorizar locais compatíveis com minhas sensibilidades.</span>
+          }
+        } @else {
+          <div class="zoom-controls" aria-label="Zoom do mapa" role="group">
+            <button type="button" class="map-button" aria-label="Aproximar mapa" title="Aproximar mapa" (click)="zoom(1)">
+              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
+            </button>
+            <button type="button" class="map-button" aria-label="Afastar mapa" title="Afastar mapa" (click)="zoom(-1)">
+              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#minus"/></svg>
+            </button>
+          </div>
+        }
       </div>
+    }
+    @if (pronto()) {
       @if (!selecionandoPosicao()) {
         <aside class="legenda" aria-label="Legenda dos locais no mapa">
           <span><i class="map-marker map-marker-reviewed" aria-hidden="true"></i> Com avaliações</span>
@@ -68,6 +91,12 @@ export class MapaCanvas implements AfterViewInit {
   private temporizador?: ReturnType<typeof setTimeout>;
   private readonly destroy = inject(DestroyRef);
 
+  readonly mobile = input(false);
+  readonly cadastrando = input(false);
+  readonly personalizado = input(false);
+  readonly bloqueado = input(false);
+  readonly cadastrar = output<void>();
+  readonly personalizar = output<void>();
   readonly locais = input.required<readonly LocalResposta[]>();
   readonly selecionado = input<number | null>(null);
   readonly selecionandoPosicao = input(false);
@@ -84,6 +113,12 @@ export class MapaCanvas implements AfterViewInit {
   readonly mensagemLocalizacao = signal('');
 
   constructor() {
+    effect(() => {
+      const mobile = this.mobile();
+      const canvas = this.pronto() ? this.mapa?.getCanvas() : undefined;
+      if (mobile) canvas?.setAttribute('aria-describedby', 'ajuda-zoom-mapa');
+      else canvas?.removeAttribute('aria-describedby');
+    });
     effect(() => {
       const dados = geoJson(this.locais());
       if (this.pronto()) this.mapa?.getSource<GeoJSONSource>(FONTE)?.setData(dados);

@@ -76,43 +76,46 @@
       <ng-container *ngTemplateOutlet="aviso" />
       @if (sucessoCadastro()) { <p class="notice" role="status">{{ sucessoCadastro() }}</p> }
       @if (local(); as dados) {
-        @if (personalizado()) {
-          <section class="compatibilidade" aria-labelledby="titulo-compatibilidade">
-            <h3 id="titulo-compatibilidade">Compatibilidade com seu perfil</h3>
-            @let recomendado = recomendacoes()?.get(dados.id);
-            <p class="indice" role="status">
-              @if (recomendado) {
-                @if (indiceEstimado(recomendado); as indice) {
-                  <strong>{{ indice }}</strong> Compatibilidade estimada
-                } @else {
-                  Dados sensoriais insuficientes.
-                }
-              } @else if (carregando()) {
-                Atualizando compatibilidade…
-              } @else if (erro()) {
-                Não foi possível atualizar a compatibilidade. {{ erro() }}
-              } @else {
-                A compatibilidade deste local precisa ser consultada novamente. Refine a busca ou carregue mais resultados.
-              }
-            </p>
-            @if (recomendado) {
-              <p>Características comparáveis: {{ recomendado.caracteristicasComparaveis }} de {{ recomendado.caracteristicasNecessarias }} necessárias.</p>
-              <h4>Respostas válidas por característica</h4>
-              <dl>
-                @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
-                  <div>
-                    <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
-                    <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
-                  </div>
-                }
-              </dl>
-              <p class="compatibilidade-contexto">Estimativa baseada nas experiências da comunidade e nas sensibilidades informadas em seu perfil. As condições do ambiente podem variar.</p>
-            }
-          </section>
-        }
         @for (item of [dados]; track item.id) {
           <app-avaliacoes [localId]="item.id" [retomar]="retomarAvaliacao() === item.id"
-            (contagem)="atualizarContagem($event)" (avaliacaoAlterada)="atualizarRecomendacoes()" />
+            (contagem)="atualizarContagem($event)" (avaliacaoAlterada)="atualizarRecomendacoes()">
+            <ng-container compatibilidade-local>
+              @if (personalizado()) {
+                <section class="compatibilidade" aria-labelledby="titulo-compatibilidade">
+                  <h3 id="titulo-compatibilidade">Compatibilidade com seu perfil</h3>
+                  @let recomendado = recomendacoes()?.get(dados.id);
+                  <p class="indice" role="status">
+                    @if (recomendado) {
+                      @if (indiceEstimado(recomendado); as indice) {
+                        <strong>{{ indice }}</strong> Compatibilidade estimada
+                      } @else {
+                        Dados sensoriais insuficientes.
+                      }
+                    } @else if (carregando()) {
+                      Atualizando compatibilidade…
+                    } @else if (erro()) {
+                      Não foi possível atualizar a compatibilidade. {{ erro() }}
+                    } @else {
+                      A compatibilidade deste local precisa ser consultada novamente. Refine a busca ou carregue mais resultados.
+                    }
+                  </p>
+                  @if (recomendado) {
+                    <p>Características comparáveis: {{ recomendado.caracteristicasComparaveis }} de {{ recomendado.caracteristicasNecessarias }} necessárias.</p>
+                    <h4>Respostas válidas por característica</h4>
+                    <dl>
+                      @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
+                        <div>
+                          <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
+                          <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
+                        </div>
+                      }
+                    </dl>
+                    <p class="compatibilidade-contexto">Estimativa baseada nas experiências da comunidade e nas sensibilidades informadas em seu perfil. As condições do ambiente podem variar.</p>
+                  }
+                </section>
+              }
+            </ng-container>
+          </app-avaliacoes>
         }
       } @else if (erroDetalhe()) {
         <p class="error-notice" role="alert">{{ erroDetalhe() }}</p>

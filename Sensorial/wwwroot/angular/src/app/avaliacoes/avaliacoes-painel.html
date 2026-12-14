@@ -1,97 +1,114 @@
-<section class="bloco" aria-labelledby="titulo-perfil-sensorial">
-  <h3 id="titulo-perfil-sensorial">Perfil sensorial</h3>
-  @if (carregandoPerfil()) {
-    <p class="estado" role="status">Carregando perfil sensorial…</p>
-  } @else if (erroPerfil()) {
-    <p class="error-notice" role="alert">{{ erroPerfil() }}</p>
-    <button class="secondary" type="button" (click)="atualizarPerfil()">Tentar carregar o perfil</button>
-  } @else if (perfil(); as dados) {
-    <app-perfil-sensorial [perfil]="dados" />
-  }
-</section>
-
-<section class="bloco" aria-labelledby="titulo-experiencias">
-  <h3 id="titulo-experiencias">Experiências da comunidade</h3>
-  @if (experiencias().length) {
-    <ul class="experiencias">
-      @for (item of experiencias(); track item.id) {
-        <li>
-          <p class="visita">{{ item.nomeAutor }} · Visita em <time [attr.datetime]="item.dataVisita">{{ dataDaVisita(item.dataVisita) }}</time></p>
-          @if (item.comentario) { <p class="comentario">{{ item.comentario }}</p> }
-          <ul class="indicadores" aria-label="Características informadas">
-            @for (intensidade of intensidades; track intensidade.campo) {
-              @let valor = item[intensidade.campo];
-              @if (valor !== null) {
-                <li>{{ intensidade.titulo }} · {{ valor }}/5 <span> · {{ escala[valor - 1] }}</span></li>
-              }
-            }
-            @for (frequencia of frequencias; track frequencia.campo) {
-              @if (item[frequencia.campo] !== null) {
-                <li>{{ frequencia.titulo }} · {{ item[frequencia.campo] ? 'Sim' : 'Não' }}</li>
-              }
-            }
-          </ul>
-        </li>
-      }
-    </ul>
-  }
-  @if (carregandoExperiencias()) {
-    <p class="estado" role="status">Carregando experiências…</p>
-  }
-  @if (erroExperiencias()) {
-    <p class="error-notice" role="alert">{{ erroExperiencias() }}</p>
-  }
-  @if (mais() || paginou() || erroExperiencias()) {
-    <button class="map-button map-button-plain ver-experiencias" type="button"
-      [attr.aria-disabled]="carregandoExperiencias() || (!mais() && !erroExperiencias())"
-      (click)="carregarMais()">
-      {{ carregandoExperiencias() ? 'Carregando experiências…' : erroExperiencias() ? 'Tentar carregar as experiências' : mais() ? 'Ver mais experiências' : 'Todas as experiências carregadas' }}
+<div class="abas-detalhe" role="tablist" aria-label="Informações do estabelecimento" (keydown)="navegarAbas($event)">
+  @for (aba of abas; track aba.id) {
+    <button type="button" role="tab" [id]="'aba-' + aba.id" [attr.aria-controls]="'painel-' + aba.id"
+      [attr.aria-selected]="abaAtiva() === aba.id" [tabIndex]="abaAtiva() === aba.id ? 0 : -1"
+      (click)="selecionarAba(aba.id)">
+      {{ aba.rotulo }}
     </button>
-  } @else if (!carregandoExperiencias() && !experiencias().length && perfil()?.totalAvaliacoes !== 0) {
-    <p class="estado">Ainda não há experiências publicadas para este local.</p>
   }
-</section>
+</div>
 
-<section class="bloco contribuicao" aria-labelledby="titulo-contribuicao">
-  <h3 id="titulo-contribuicao" class="sr-only">Sua avaliação</h3>
-  @if (sucesso()) { <p class="notice" role="status">{{ sucesso() }}</p> }
-  @if (erroProprio()) {
-    <div class="error-notice" id="erro-avaliacao" tabindex="-1" role="alert">
-      <p>{{ erroProprio() }}</p>
-      @if (detalhesValidacao().length) {
-        <ul>@for (mensagem of detalhesValidacao(); track $index) { <li>{{ mensagem }}</li> }</ul>
-      }
-    </div>
-  }
-  @if (sessaoExpirada()) {
-    <button type="button" class="primary" (click)="entrar()">Entrar novamente</button>
-  }
-  @if (estadoPropria() === 'carregando') {
-    <p class="estado" role="status">Carregando sua avaliação…</p>
-  } @else if (aberta()) {
-    <h4 id="titulo-formulario-avaliacao" tabindex="-1">{{ propria() ? 'Editar sua avaliação' : 'Avaliar este local' }}</h4>
-    <app-avaliacao-formulario
-      [inicial]="dadosIniciais()" [edicao]="!!propria()" [visitaOriginal]="propria()?.dataVisita" [pendente]="ocupacao() !== null || sessaoExpirada()"
-      (salvar)="salvar($event)" (cancelar)="fecharFormulario()" />
-  } @else if (confirmandoExclusao()) {
-    <div class="confirmacao">
-      <p>Excluir sua avaliação? O comentário publicado com ela também será removido.</p>
-      <div class="acoes">
-        <button class="primary" type="button" id="confirmar-exclusao" (click)="excluir()"
-          [disabled]="ocupacao() !== null || sessaoExpirada()">{{ ocupacao() === 'excluir' ? 'Excluindo…' : 'Confirmar exclusão' }}</button>
-        <button class="secondary" type="button" id="cancelar-exclusao" (click)="cancelarExclusao()" [disabled]="ocupacao() !== null">Cancelar</button>
+<div role="tabpanel" id="painel-perfil-sensorial" aria-labelledby="aba-perfil-sensorial" tabindex="0"
+  [hidden]="abaAtiva() !== 'perfil-sensorial'">
+  <ng-content select="[compatibilidade-local]" />
+  <section class="bloco" aria-labelledby="titulo-perfil-sensorial">
+    <h3 id="titulo-perfil-sensorial">Perfil sensorial</h3>
+    @if (carregandoPerfil()) {
+      <p class="estado" role="status">Carregando perfil sensorial…</p>
+    } @else if (erroPerfil()) {
+      <p class="error-notice" role="alert">{{ erroPerfil() }}</p>
+      <button class="secondary" type="button" (click)="atualizarPerfil()">Tentar carregar o perfil</button>
+    } @else if (perfil(); as dados) {
+      <app-perfil-sensorial [perfil]="dados" />
+    }
+  </section>
+</div>
+
+<div role="tabpanel" id="painel-experiencias" aria-labelledby="aba-experiencias" tabindex="0"
+  [hidden]="abaAtiva() !== 'experiencias'">
+  <section class="bloco" aria-labelledby="titulo-experiencias">
+    <h3 id="titulo-experiencias">Experiências da comunidade</h3>
+    @if (experiencias().length) {
+      <ul class="experiencias">
+        @for (item of experiencias(); track item.id) {
+          <li>
+            <p class="visita">{{ item.nomeAutor }} · Visita em <time [attr.datetime]="item.dataVisita">{{ dataDaVisita(item.dataVisita) }}</time></p>
+            @if (item.comentario) { <p class="comentario">{{ item.comentario }}</p> }
+            <ul class="indicadores" aria-label="Características informadas">
+              @for (intensidade of intensidades; track intensidade.campo) {
+                @let valor = item[intensidade.campo];
+                @if (valor !== null) {
+                  <li>{{ intensidade.titulo }} · {{ valor }}/5 <span> · {{ escala[valor - 1] }}</span></li>
+                }
+              }
+              @for (frequencia of frequencias; track frequencia.campo) {
+                @if (item[frequencia.campo] !== null) {
+                  <li>{{ frequencia.titulo }} · {{ item[frequencia.campo] ? 'Sim' : 'Não' }}</li>
+                }
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+    }
+    @if (carregandoExperiencias()) {
+      <p class="estado" role="status">Carregando experiências…</p>
+    }
+    @if (erroExperiencias()) {
+      <p class="error-notice" role="alert">{{ erroExperiencias() }}</p>
+    }
+    @if (mais() || paginou() || erroExperiencias()) {
+      <button class="map-button map-button-plain ver-experiencias" type="button"
+        [attr.aria-disabled]="carregandoExperiencias() || (!mais() && !erroExperiencias())"
+        (click)="carregarMais()">
+        {{ carregandoExperiencias() ? 'Carregando experiências…' : erroExperiencias() ? 'Tentar carregar as experiências' : mais() ? 'Ver mais experiências' : 'Todas as experiências carregadas' }}
+      </button>
+    } @else if (!carregandoExperiencias() && !experiencias().length && perfil()?.totalAvaliacoes !== 0) {
+      <p class="estado">Ainda não há experiências publicadas para este local.</p>
+    }
+  </section>
+
+  <section class="bloco contribuicao" aria-labelledby="titulo-contribuicao">
+    <h3 id="titulo-contribuicao" class="sr-only">Sua avaliação</h3>
+    @if (sucesso()) { <p class="notice" role="status">{{ sucesso() }}</p> }
+    @if (erroProprio()) {
+      <div class="error-notice" id="erro-avaliacao" tabindex="-1" role="alert">
+        <p>{{ erroProprio() }}</p>
+        @if (detalhesValidacao().length) {
+          <ul>@for (mensagem of detalhesValidacao(); track $index) { <li>{{ mensagem }}</li> }</ul>
+        }
       </div>
-    </div>
-  } @else if (!sessaoExpirada()) {
-    <div class="acoes">
-      <button class="primary avaliar-local" type="button" id="acao-avaliar" (click)="iniciar()">{{ estadoPropria() === 'erro' ? 'Tentar carregar sua avaliação novamente'
-        : propria() ? 'Editar minha avaliação' : 'Avaliar este local' }}</button>
-      @if (propria()) {
-        <button class="secondary" type="button" id="pedir-exclusao" (click)="pedirExclusao()">Excluir minha avaliação</button>
-      }
-    </div>
-  }
-  @if (ocupacao(); as operacao) {
-    <p class="sr-only" role="status">{{ operacao === 'excluir' ? 'Excluindo avaliação…' : 'Salvando avaliação…' }}</p>
-  }
-</section>
+    }
+    @if (sessaoExpirada()) {
+      <button type="button" class="primary" (click)="entrar()">Entrar novamente</button>
+    }
+    @if (estadoPropria() === 'carregando') {
+      <p class="estado" role="status">Carregando sua avaliação…</p>
+    } @else if (aberta()) {
+      <h4 id="titulo-formulario-avaliacao" tabindex="-1">{{ propria() ? 'Editar sua avaliação' : 'Avaliar este local' }}</h4>
+      <app-avaliacao-formulario
+        [inicial]="dadosIniciais()" [edicao]="!!propria()" [visitaOriginal]="propria()?.dataVisita" [pendente]="ocupacao() !== null || sessaoExpirada()"
+        (salvar)="salvar($event)" (cancelar)="fecharFormulario()" />
+    } @else if (confirmandoExclusao()) {
+      <div class="confirmacao">
+        <p>Excluir sua avaliação? O comentário publicado com ela também será removido.</p>
+        <div class="acoes">
+          <button class="primary" type="button" id="confirmar-exclusao" (click)="excluir()"
+            [disabled]="ocupacao() !== null || sessaoExpirada()">{{ ocupacao() === 'excluir' ? 'Excluindo…' : 'Confirmar exclusão' }}</button>
+          <button class="secondary" type="button" id="cancelar-exclusao" (click)="cancelarExclusao()" [disabled]="ocupacao() !== null">Cancelar</button>
+        </div>
+      </div>
+    } @else if (!sessaoExpirada()) {
+      <div class="acoes">
+        <button class="primary avaliar-local" type="button" id="acao-avaliar" (click)="iniciar()">{{ estadoPropria() === 'erro' ? 'Tentar carregar sua avaliação novamente'
+          : propria() ? 'Editar minha avaliação' : 'Avaliar este local' }}</button>
+        @if (propria()) {
+          <button class="secondary" type="button" id="pedir-exclusao" (click)="pedirExclusao()">Excluir minha avaliação</button>
+        }
+      </div>
+    }
+    @if (ocupacao(); as operacao) {
+      <p class="sr-only" role="status">{{ operacao === 'excluir' ? 'Excluindo avaliação…' : 'Salvando avaliação…' }}</p>
+    }
+  </section>
+</div>

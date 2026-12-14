@@ -18,6 +18,11 @@ import { PerfilSensorialPainel } from './perfil-sensorial';
 import { RascunhoAvaliacao } from './rascunho-avaliacao';
 
 type EstadoPropria = 'inicial' | 'carregando' | 'nova' | 'existente' | 'erro';
+const ABAS = [
+  { id: 'perfil-sensorial', rotulo: 'Perfil sensorial' },
+  { id: 'experiencias', rotulo: 'Experiências' },
+] as const;
+type AbaDetalhe = typeof ABAS[number]['id'];
 
 @Component({
   selector: 'app-avaliacoes',
@@ -43,6 +48,8 @@ export class AvaliacoesPainel implements OnInit {
 
   readonly localId = input.required<number>();
   readonly retomar = input(false);
+  readonly abas = ABAS;
+  readonly abaAtiva = signal<AbaDetalhe>('perfil-sensorial');
   readonly contagem = output<{ id: number; total: number }>();
   readonly avaliacaoAlterada = output<void>();
   readonly perfil = signal<PerfilSensorial | null>(null);
@@ -124,9 +131,39 @@ export class AvaliacoesPainel implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.retomar()) this.abaAtiva.set('experiencias');
     this.atualizarPerfil();
     this.carregarExperiencias(1);
     if (this.auth.token()) this.consultarPropria(this.retomar());
+  }
+
+  selecionarAba(aba: AbaDetalhe): void {
+    if (this.abaAtiva() === aba) return;
+    this.abaAtiva.set(aba);
+    requestAnimationFrame(() => {
+      const painel = this.elemento.nativeElement;
+      const abas = painel.querySelector('[role="tablist"]')?.getBoundingClientRect();
+      const conteudo = painel.querySelector<HTMLElement>('#painel-' + aba);
+      if (abas && conteudo && !conteudo.hidden && conteudo.getBoundingClientRect().top < abas.bottom)
+        conteudo.scrollIntoView({ block: 'start', inline: 'nearest' });
+    });
+  }
+
+  navegarAbas(evento: KeyboardEvent): void {
+    const abas = this.abas;
+    let destino: AbaDetalhe;
+    switch (evento.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        destino = this.abaAtiva() === abas[0].id ? abas[1].id : abas[0].id;
+        break;
+      case 'Home': destino = abas[0].id; break;
+      case 'End': destino = abas[1].id; break;
+      default: return;
+    }
+    evento.preventDefault();
+    this.selecionarAba(destino);
+    this.elemento.nativeElement.querySelector<HTMLElement>('#aba-' + destino)?.focus({ preventScroll: true });
   }
 
   atualizarPerfil(aposMutacao = false): void {

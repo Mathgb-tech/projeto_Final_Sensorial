@@ -5,13 +5,18 @@
       [attr.aria-controls]="aberto() ? 'menu-conta' : null" (click)="alternar()">
       <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#user"/></svg>
     </button>
+  } @else if (mobile()) {
+    <button id="opcoes-conta" type="button" class="map-button" aria-label="Opções da conta"
+      [attr.aria-expanded]="aberto()" [attr.aria-controls]="aberto() ? 'menu-conta' : null" (click)="alternar()">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#user"/></svg>
+    </button>
   } @else {
     <a id="entrar-mapa" class="map-button" routerLink="/login">Entrar</a>
     <a class="map-button map-button-primary" routerLink="/cadastro">Criar conta</a>
   }
   <img src="sensorial-logo-mark-mineral.svg" alt="Sensorial" class="account-mark" width="48" height="48" translate="no">
 </nav>
-@if (auth.token() && aberto()) {
+@if (aberto()) {
   <section class="account-menu" id="menu-conta" aria-labelledby="titulo-menu-conta">
     <div class="account-heading">
       <h2 id="titulo-menu-conta" tabindex="-1">Sua conta</h2>
@@ -19,7 +24,12 @@
         <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#x"/></svg>
       </button>
     </div>
-    @if (carregando()) {
+    @if (!auth.token()) {
+      <div class="account-actions">
+        <a class="map-button" routerLink="/login">Entrar</a>
+        <a class="map-button map-button-primary" routerLink="/cadastro">Criar conta</a>
+      </div>
+    } @else if (carregando()) {
       <p role="status">Carregando sua conta…</p>
     } @else if (falha()) {
       <p class="field-error" role="alert">Não foi possível consultar sua conta.</p>
@@ -42,9 +52,11 @@
         </dl>
       </section>
     }
-    <div class="account-actions">
-      <a class="map-button map-button-primary" routerLink="/meu-perfil">Meu perfil</a>
-      <button type="button" class="map-button" (click)="sair.emit()">Sair</button>
-    </div>
+    @if (auth.token()) {
+      <div class="account-actions">
+        <a class="map-button map-button-primary" routerLink="/meu-perfil">Meu perfil</a>
+        <button type="button" class="map-button" (click)="sair.emit()">Sair</button>
+      </div>
+    }
   </section>
 }

@@ -10,7 +10,7 @@ const cep = '40000000';
 const local = (id, nome, totalAvaliacoes) => ({
   id, nome, totalAvaliacoes, tipo: 'Estabelecimento', categoria: 'Alimentação',
   bairro: 'Pituba', endereco: 'Rua da Barra', cep, numero: '10', latitude: -12.975,
-  longitude: -38.47 + id / 10000,
+  longitude: id >= 10 && id <= 13 ? -38.469 + (id - 10) / 1000 : -38.47 + id / 10000,
 });
 const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M café', 2), local(13, 'N café', 0)];
 const localPaginaSeguinte = local(999, 'Página seguinte', 1);
@@ -36,7 +36,9 @@ const browser = await chromium.launch({
   args: ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce',
+    hasTouch: true, isMobile: true });
+  const cdp = await page.context().newCDPSession(page);
   const erros = [];
   page.on('pageerror', erro => erros.push(erro.message));
   const pedidos = [];
@@ -84,7 +86,7 @@ try {
     const json = (corpo, status = 200) => rota.fulfill({ status, json: corpo, headers });
     const vazio = () => rota.fulfill({ status: 204, headers });
     if (metodo === 'OPTIONS') return vazio();
-    pedidos.push({ rota: pathname, params: Object.fromEntries(searchParams), jwt: req.headers().authorization });
+    pedidos.push({ rota: pathname, metodo, params: Object.fromEntries(searchParams), jwt: req.headers().authorization });
 
     if (pathname === '/api/auth/login') {
       return json({ accessToken: jwt(conta), expiresAt: new Date(Date.now() + 600000).toISOString() });
@@ -95,6 +97,12 @@ try {
       return json(perfil);
     }
     if (pathname === '/api/usuarios/me') return json(perfil);
+    if (pathname === api + '/possiveis-duplicados' && metodo === 'POST') return json([]);
+    if (pathname === api && metodo === 'POST') {
+      const novo = { ...local(55, 'Local colaborativo', 0), ...req.postDataJSON() };
+      locais.push(novo);
+      return json(novo, 201);
+    }
     if (pathname === api) return json([...locais].reverse());
 
     if (pathname === recomendacoes) {
@@ -179,8 +187,53 @@ try {
     return pedido;
   };
   const detalhar = async id => page.locator('#resultado-' + id).click();
+  const alca = page.locator('#alca-painel');
+  const sheet = page.locator('app-mapa-sheet');
+  const esperarPosicao = posicao => page.locator(`app-mapa-sheet[data-posicao="${posicao}"]`).waitFor();
+  const moverComToque = async (delta, cancelar = false) => {
+    const caixa = await alca.boundingBox();
+    const x = Math.round(caixa.x + caixa.width / 2);
+    const y = Math.round(caixa.y + 15);
+    const evento = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await evento('touchStart', [{ x, y }]);
+    await evento('touchMove', [{ x, y: y + delta }]);
+    await evento(cancelar ? 'touchCancel' : 'touchEnd');
+  };
 
   await page.goto(origem);
+  await verificar('painel inicial móvel acessível, arraste, cancelamento e controle por teclado', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await esperarPosicao('recolhido');
+    await botao('Minha localização').waitFor();
+    await page.waitForFunction(() => window.ng.getOwningComponent(document.querySelector('.map-page')).locais().length > 0);
+    await captura('mobile-inicial-390x844');
+    assert.equal(await page.locator('#conteudo-painel').getAttribute('inert'), '');
+    await botao('Opções da conta').tap();
+    await link('Entrar').waitFor();
+    await link('Criar conta').waitFor();
+    await botao('Fechar menu da conta').tap();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'opcoes-conta');
+    const antes = pedidos.filter(pedido => pedido.rota === api).length;
+    await moverComToque(-100, true);
+    await esperarPosicao('recolhido');
+    assert.equal(await sheet.evaluate(el => el.style.getPropertyValue('--arraste')), '0px');
+    await moverComToque(-100);
+    await esperarPosicao('intermediario');
+    await page.locator('#resultado-10').waitFor();
+    const quadro = await sheet.boundingBox();
+    assert(quadro.height / 844 > .44 && quadro.height / 844 < .52);
+    await alca.press('End');
+    await esperarPosicao('expandido');
+    assert((await sheet.boundingBox()).height > quadro.height);
+    await moverComToque(100);
+    await esperarPosicao('intermediario');
+    await botao('Recolher painel').press('Enter');
+    await esperarPosicao('recolhido');
+    assert.equal(pedidos.filter(pedido => pedido.rota === api).length, antes);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await botao('Fechar resultados').click();
+  });
+
   await verificar('visitante continua na pesquisa pública sem enviar JWT', async () => {
     await modo.press('Enter');
     await aviso.filter({ hasText: 'Entre na sua conta para encontrar locais de acordo com suas sensibilidades.' }).waitFor();
@@ -216,8 +269,8 @@ try {
   });
 
   await verificar('cobertura incompleta, detalhes e larguras responsivas', async () => {
-    for (const width of [320, 390, 768, 1280, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const [width, height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[844,390],[1280,800],[1440,900]]) {
+      await page.setViewportSize({ width, height });
       const largura = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.equal(largura, width);
       const caixa = await modo.boundingBox();
@@ -225,13 +278,15 @@ try {
       const categorias = await page.locator('.category-buttons').boundingBox();
       assert(caixa.x >= 0 && caixa.x + caixa.width < width);
       assert(caixa.x + caixa.width <= categorias.x && caixa.y + caixa.height < painel.y);
+      const mobile = width <= 800 || (width <= 928 && height <= 512);
+      assert.equal(await sheet.getAttribute('data-posicao'), mobile ? 'intermediario' : null);
       if (width <= 390) {
         await botao('Outros').focus();
         await page.waitForFunction(() => document.querySelector('.category-buttons').scrollLeft > 0);
         await botao('Alimentação').focus();
         await page.waitForFunction(() => document.querySelector('.category-buttons').scrollLeft < 8);
       }
-      if (width === 390) await captura('recomendacoes-celular');
+      await captura(`resultados-${width}x${height}`);
     }
     await detalhar(12);
     await page.getByRole('heading', { name: 'Compatibilidade com seu perfil' }).waitFor();
@@ -384,7 +439,88 @@ try {
     assert.equal(await indices.count(), 0);
   });
 
-  assert.equal(pedidos.some(p => p.rota === api && p.jwt), false);
+  await verificar('fluxos móveis de pesquisa, câmera, formulários, cadastro e conta', async () => {
+    estado = 'normal';
+    await page.setViewportSize({ width: 390, height: 844 });
+    await botao('Opções da conta').tap();
+    await link('Entrar').tap();
+    await login();
+    await busca.fill('café');
+    await esperarPosicao('intermediario');
+    await page.locator('#resultado-10').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'busca-local');
+    await modo.tap();
+    await indices.first().waitFor();
+    await detalhar(10);
+    await page.getByRole('heading', { name: 'Z café', exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const sdk = window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa;
+      const painel = document.querySelector('app-mapa-sheet').getBoundingClientRect();
+      const filtros = document.querySelector('.category-strip').getBoundingClientRect();
+      const ponto = sdk.project([-38.469, -12.975]);
+      return sdk.getZoom() >= 16 && ponto.y > filtros.bottom && ponto.y < painel.top;
+    });
+    await captura('mobile-local-selecionado');
+    await botao('Fechar detalhes').click();
+    await esperarPosicao('recolhido');
+    const ponto = await page.evaluate(() => {
+      const sdk = window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa;
+      const posicao = sdk.project([-38.469, -12.975]);
+      return { x: posicao.x, y: posicao.y };
+    });
+    await page.touchscreen.tap(ponto.x, ponto.y);
+    await page.getByRole('heading', { name: 'Z café', exact: true }).waitFor();
+    await alca.press('End');
+    await esperarPosicao('expandido');
+    await captura('mobile-detalhes-expandidos');
+    await botao('Avaliar este local').click();
+    const comentario = page.locator('textarea').first();
+    await comentario.fill('Rascunho no painel móvel');
+    assert(await page.locator('#conteudo-painel').evaluate(el => el.scrollTop > 0));
+    await page.setViewportSize({ width: 390, height: 490 });
+    await comentario.scrollIntoViewIfNeeded();
+    const caixaComentario = await comentario.boundingBox();
+    assert(caixaComentario.y > 0 && caixaComentario.y < 490);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await alca.press('Home');
+    await esperarPosicao('recolhido');
+    await alca.press('End');
+    await esperarPosicao('expandido');
+    assert.equal(await comentario.inputValue(), 'Rascunho no painel móvel');
+    page.once('dialog', dialogo => dialogo.dismiss());
+    await botao('Fechar detalhes').click();
+    assert.equal(await comentario.inputValue(), 'Rascunho no painel móvel');
+    page.once('dialog', dialogo => dialogo.accept());
+    await botao('Voltar aos resultados').click();
+    await page.locator('#resultado-10').waitFor();
+    assert.equal(await busca.inputValue(), 'café');
+
+    await botao('Cadastrar novo local').tap();
+    await esperarPosicao('intermediario');
+    await botao('Usar centro do mapa').tap();
+    await page.getByText(/Posição selecionada/).waitFor();
+    await captura('mobile-cadastro-coordenadas');
+    await botao('Confirmar posição').click();
+    await esperarPosicao('expandido');
+    await page.locator('#novo-nome').fill('Local colaborativo');
+    await page.locator('#novo-tipo').selectOption('Estabelecimento');
+    await page.locator('#nova-categoria').selectOption('Alimentação');
+    await alca.press('Home');
+    await esperarPosicao('recolhido');
+    await alca.press('End');
+    assert.equal(await page.locator('#novo-nome').inputValue(), 'Local colaborativo');
+    await botao('Revisar cadastro').click();
+    await page.getByText('Localização selecionada', { exact: true }).waitFor();
+    await captura('mobile-cadastro-revisao');
+    await botao('Confirmar cadastro').click();
+    await page.getByRole('heading', { name: 'Local colaborativo', exact: true }).waitFor();
+    await botao('Sua conta').tap();
+    await botao('Sair').tap();
+    await botao('Opções da conta').tap();
+    await link('Entrar').waitFor();
+  });
+
+  assert.equal(pedidos.some(p => p.rota === api && p.metodo === 'GET' && p.jwt), false);
   assert.equal(pedidos.some(p => p.rota.includes('style.json') && p.jwt), false);
   assert.equal(pedidos.some(p => p.rota === recomendacoes && (!p.jwt || 'usuarioId' in p.params || 'ruido' in p.params)), false);
   assert.deepEqual(erros, []);

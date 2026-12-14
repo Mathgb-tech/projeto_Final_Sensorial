@@ -7,10 +7,9 @@
   --map-surface: #fcfdfb;
   --map-border: #697f75;
   --map-bottom: 2.5625rem;
-  --font-display: 'Newsreader', Georgia, serif;
   position: relative; isolation: isolate; width: 100%; height: 100dvh; overflow: hidden;
   overflow: clip; background: #dcebe8;
-  font: 1rem/1.4 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  font: 1rem/1.4 var(--font-body);
 }
 .map-stage { position: absolute; inset: 0; }
 .map-stage:focus-visible { outline-offset: -4px; }
@@ -50,6 +49,7 @@
 .results-state { font-size: .9375rem; }
 .map-limit { padding: .625rem; background: var(--panel); border-radius: .375rem; }
 .search-term { margin-top: .75rem; color: var(--mineral-deep); font-weight: 700; overflow-wrap: anywhere; }
+.busca-aplicada { display: contents; }
 .clear-search { margin-inline-start: -.375rem; }
 .local-list { margin: .375rem 0 0; list-style: none; padding: 0; border-top: 1px solid var(--divider); }
 .local-list li { border-bottom: 1px solid var(--divider); }
@@ -99,29 +99,45 @@
   }
   .map-panel-cadastro { inset-block-start: 4.5rem; max-height: calc(100% - 4.5rem - var(--map-bottom)); }
 }
-@media (max-width: 45rem) {
-  .map-page { --map-gutter: .75rem; --map-bottom: 3rem; --map-panel-top: 11.5rem; }
-  .map-panel { width: calc(100% - 2 * var(--map-gutter)); padding: 1rem; }
-  .map-panel-picking .map-panel-cadastro {
-    inset-block: auto calc(var(--map-bottom) + env(safe-area-inset-bottom));
-    max-height: min(44%, 19rem);
-  }
-}
 @media (max-height: 34rem) {
   .map-page { --map-panel-top: 9.5rem; --map-bottom: 1.75rem; }
-  .map-panel-picking .map-panel-cadastro { max-height: 48%; }
+  .map-page-picking:not(.map-page-mobile) .map-panel-cadastro { max-height: 48%; }
 }
 @media (max-width: 70rem) and (max-height: 34rem) {
   .map-page { --map-panel-top: 11rem; }
 }
-@media (max-width: 32rem) {
-  .map-page { --map-bottom: 4.5rem; }
-}
 
-@media (max-width: 45rem) {
-  .map-panel-detail-resultado {
-    --map-detail-top: max(calc(var(--map-panel-top) + 2rem), 52%);
-    inset-block-start: var(--map-detail-top);
-    max-height: calc(100% - var(--map-detail-top) - var(--map-bottom) - env(safe-area-inset-bottom));
-  }
+.map-page-mobile {
+  --map-hit: 2.75rem;
+  --map-gutter: max(.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --map-top: max(.5rem, env(safe-area-inset-top));
+  --map-search-top: var(--map-top);
+  --map-toolbar-height: calc(var(--map-top) + 6.75rem);
+  --map-sheet-base: calc(1.875rem + env(safe-area-inset-bottom));
+  --map-sheet-min: 4.5rem;
+  --map-height: var(--map-viewport, 100dvh);
+  --map-sheet-max: max(var(--map-sheet-min), calc(var(--map-height) - var(--map-toolbar-height) - var(--map-sheet-base) - .25rem));
+  --map-sheet-size: var(--map-sheet-min);
+  inset-block-start: var(--map-viewport-top, 0px);
+  block-size: var(--map-height);
 }
+.map-page-mobile.map-page-cadastro { --map-toolbar-height: calc(var(--map-top) + var(--map-hit)); }
+.map-page-mobile[data-painel='intermediario'] {
+  --map-sheet-size: clamp(var(--map-sheet-min), calc(var(--map-height) * .48), var(--map-sheet-max));
+}
+.map-page-mobile[data-painel='expandido'] { --map-sheet-size: min(calc(var(--map-height) * .87), var(--map-sheet-max)); }
+.map-page-mobile.map-page-picking {
+  --map-sheet-max: max(var(--map-sheet-min), min(calc(var(--map-height) * .43), 20rem));
+}
+.map-page-mobile .map-account { inset-block-start: calc(var(--map-top) + .1875rem); inset-inline-end: calc(var(--map-gutter) + .25rem); }
+.map-page-mobile .map-panel {
+  position: static; inline-size: 100%; max-block-size: none; overflow: visible;
+  padding: .875rem max(1rem, var(--map-gutter)) 1.25rem;
+  border: 0; border-radius: 0; background: transparent;
+}
+.map-page-mobile .map-panel h2 { font-size: clamp(1.5rem, 6vw, 1.875rem); }
+.map-page-mobile .busca-aplicada {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-block-start: .375rem;
+}
+.map-page-mobile .busca-aplicada .search-term { margin: 0; font-size: .875rem; }
+.map-page-mobile .busca-aplicada .clear-search { flex: none; margin: 0; padding-inline: .375rem; font-size: .875rem; }

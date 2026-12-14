@@ -23,3 +23,9 @@
 @media (max-width: 70rem) {
   .account-mark { width: 44px; height: 44px; }
 }
+:host-context(.map-page-mobile:not(.map-page-cadastro)) .account-mark { display: none; }
+:host-context(.map-page-mobile) .account-controls button { inline-size: var(--map-hit); block-size: var(--map-hit); }
+:host-context(.map-page-mobile) .account-menu {
+  inset-block-start: calc(var(--map-hit) + .5rem);
+  max-block-size: calc(var(--map-viewport, 100dvh) - var(--map-top) - var(--map-hit) - 1rem);
+}

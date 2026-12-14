@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
-import { afterRenderEffect, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
@@ -15,6 +15,7 @@ import { CampoPesquisa, ContagensLocais, FiltroLocais, Limites, LocalResposta,
 import { MapaCanvas } from './mapa-canvas';
 import { MapaBusca, TIPOS_PESQUISA } from './mapa-busca';
 import { MapaConta } from './mapa-conta';
+import { MapaSheet, PosicaoPainel } from './mapa-sheet';
 import { normalizarCep } from './cep';
 import { protegerRecarga } from '../forms';
 import { caracteristicas, indiceEstimado, LocalRecomendado, pendenciaRecomendacao } from './recomendacoes-dados';
@@ -39,7 +40,7 @@ type ResultadoConsulta = ResultadoLocais & { recomendacoes?: LocalRecomendado[] 
 const PAUSA_DIGITACAO = 300;
 
 @Component({
-  imports: [MapaBusca, MapaConta, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel, RouterLink, NgTemplateOutlet, KeyValuePipe],
+  imports: [MapaBusca, MapaConta, MapaCanvas, MapaSheet, CadastroLocalPainel, AvaliacoesPainel, RouterLink, NgTemplateOutlet, KeyValuePipe],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)', '(keydown.escape)': 'fecharPainelComEscape($event)' },
@@ -53,6 +54,12 @@ export class MapaPage {
   private readonly painelCadastro = viewChild(CadastroLocalPainel);
   private readonly painelDetalhe = viewChild<ElementRef<HTMLElement>>('painelDetalhe');
   private readonly buscaMapa = viewChild('buscaMapa', { read: ElementRef<HTMLElement> });
+  private readonly sheet = viewChild(MapaSheet);
+  private readonly consultaMobile = window.matchMedia('(max-width: 50rem), (max-width: 58rem) and (max-height: 32rem)');
+  readonly mobile = signal(this.consultaMobile.matches);
+  readonly posicaoPainel = signal<PosicaoPainel>('recolhido');
+  readonly alturaVisivel = signal<number | null>(null);
+  readonly deslocamentoVisivel = signal(0);
   protected readonly alvoDaLista = signal<LocalResposta | null>(null);
   private readonly avaliacoes = viewChild(AvaliacoesPainel);
   readonly salvandoAvaliacao = computed(() => !!this.avaliacoes()?.ocupacao());
@@ -90,6 +97,25 @@ export class MapaPage {
   readonly cadastrando = signal(false);
   readonly mapaDisponivel = signal(false);
   readonly sucessoCadastro = signal('');
+  readonly escolhendoPosicao = computed(() => this.cadastrando() && this.rascunho.etapa() === 1);
+  readonly tituloPainel = computed(() => this.cadastrando() ? 'Cadastrar local' :
+    this.selecionado() !== null ? this.nomeSelecionado() :
+      this.pesquisa() ? 'Resultados da pesquisa' : 'Explorar locais da região');
+  readonly resumoPainel = computed(() => {
+    if (this.cadastrando()) return this.escolhendoPosicao() ? 'Selecione a posição no mapa' : 'Continue o cadastro';
+    if (this.selecionado() !== null) {
+      const local = this.local() ?? this.alvoDaLista();
+      return [local?.categoria, local?.bairro ?? local?.endereco].filter(Boolean).join(' · ');
+    }
+    if (this.aguardandoCep()) return 'Digite os oito dígitos do CEP';
+    if (this.carregando()) return 'Carregando locais…';
+    if (this.erro()) return 'Busca indisponível. Expanda para tentar novamente.';
+    if (this.pesquisa() || this.categoria()) {
+      const total = this.locais().length;
+      return total === 1 ? '1 local carregado' : `${total} locais carregados`;
+    }
+    return 'Expanda para ver a lista';
+  });
   private readonly recemCadastrado = signal<LocalResposta | null>(null);
   private readonly sessaoRecomendacao = signal<string | null>(null);
   private readonly indices = signal(new Map<number, LocalRecomendado>());
@@ -119,18 +145,60 @@ export class MapaPage {
   });
 
   constructor() {
+    const viewport = window.visualViewport;
+    const atualizarViewport = () => {
+      this.alturaVisivel.set(viewport?.height ?? window.innerHeight);
+      this.deslocamentoVisivel.set(viewport?.offsetTop ?? 0);
+      this.mobile.set(this.consultaMobile.matches);
+    };
+    atualizarViewport();
+    this.consultaMobile.addEventListener('change', atualizarViewport);
+    viewport?.addEventListener('resize', atualizarViewport);
+    viewport?.addEventListener('scroll', atualizarViewport);
+    inject(DestroyRef).onDestroy(() => {
+      this.consultaMobile.removeEventListener('change', atualizarViewport);
+      viewport?.removeEventListener('resize', atualizarViewport);
+      viewport?.removeEventListener('scroll', atualizarViewport);
+    });
+    effect(() => {
+      if (this.cadastrando()) this.posicaoPainel.set(this.rascunho.etapa() === 1 ? 'intermediario' : 'expandido');
+    });
     effect(() => {
       const sessao = this.sessaoRecomendacao();
       const atual = this.auth.token();
       if (sessao && sessao !== atual) untracked(() => this.voltarAoPublico(atual ? null : 'sessao'));
     });
 
+    let ultimoAlvoMobile: number | null = null;
+    let ultimoEnquadramento = '';
     afterRenderEffect({
       mixedReadWrite: () => {
-        const alvo = this.alvoDaLista();
+        const mobile = this.mobile();
         const mapa = this.mapa();
-        const painel = this.painelDetalhe();
         const busca = this.buscaMapa();
+        if (mobile) {
+          const posicao = this.posicaoPainel();
+          const altura = this.alturaVisivel();
+          const id = this.selecionado();
+          const alvo = this.alvoDaLista() ?? this.locais().find(local => local.id === id) ?? this.local();
+          const painel = this.sheet()?.elemento;
+          if (id === null) {
+            ultimoAlvoMobile = null;
+            ultimoEnquadramento = '';
+          }
+          if (alvo && alvo.id === id && mapa?.pronto() && painel) {
+            const enquadramento = `${id}:${posicao}:${altura}:${alvo.latitude}:${alvo.longitude}`;
+            if (enquadramento === ultimoEnquadramento) return;
+            const ajuste = ultimoAlvoMobile === id;
+            ultimoEnquadramento = enquadramento;
+            if (untracked(() => mapa.mostrarLocal(alvo, painel, busca?.nativeElement, ajuste, true))) ultimoAlvoMobile = id;
+          }
+          return;
+        }
+        ultimoAlvoMobile = null;
+        ultimoEnquadramento = '';
+        const alvo = this.alvoDaLista();
+        const painel = this.painelDetalhe();
         if (alvo && mapa?.pronto() && painel)
           untracked(() => mapa.mostrarLocal(alvo, painel.nativeElement, busca?.nativeElement));
       },
@@ -182,7 +250,7 @@ export class MapaPage {
     ).subscribe(({ local, erro }) => {
       this.local.set(local);
       this.erroDetalhe.set(erro);
-      if (local && local.id !== this.alvoDaLista()?.id && !this.locais().some(item => item.id === local.id))
+      if (!this.mobile() && local && local.id !== this.alvoDaLista()?.id && !this.locais().some(item => item.id === local.id))
         this.mapa()?.centralizar(local.latitude, local.longitude);
     });
 
@@ -222,6 +290,7 @@ export class MapaPage {
 
   cancelarCadastro(focar = true): void {
     this.cadastrando.set(false);
+    this.posicaoPainel.set(this.listaAberta() ? 'intermediario' : 'recolhido');
     this.rascunho.limpar();
     if (this.router.parseUrl(this.router.url).queryParams['acao'] === INTENCAO_CADASTRO)
       void this.router.navigate(['/'], { replaceUrl: true });
@@ -245,11 +314,12 @@ export class MapaPage {
     this.erroDetalhe.set('');
     this.recemCadastrado.set(local);
     this.selecionado.set(local.id);
+    this.posicaoPainel.set('intermediario');
     this.local.set(local);
     this.sucessoCadastro.set(tinhaFiltros
       ? 'Local cadastrado. A busca e os filtros foram limpos para exibi-lo no mapa.'
       : 'Local cadastrado com sucesso.');
-    this.mapa()?.centralizar(local.latitude, local.longitude);
+    if (!this.mobile()) this.mapa()?.centralizar(local.latitude, local.longitude);
     this.atualizar();
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
@@ -285,6 +355,7 @@ export class MapaPage {
     const primeiro = this.locais()[0];
     if (!this.resultadosAbertos() || !primeiro) return;
     evento.preventDefault();
+    if (this.mobile() && this.posicaoPainel() === 'recolhido') this.mudarPosicaoPainel('intermediario');
     this.focar('resultado-' + primeiro.id);
   }
 
@@ -305,19 +376,23 @@ export class MapaPage {
 
   private pesquisar(pesquisa: Pesquisa | null, aoDigitar = false): boolean {
     if (!this.podeTrocarPainel()) return false;
+    if (!this.listaAberta() || this.selecionado() !== null || (!this.pesquisa() && pesquisa))
+      this.posicaoPainel.set('intermediario');
     this.pesquisa.set(pesquisa);
     this.limparDetalhe();
     this.locais.set([]);
     this.incompleto.set(false);
     this.listaAberta.set(true);
+    this.sheet()?.inicioConteudo();
     this.atualizar(1, aoDigitar);
-    if (pesquisa && !aoDigitar) this.focar('titulo-resultados');
+    if (pesquisa && !aoDigitar && !this.mobile()) this.focar('titulo-resultados');
     return true;
   }
 
   filtrar(categoria: string): void {
     if (!this.podeTrocarPainel()) return;
     this.categoria.set(this.categoria() === categoria ? '' : categoria);
+    if (this.mobile() && (!this.listaAberta() || this.selecionado() !== null)) this.mudarPosicaoPainel('intermediario');
     this.limparDetalhe();
     this.locais.set([]);
     this.incompleto.set(false);
@@ -350,9 +425,14 @@ export class MapaPage {
     this.indices.set(new Map());
     this.avisoPersonalizacao.set(aviso);
     this.reiniciarResultados();
+    if (aviso && this.mobile() && this.listaAberta() && this.posicaoPainel() === 'recolhido')
+      this.posicaoPainel.set('intermediario');
     if (aviso && !this.listaAberta() && !this.cadastrando() && this.selecionado() === null) {
       if (document.activeElement?.id === 'abrir-resultados') this.abrirLista();
-      else this.listaAberta.set(true);
+      else {
+        this.posicaoPainel.set('intermediario');
+        this.listaAberta.set(true);
+      }
     }
   }
 
@@ -369,12 +449,20 @@ export class MapaPage {
 
   abrirLista(): void {
     this.listaAberta.set(true);
+    if (this.posicaoPainel() === 'recolhido') this.posicaoPainel.set('intermediario');
     this.focar('titulo-resultados');
   }
 
   fecharLista(): void {
     this.listaAberta.set(false);
-    this.focar('abrir-resultados');
+    this.posicaoPainel.set('recolhido');
+    this.focar(this.mobile() ? 'alca-painel' : 'abrir-resultados');
+  }
+
+  mudarPosicaoPainel(posicao: PosicaoPainel): void {
+    this.posicaoPainel.set(posicao);
+    if (posicao === 'recolhido') this.sheet()?.focarAlca();
+    else if (!this.cadastrando() && this.selecionado() === null) this.listaAberta.set(true);
   }
 
   moverMapa(): void {
@@ -402,6 +490,7 @@ export class MapaPage {
   selecionar(id: number, resultado?: LocalResposta): void {
     if (this.salvandoAvaliacao()) return;
     if (this.selecionado() === id && this.local()) {
+      if (this.posicaoPainel() === 'recolhido') this.posicaoPainel.set('intermediario');
       if (resultado) this.alvoDaLista.set({ ...resultado });
       this.focar('titulo-detalhe');
       return;
@@ -409,6 +498,8 @@ export class MapaPage {
     if (!this.podeTrocarPainel()) return;
     this.retomarAvaliacao.set(null);
     this.selecionado.set(id);
+    this.posicaoPainel.set('intermediario');
+    this.sheet()?.inicioConteudo();
     this.alvoDaLista.set(resultado ?? null);
     this.carregarDetalhe();
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
@@ -440,11 +531,12 @@ export class MapaPage {
     const id = this.selecionado();
     this.limparDetalhe();
     this.listaAberta.set(voltar);
+    this.posicaoPainel.set(voltar ? 'intermediario' : 'recolhido');
     if (voltar) {
       requestAnimationFrame(() =>
         (document.getElementById('resultado-' + id) ?? document.getElementById('titulo-resultados'))?.focus());
     } else {
-      this.focar('abrir-resultados');
+      this.focar(this.mobile() ? 'alca-painel' : 'abrir-resultados');
     }
   }
 
@@ -454,10 +546,11 @@ export class MapaPage {
     else this.rascunho.limpar();
     this.limparDetalhe();
     this.listaAberta.set(false);
+    this.posicaoPainel.set('recolhido');
     this.auth.logout();
     if (this.sessaoRecomendacao()) this.voltarAoPublico(null);
     else this.avisoPersonalizacao.set(null);
-    this.focar('entrar-mapa');
+    this.focar(this.mobile() ? 'opcoes-conta' : 'entrar-mapa');
   }
 
   podeSair(destino: string): boolean {

@@ -17,7 +17,6 @@
   content: ''; position: absolute; inset-block: .5rem; inset-inline-start: -.25rem;
   border-inline-start: 1px solid var(--divider); pointer-events: none;
 }
-.type-button { background: transparent; border-color: transparent; }
 .type-menu {
   position: absolute; inset-block-start: calc(100% + .625rem); inset-inline-end: 0; width: 13rem;
   padding: .375rem; border: 1px solid var(--map-border); border-radius: .625rem; background: var(--map-surface);
@@ -54,14 +53,27 @@
   position: absolute; margin: .25rem 0 0; inset-inline-start: 50%; transform: translateX(-50%);
   width: max-content; max-width: calc(100% - 2 * var(--map-gutter)); border: 1px solid currentColor;
 }
-@media (max-width: 45rem) {
-  .search-bar input { font-size: 1rem; }
-  .category-strip { margin-top: .375rem; }
-}
+
 .search-bar > button, .search-bar .type-button { width: 3rem; height: 2.875rem; }
 .search-bar .type-button { background: transparent; border-color: transparent; }
-@media (max-width: 25rem) {
-  .search-bar { gap: .125rem; padding-inline: .25rem; }
-  .search-bar input { padding-inline: .4375rem .1875rem; }
-  .search-bar > button, .search-bar .type-button { width: 2.75rem; }
+.search-mark { display: none; }
+:host-context(.map-page-mobile) .search-bar {
+  inline-size: calc(100% - 2 * var(--map-gutter)); block-size: calc(var(--map-hit) + .375rem);
+  padding: .125rem calc(var(--map-hit) + .375rem) .125rem .375rem;
+  gap: .125rem; border-radius: 1rem;
 }
+:host-context(.map-page-mobile) .search-mark { display: block; flex: none; }
+:host-context(.map-page-mobile) .search-bar input { font-size: 1rem; padding-inline: .375rem .125rem; }
+:host-context(.map-page-mobile) .search-bar :is(button[type='submit'], .type-button, #cadastrar-local) {
+  inline-size: var(--map-hit); block-size: var(--map-hit);
+}
+:host-context(.map-page-mobile) .search-type::before { display: none; }
+:host-context(.map-page-mobile) #cadastrar-local {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + .5625rem);
+}
+:host-context(.map-page-mobile) .category-strip {
+  margin-block-start: .3125rem; padding-inline-end: calc(var(--map-gutter) + var(--map-hit) + .25rem);
+  inline-size: 100%; gap: .25rem;
+}
+:host-context(.map-page-mobile) .type-menu { inset-inline: auto 0; }
+:host-context(.map-page-mobile) .search-error { margin-block-start: 0; }

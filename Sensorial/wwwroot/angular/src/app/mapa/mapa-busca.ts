@@ -22,6 +22,7 @@ const ICONES = {
 export class MapaBusca {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly texto = input('');
+  readonly mobile = input(false);
   readonly campo = input<CampoPesquisa>('nome');
   readonly textoChange = output<HTMLInputElement>();
   readonly campoChange = output<CampoPesquisa>();

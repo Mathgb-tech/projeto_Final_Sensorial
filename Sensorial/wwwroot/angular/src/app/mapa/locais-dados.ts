@@ -33,7 +33,7 @@ export interface Limites {
 
 export type CampoPesquisa = 'nome' | 'cep' | 'bairro' | 'endereco';
 export type FiltroLocais = Partial<Record<CampoPesquisa | 'categoria' | 'tipo', string>> & Partial<Limites>;
-export type ResultadoLocais = { locais: LocalResposta[]; incompleto: boolean };
+export type ResultadoLocais<T = LocalResposta> = { locais: T[]; incompleto: boolean };
 export type PontosLocais = FeatureCollection<Point, { id: number; totalAvaliacoes: number }>;
 
 export const CATEGORIAS = ['Alimentação', 'Comércio', 'Saúde', 'Educação', 'Lazer', 'Cultura', 'Hospedagem', 'Outros'];
@@ -59,22 +59,22 @@ export function geoJson(locais: readonly LocalResposta[]): PontosLocais {
   };
 }
 
-export function unicosPorId(locais: readonly LocalResposta[]): LocalResposta[] {
-  return [...new Map(locais.map(local => [local.id, local])).values()];
+export function unicosPorId<T>(locais: readonly T[], identificar: (item: T) => number): T[] {
+  return [...new Map(locais.map(item => [identificar(item), item])).values()];
 }
 
-export function carregarPaginas(
-  carregar: (pagina: number) => Observable<LocalResposta[]>,
-): Observable<ResultadoLocais> {
+export function carregarPaginas<T>(
+  carregar: (pagina: number) => Observable<T[]>, identificar: (item: T) => number,
+): Observable<ResultadoLocais<T>> {
   return carregar(1).pipe(
     map(locais => ({ locais, pagina: 1 })),
     expand(({ locais, pagina }) => locais.length < TAMANHO_PAGINA || pagina >= MAX_PAGINAS
       ? EMPTY : carregar(pagina + 1).pipe(map(proximos => ({ locais: proximos, pagina: pagina + 1 })))),
-    reduce((resultado: ResultadoLocais, { locais, pagina }) => ({
+    reduce((resultado: ResultadoLocais<T>, { locais, pagina }) => ({
       locais: [...resultado.locais, ...locais],
       incompleto: pagina === MAX_PAGINAS && locais.length === TAMANHO_PAGINA,
     }), { locais: [], incompleto: false }),
-    map(resultado => ({ ...resultado, locais: unicosPorId(resultado.locais) })),
+    map(resultado => ({ ...resultado, locais: unicosPorId(resultado.locais, identificar) })),
   );
 }
 

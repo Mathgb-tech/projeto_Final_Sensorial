@@ -26,6 +26,7 @@ export class MapaBusca {
   readonly textoChange = output<HTMLInputElement>();
   readonly campoChange = output<CampoPesquisa>();
   readonly categoria = input('');
+  readonly personalizado = input(false);
   readonly erro = input('');
   readonly bloqueada = input(false);
   readonly resultadosAbertos = input(false);
@@ -33,6 +34,7 @@ export class MapaBusca {
   readonly buscar = output<void>();
   readonly cadastrar = output<void>();
   readonly filtrar = output<string>();
+  readonly alternarPersonalizacao = output<void>();
   readonly menuAberto = signal(false);
   readonly tipos = TIPOS_PESQUISA;
   readonly opcoes = Object.keys(TIPOS_PESQUISA) as CampoPesquisa[];

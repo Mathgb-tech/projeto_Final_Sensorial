@@ -56,11 +56,29 @@ A resposta é um array. Cada item inclui o objeto `local` com o contrato públic
 ]
 ```
 
-## Teste no Swagger e integração Angular
+## Teste no Swagger
 
 1. Em uma instância de teste, faça login em `POST /api/auth/login` e autentique o Swagger com o `accessToken`.
 2. Ative o consentimento em `PUT /api/usuarios/me/consentimento` com `{"consentimento":true}`. Em `PUT /api/usuarios/me/sensibilidades`, envie `{"ruido":5,"luzesPiscantes":5}`.
 3. Execute `GET /api/locais/recomendacoes?nome=Café&pagina=1&limite=10`. Para testar o mapa, use `GET /api/locais/recomendacoes?minLat=-13.02&maxLat=-12.93&minLng=-38.53&maxLng=-38.41`.
 4. Compare com uma segunda conta de teste ou altere a sensibilidade e repita a consulta. Ao revogar o consentimento, a próxima chamada retorna `403`. Sem autenticação, a recomendação retorna `401` e a pesquisa pública segue disponível.
 
-Em uma integração futura, marque somente esse endpoint como protegido no interceptor Angular e preserve os filtros nas trocas de página. Use o campo `local` para coordenadas e detalhes. Mostre estados e contagens do servidor e mantenha a ordem recebida. Quando o servidor retornar um código de consentimento ou ausência de sensibilidades, ofereça acesso ao perfil privado. Use a listagem pública como opção de navegação e trate `null` como dados insuficientes. O Angular não precisa enviar ou recalcular sensibilidades.
+## RF12 no mapa Angular
+
+O controle **Para mim**, ao lado das categorias, começa desligado. Ao ativá-lo, o mapa abre a lista na primeira página e conserva o tipo de busca, o termo, a categoria e a região aplicável. Uma busca com termo consulta Salvador. Sem termo, a busca usa os limites visíveis e carrega até 600 locais. O modo público continua disponível ao desligar a personalização.
+
+A lista mantém a ordem recebida da API. Um índice calculado aparece como `92,5/100` com o rótulo **Compatibilidade estimada**. Zero é um índice válido. Resultados sem índice permanecem acessíveis e indicam **Dados sensoriais insuficientes**, independentemente da indicação **Sem avaliações**. Os detalhes mostram a cobertura em quantidade de características, as respostas válidas e as características sem dados, junto ao perfil sensorial público e às experiências.
+
+O interceptor autentica apenas a operação `GET /api/locais/recomendacoes` na origem e no caminho configurados. O Angular envia os filtros e o JWT. Os índices ficam em memória durante a consulta e são removidos na troca de sessão ou ao desligar a personalização. Uma requisição obsoleta é cancelada pelo fluxo de busca. Em caso de `401`, o mapa volta à busca pública com os filtros atuais. Os códigos `consentimento_necessario` e `sensibilidades_necessarias` oferecem acesso a **Meu perfil** enquanto a busca pública continua disponível. Ao voltar do perfil, ative **Para mim** para consultar as sensibilidades atuais. Publicar, editar ou excluir uma avaliação atualiza a pesquisa personalizada e mantém o local selecionado.
+
+### Validação manual
+
+Use uma instância isolada de teste.
+
+1. Abra o mapa como visitante e pressione **Para mim**. Confira as opções de entrar ou criar conta e faça uma busca pública.
+2. Entre sem consentimento e ative **Para mim**. Siga para **Meu perfil** e autorize o uso dos dados. Repita sem sensibilidades e confira a mensagem correspondente. Informe uma sensibilidade, volte ao mapa e ative o modo.
+3. Combine uma categoria com buscas por nome, CEP, bairro e endereço. Carregue a página seguinte, quando disponível. Limpe a busca e mova o mapa para verificar a consulta regional. Confira que a legenda preserva a distinção entre locais com e sem avaliações.
+4. Abra resultados com índice e com dados insuficientes. Compare a seção privada de compatibilidade com o perfil público. Inicie uma avaliação, edite um campo, tente mudar de modo e recuse o descarte. Em seguida, publique, edite ou exclua a avaliação para conferir a atualização.
+5. Saia da conta ou expire a sessão e verifique a volta à busca pública. Entre em outra conta e ative **Para mim** para consultar o perfil atual. Repita em desktop e celular, incluindo o acesso ao controle e a rolagem de categorias por teclado.
+
+Para repetir a suíte isolada de navegador, execute na pasta Angular `MAPTILER_API_KEY=teste npm start -- --host 127.0.0.1`. Em outro terminal, com Playwright e Chromium disponíveis, execute `node tests/browser/recomendacoes.mjs`. Se o Playwright estiver instalado fora do projeto, use `PLAYWRIGHT_MODULE` com o caminho absoluto de seu módulo. `CHROMIUM_EXECUTABLE` aceita o caminho de um Chromium já instalado e `SCREENSHOT_DIR` habilita a gravação das capturas. A suíte intercepta API e MapTiler localmente.

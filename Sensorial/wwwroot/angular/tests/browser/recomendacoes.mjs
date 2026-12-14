@@ -1,0 +1,327 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const origem = 'http://127.0.0.1:4200';
+const api = '/api/locais';
+const recomendacoes = api + '/recomendacoes';
+const cep = '40000000';
+const local = (id, nome, totalAvaliacoes) => ({
+  id, nome, totalAvaliacoes, tipo: 'Estabelecimento', categoria: 'Alimentação',
+  bairro: 'Pituba', endereco: 'Rua da Barra', cep, numero: '10', latitude: -12.975,
+  longitude: -38.47 + id / 10000,
+});
+const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M café', 2), local(13, 'N café', 0)];
+const perfil = {
+  nome: 'Pessoa Teste', email: 'teste@example.com', tipoPerfil: 'NaoInformado', nivelSuporte: null,
+  consentimentoPerfilEm: '2025-06-01T00:00:00Z', sensibilidades: { ruido: 4 },
+};
+const jwt = id => 'teste.' + Buffer.from(JSON.stringify({ sub: String(id) })).toString('base64url') + '.isolado';
+const estilo = {
+  version: 8,
+  sources: { salvador: { type: 'geojson', data: JSON.parse(await readFile(
+    new URL('../../../../Data/GeoJson/salvador_bairros.geojson', import.meta.url), 'utf8',
+  )), attribution: '© MapTiler · © OpenStreetMap contributors' } },
+  layers: [
+    { id: 'mar', type: 'background', paint: { 'background-color': '#dcebe8' } },
+    { id: 'bairros', type: 'fill', source: 'salvador', paint: { 'fill-color': '#e8efe4' } },
+    { id: 'limites', type: 'line', source: 'salvador', paint: { 'line-color': '#bfcec3', 'line-width': 1 } },
+  ],
+};
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE,
+  args: ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const erros = [];
+  page.on('pageerror', erro => erros.push(erro.message));
+  const pedidos = [];
+  let conta = 1;
+  let propria = null;
+  let estado = 'normal';
+  let indice = 92.53;
+  let responderConsultaAntiga;
+  const captura = async nome => {
+    const pasta = process.env.SCREENSHOT_DIR;
+    if (!pasta) return;
+    await mkdir(pasta, { recursive: true });
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: join(pasta, nome + '.png') });
+  };
+  const recomendado = (item, valor) => {
+    const ruido = Math.min(2, item.totalAvaliacoes);
+    const luzesPiscantes = valor === null ? 0 : 1;
+    const comparaveis = Number(ruido > 0) + Number(luzesPiscantes > 0);
+    const respostasPorCaracteristica = { ruido, luzesPiscantes };
+    return {
+      local: item, compatibilidade: valor, estado: valor === null ? 'DadosInsuficientes' : 'CompatibilidadeCalculada',
+      caracteristicasNecessarias: 2, caracteristicasComparaveis: comparaveis, cobertura: comparaveis * 50,
+      caracteristicasSemDados: Object.entries(respostasPorCaracteristica)
+        .filter(([, quantidade]) => quantidade === 0).map(([chave]) => chave),
+      respostasPorCaracteristica,
+    };
+  };
+
+  await page.route('**/*', async rota => {
+    const req = rota.request();
+    const url = new URL(req.url());
+    const { pathname, searchParams } = url;
+    const metodo = req.method();
+    if (url.origin === origem) return rota.continue();
+    if (url.origin === 'https://api.maptiler.com') {
+      pedidos.push({ rota: pathname, jwt: req.headers().authorization });
+      return rota.fulfill({ json: pathname.endsWith('style.json') ? estilo : {} });
+    }
+    if (url.origin !== 'https://localhost:7201') return rota.abort();
+    const headers = {
+      'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*',
+    };
+    const json = (corpo, status = 200) => rota.fulfill({ status, json: corpo, headers });
+    const vazio = () => rota.fulfill({ status: 204, headers });
+    if (metodo === 'OPTIONS') return vazio();
+    pedidos.push({ rota: pathname, params: Object.fromEntries(searchParams), jwt: req.headers().authorization });
+
+    if (pathname === '/api/auth/login') {
+      return json({ accessToken: jwt(conta), expiresAt: new Date(Date.now() + 600000).toISOString() });
+    }
+    if (pathname === '/api/usuarios/me/sensibilidades' && metodo === 'PUT') {
+      perfil.sensibilidades = req.postDataJSON();
+      indice = 78.2;
+      return json(perfil);
+    }
+    if (pathname === '/api/usuarios/me') return json(perfil);
+    if (pathname === api) return json([...locais].reverse());
+
+    if (pathname === recomendacoes) {
+      const falhas = {
+        consentimento: [403, 'consentimento_necessario'], sensibilidades: [400, 'sensibilidades_necessarias'],
+        filtroInvalido: [400, undefined], expirada: [401, 'usuario_indisponivel'],
+      };
+      if (falhas[estado]) {
+        const [status, codigo] = falhas[estado];
+        return json({ codigo }, status);
+      }
+      if (searchParams.get('nome') === 'lenta') {
+        await new Promise(resolve => { responderConsultaAntiga = resolve; });
+        return json({ codigo: 'usuario_indisponivel' }, 401).catch(() => {});
+      }
+      if (searchParams.get('nome') === 'paginada') {
+        const primeira = Array.from({ length: 50 }, (_, i) => local(100 + i, 'Paginada ' + (50 - i), 1));
+        return searchParams.get('pagina') === '1' ? json(primeira.map(item => recomendado(item, 55)))
+          : json([recomendado(primeira[0], 55), recomendado(local(999, 'Página seguinte', 0), null)]);
+      }
+      return json(locais.map((item, i) => recomendado(item, estado === 'insuficiente' ? null : [indice, 0][i] ?? null)));
+    }
+
+    const caminho = pathname.match(/^\/api\/locais\/(\d+)(.*)$/);
+    if (!caminho) return json({}, 404);
+    const item = locais.find(({ id }) => id === Number(caminho[1]));
+    if (!item) return json({}, 404);
+    if (caminho[2] === '') return json(item);
+    if (caminho[2] === '/perfil-sensorial') {
+      const ruido = Math.min(2, item.totalAvaliacoes);
+      const luzes = item.id < 12 ? 1 : 0;
+      const media = { media: ruido ? 2 : null, quantidade: ruido };
+      const frequencia = { sim: 0, nao: luzes, quantidade: luzes, percentualSim: luzes ? 0 : null };
+      return json({ localId: item.id, totalAvaliacoes: item.totalAvaliacoes, ruido: media, iluminacao: media,
+        aglomeracao: media, odores: media, luzesPiscantes: frequencia, espacoTranquilo: frequencia });
+    }
+    if (caminho[2] === '/avaliacoes' && metodo === 'GET') return json([]);
+    if (caminho[2] === '/avaliacoes/minha' && metodo === 'GET') return propria ? json(propria) : json({}, 404);
+    if (metodo === 'DELETE') {
+      propria = null;
+      indice = 52;
+      item.totalAvaliacoes--;
+      return vazio();
+    }
+    indice = metodo === 'POST' ? 64 : 43;
+    if (metodo === 'POST') item.totalAvaliacoes++;
+    propria = { id: 32, localId: item.id, ...req.postDataJSON() };
+    return json(propria, metodo === 'POST' ? 201 : 200);
+  });
+
+  const botao = nome => page.getByRole('button', { name: nome, exact: true });
+  const link = nome => page.getByRole('link', { name: nome, exact: true });
+  const modo = botao('Para mim');
+  const busca = page.locator('#busca-local');
+  const resultados = page.locator('.local-result strong');
+  const indices = page.locator('.result-compatibilidade');
+  const verificar = async (nome, teste) => { await teste(); console.log('OK', nome); };
+  const login = async () => {
+    await page.locator('#login-email').fill('teste@example.com');
+    await page.locator('#login-password').fill('senha-teste');
+    await botao('Entrar').click();
+    await botao('Sua conta').waitFor();
+    assert.equal(await modo.getAttribute('aria-pressed'), 'false');
+  };
+  const consultar = async (rota, filtro, acao) => {
+    const pedido = page.waitForRequest(req => {
+      const url = new URL(req.url());
+      return req.method() === 'GET' && url.pathname === rota &&
+        Object.entries(filtro).every(([chave, valor]) => url.searchParams.get(chave) === valor);
+    });
+    await acao();
+    return pedido;
+  };
+  const detalhar = async id => page.locator('#resultado-' + id).click();
+
+  await page.goto(origem);
+  await verificar('visitante continua na pesquisa pública sem enviar JWT', async () => {
+    await modo.press('Enter');
+    await page.getByText('Entre na sua conta para encontrar locais de acordo com suas sensibilidades.').waitFor();
+    await link('Criar conta').last().waitFor();
+    await page.locator('#resultado-10').waitFor();
+    assert.equal(pedidos.some(pedido => pedido.rota === recomendacoes), false);
+    await link('Entrar na conta').click();
+    await login();
+  });
+
+  await verificar('região, filtros e ordenação ao alternar Para mim', async () => {
+    const pedido = await consultar(recomendacoes, { pagina: '1', limite: '200' }, () => modo.click());
+    for (const limite of ['minLat', 'maxLat', 'minLng', 'maxLng']) {
+      assert(new URL(pedido.url()).searchParams.has(limite));
+    }
+    assert.equal(pedido.headers().authorization, 'Bearer ' + jwt(1));
+    await indices.first().waitFor();
+    await botao('Alimentação').click();
+    await consultar(recomendacoes, { nome: 'café', categoria: 'Alimentação', pagina: '1', limite: '50' },
+      () => busca.fill('café'));
+    await indices.first().waitFor();
+    assert.deepEqual(await resultados.allTextContents(), ['Z café', 'A café', 'M café', 'N café']);
+    assert.deepEqual((await indices.allTextContents()).map(texto => texto.trim()), [
+      '92,5/100 Compatibilidade estimada', '0/100 Compatibilidade estimada', 'Dados sensoriais insuficientes',
+      'Dados sensoriais insuficientes',
+    ]);
+    const publico = await consultar(api, { nome: 'café', categoria: 'Alimentação', pagina: '1' }, () => modo.click());
+    assert.equal(publico.headers().authorization, undefined);
+    await indices.first().waitFor({ state: 'detached' });
+    await modo.click();
+    await indices.first().waitFor();
+    await captura('recomendacoes-desktop');
+  });
+
+  await verificar('cobertura incompleta, detalhes e larguras responsivas', async () => {
+    for (const width of [320, 390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.equal(largura, width);
+      const caixa = await modo.boundingBox();
+      const painel = await page.locator('#resultados-mapa').boundingBox();
+      const categorias = await page.locator('.category-buttons').boundingBox();
+      assert(caixa.x >= 0 && caixa.x + caixa.width < width);
+      assert(caixa.x + caixa.width <= categorias.x && caixa.y + caixa.height < painel.y);
+      if (width <= 390) {
+        await botao('Outros').focus();
+        await page.waitForFunction(() => document.querySelector('.category-buttons').scrollLeft > 0);
+        await botao('Alimentação').focus();
+        await page.waitForFunction(() => document.querySelector('.category-buttons').scrollLeft < 8);
+      }
+      if (width === 390) await captura('recomendacoes-celular');
+    }
+    await detalhar(12);
+    await page.getByRole('heading', { name: 'Compatibilidade com seu perfil' }).waitFor();
+    await page.getByText(/1 de 2 necessárias/).waitFor();
+    await page.getByText('0 · Sem dados').waitFor();
+    await page.getByRole('heading', { name: 'Perfil sensorial' }).waitFor();
+    await captura('recomendacoes-detalhe');
+    await botao('Voltar aos resultados').click();
+  });
+
+  await verificar('paginação mantém ordem e deduplica e pesquisa por CEP, bairro e endereço', async () => {
+    await busca.fill('paginada');
+    await botao('Carregar mais locais').click();
+    await page.getByText('Página seguinte', { exact: true }).waitFor();
+    assert.equal(await resultados.count(), 51);
+    assert.equal(await resultados.last().textContent(), 'Página seguinte');
+    for (const [tipo, campo, entrada, valor] of [
+      ['CEP', 'cep', '40000-000', cep], ['Bairro', 'bairro', 'Pituba', 'Pituba'],
+      ['Endereço', 'endereco', 'Rua', 'Rua'],
+    ]) {
+      await busca.fill('');
+      await page.locator('#tipo-busca').click();
+      await page.getByRole('menuitemradio', { name: tipo, exact: true }).click();
+      const req = await consultar(recomendacoes, { [campo]: valor }, () => busca.fill(entrada));
+      assert.equal(new URL(req.url()).searchParams.has('minLat'), false);
+    }
+  });
+
+  await verificar('falhas de consentimento e sensibilidades são distintas de filtros inválidos', async () => {
+    estado = 'filtroInvalido';
+    await consultar(recomendacoes, { endereco: 'outro' }, () => busca.fill('outro'));
+    await page.getByRole('alert').getByText('Confira os dados informados e tente novamente.').waitFor();
+    assert.equal(await modo.getAttribute('aria-pressed'), 'true');
+    estado = 'consentimento';
+    await botao('Tentar novamente').click();
+    await page.getByText(/Autorize o uso das suas sensibilidades/).waitFor();
+    await link('Meu perfil').waitFor();
+    assert.equal(await modo.getAttribute('aria-pressed'), 'false');
+    estado = 'sensibilidades';
+    await modo.click();
+    await page.getByText(/Informe pelo menos uma sensibilidade/).waitFor();
+    estado = 'insuficiente';
+    await modo.click();
+    await page.getByText(/Ainda faltam dados sensoriais/).waitFor();
+    assert.equal(await resultados.count(), 4);
+    estado = 'normal';
+  });
+
+  await verificar('guarda do rascunho e atualização após publicar, editar e excluir', async () => {
+    await detalhar(10);
+    await botao('Avaliar este local').click();
+    const [ruido] = await page.locator('#nivelRuido').selectOption({ label: '2 · Baixa' });
+    page.once('dialog', dialogo => dialogo.dismiss());
+    await modo.click();
+    assert.equal(await modo.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#nivelRuido').inputValue(), ruido);
+    for (const [acao, novo] of [['Publicar avaliação', '64/100'], ['Salvar alterações', '43/100'], ['Confirmar exclusão', '52/100']]) {
+      if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
+      if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
+      await botao(acao).click();
+      await page.locator('.compatibilidade').getByText(novo, { exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Z café' }).waitFor();
+    }
+  });
+
+  await verificar('atualiza pelo perfil e ignora 401 atrasado da conta anterior', async () => {
+    await botao('Sua conta').click();
+    await link('Meu perfil').click();
+    await page.locator('#perfil-ruido').selectOption({ label: '5 · Muito alta' });
+    await botao('Salvar sensibilidades').click();
+    await page.getByText('Sensibilidades atualizadas.').waitFor();
+    await link('Voltar ao mapa').click();
+    assert.equal(await modo.getAttribute('aria-pressed'), 'false');
+    await modo.click();
+    await page.getByText('78,2/100', { exact: true }).waitFor();
+    const cancelada = page.waitForEvent('requestfailed', {
+      predicate: req => new URL(req.url()).pathname === recomendacoes && new URL(req.url()).searchParams.get('nome') === 'lenta',
+    });
+    await consultar(recomendacoes, { nome: 'lenta' }, () => busca.fill('lenta'));
+    await botao('Sua conta').click();
+    await botao('Sair').click();
+    await cancelada;
+    await link('Entrar').click();
+    conta = 2;
+    await login();
+    responderConsultaAntiga?.();
+    await modo.click();
+    await page.getByText('78,2/100', { exact: true }).waitFor();
+    assert.equal(pedidos.filter(p => p.rota === recomendacoes).at(-1).jwt, 'Bearer ' + jwt(2));
+    estado = 'expirada';
+    await busca.fill('sessão expirada');
+    await page.getByText(/Sua sessão expirou/).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/');
+    assert.equal(await modo.getAttribute('aria-pressed'), 'false');
+    assert.equal(await busca.inputValue(), 'sessão expirada');
+    assert.equal(await indices.count(), 0);
+  });
+
+  assert.equal(pedidos.some(p => p.rota === api && p.jwt), false);
+  assert.equal(pedidos.some(p => p.rota.includes('style.json') && p.jwt), false);
+  assert.equal(pedidos.some(p => p.rota === recomendacoes && (!p.jwt || 'usuarioId' in p.params || 'ruido' in p.params)), false);
+  assert.deepEqual(erros, []);
+} finally {
+  await browser.close();
+}

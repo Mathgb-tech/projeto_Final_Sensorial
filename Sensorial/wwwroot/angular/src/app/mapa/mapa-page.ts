@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { afterRenderEffect, Component, computed, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
+import { afterRenderEffect, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../auth';
 import { AvaliacoesPainel } from '../avaliacoes/avaliacoes-painel';
@@ -16,19 +17,23 @@ import { MapaBusca, TIPOS_PESQUISA } from './mapa-busca';
 import { MapaConta } from './mapa-conta';
 import { normalizarCep } from './cep';
 import { protegerRecarga } from '../forms';
+import { caracteristicas, indiceEstimado, LocalRecomendado, pendenciaRecomendacao } from './recomendacoes-dados';
 
 interface Consulta {
   filtro: FiltroLocais;
   pagina: number;
   geografica: boolean;
   aoDigitar: boolean;
+  sessao: string | null;
 }
 
 type Pesquisa = { campo: CampoPesquisa; texto: string };
+type AvisoPersonalizacao = 'visitante' | 'sessao' | NonNullable<ReturnType<typeof pendenciaRecomendacao>>;
+type ResultadoConsulta = ResultadoLocais & { recomendacoes?: LocalRecomendado[] };
 const PAUSA_DIGITACAO = 300;
 
 @Component({
-  imports: [MapaBusca, MapaConta, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel],
+  imports: [MapaBusca, MapaConta, MapaCanvas, CadastroLocalPainel, AvaliacoesPainel, RouterLink, NgTemplateOutlet, KeyValuePipe],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)', '(keydown.escape)': 'fecharPainelComEscape($event)' },
@@ -80,16 +85,36 @@ export class MapaPage {
   readonly mapaDisponivel = signal(false);
   readonly sucessoCadastro = signal('');
   private readonly recemCadastrado = signal<LocalResposta | null>(null);
+  private readonly sessaoRecomendacao = signal<string | null>(null);
+  private readonly indices = signal(new Map<number, LocalRecomendado>());
+  readonly personalizado = computed(() => {
+    const sessao = this.sessaoRecomendacao();
+    return sessao !== null && sessao === this.auth.token();
+  });
+  readonly avisoPersonalizacao = signal<AvisoPersonalizacao | null>(null);
+  readonly recomendacoes = computed(() => this.personalizado() ? this.indices() : null);
+  readonly semDadosSuficientes = computed(() => {
+    const itens = this.recomendacoes();
+    return !!itens?.size && [...itens.values()].every(item => indiceEstimado(item) === null);
+  });
+  readonly rotulosSensoriais = caracteristicas;
+  readonly indiceEstimado = indiceEstimado;
 
   readonly pontosMapa = computed(() => {
     const locais = this.locais();
     const alvo = this.alvoDaLista();
-    const fixado = alvo ? this.local() ?? alvo : this.recemCadastrado();
+    const fixado = alvo ? this.local() ?? alvo : this.recemCadastrado() ?? (this.personalizado() ? this.local() : null);
     if (!fixado || fixado.id !== this.selecionado() || locais.some(local => local.id === fixado.id)) return locais;
     return [fixado, ...locais].slice(0, TAMANHO_PAGINA * MAX_PAGINAS);
   });
 
   constructor() {
+    effect(() => {
+      const sessao = this.sessaoRecomendacao();
+      const atual = this.auth.token();
+      if (sessao && sessao !== atual) untracked(() => this.voltarAoPublico(atual ? null : 'sessao'));
+    });
+
     afterRenderEffect({
       mixedReadWrite: () => {
         const alvo = this.alvoDaLista();
@@ -106,22 +131,32 @@ export class MapaPage {
         if (consulta === null) return EMPTY;
         const revisao = this.contagens.iniciarConsulta();
         return this.executar(consulta).pipe(
-          map(resultado => ({ consulta, resultado, revisao, erro: '' })),
-          catchError(erro => of({ consulta, resultado: null, revisao, erro: mensagemApi(erro, consulta.filtro.cep !== undefined) })),
+          map(resultado => ({ consulta, resultado, revisao, falha: null })),
+          catchError((falha: HttpErrorResponse) => of({ consulta, resultado: null, revisao, falha })),
         );
       }),
       takeUntilDestroyed(),
     ).subscribe(resposta => {
+      const { consulta, resultado, falha } = resposta;
+      if (consulta.sessao && consulta.sessao !== this.auth.token()) return;
       this.carregando.set(false);
-      this.erro.set(resposta.erro);
-      const resultado = resposta.resultado;
+      if (falha) {
+        const aviso = consulta.sessao ? pendenciaRecomendacao(falha.status, falha.error?.codigo) : null;
+        if (aviso) this.voltarAoPublico(aviso);
+        else this.erro.set(mensagemApi(falha, consulta.filtro.cep !== undefined));
+      }
       if (!resultado) return;
-      this.pagina = resposta.consulta.pagina;
+      this.pagina = consulta.pagina;
       const anteriores = this.pagina <= 1 ? [] : this.locais();
       const recebidos = resultado.locais.map(local => this.contagens.aplicar(local, resposta.revisao));
-      this.locais.set(unicosPorId([...anteriores, ...recebidos]));
-      this.incompleto.set(resposta.consulta.geografica && resultado.incompleto);
-      this.maisDisponivel.set(!resposta.consulta.geografica && resultado.incompleto && this.pagina < 10000);
+      this.locais.set(unicosPorId([...anteriores, ...recebidos], item => item.id));
+      if (resultado.recomendacoes) {
+        const indices = this.pagina <= 1 ? new Map<number, LocalRecomendado>() : new Map(this.indices());
+        for (const item of resultado.recomendacoes) indices.set(item.local.id, item);
+        this.indices.set(indices);
+      }
+      this.incompleto.set(consulta.geografica && resultado.incompleto);
+      this.maisDisponivel.set(!consulta.geografica && resultado.incompleto && this.pagina < 10000);
     });
 
     this.detalhes.pipe(
@@ -279,6 +314,45 @@ export class MapaPage {
     this.atualizar();
   }
 
+  alternarPersonalizacao(): void {
+    const sessao = this.auth.token();
+    if (!sessao) {
+      this.avisoPersonalizacao.set('visitante');
+      if (this.selecionado() === null) this.abrirLista();
+      else this.focar('aviso-personalizacao');
+      return;
+    }
+    if (!this.podeTrocarPainel() || !this.confirmarDescarteCadastro()) return;
+    if (this.cadastrando()) this.cancelarCadastro(false);
+    this.limparDetalhe();
+    if (this.personalizado()) {
+      this.voltarAoPublico(null);
+      return;
+    }
+    this.avisoPersonalizacao.set(null);
+    this.sessaoRecomendacao.set(sessao);
+    this.reiniciarResultados();
+    this.abrirLista();
+  }
+
+  private voltarAoPublico(aviso: AvisoPersonalizacao | null): void {
+    this.sessaoRecomendacao.set(null);
+    this.indices.set(new Map());
+    this.avisoPersonalizacao.set(aviso);
+    this.reiniciarResultados();
+  }
+
+  private reiniciarResultados(): void {
+    this.locais.set([]);
+    this.incompleto.set(false);
+    this.atualizar();
+  }
+
+  dispensarAviso(): void {
+    this.avisoPersonalizacao.set(null);
+    this.focar('personalizar-mapa');
+  }
+
   abrirLista(): void {
     this.listaAberta.set(true);
     this.focar('titulo-resultados');
@@ -291,6 +365,7 @@ export class MapaPage {
 
   moverMapa(): void {
     if (this.pesquisa()) return;
+    this.indices.set(new Map());
     this.consultas.next(null);
     this.carregando.set(true);
   }
@@ -342,6 +417,10 @@ export class MapaPage {
     this.recemCadastrado.update(local => local ? atualizar(local) : null);
   }
 
+  atualizarRecomendacoes(): void {
+    if (this.personalizado()) this.atualizar();
+  }
+
   fecharDetalhe(voltar = false): void {
     if (!this.podeTrocarPainel()) return;
     const id = this.selecionado();
@@ -362,6 +441,8 @@ export class MapaPage {
     this.limparDetalhe();
     this.listaAberta.set(false);
     this.auth.logout();
+    if (this.sessaoRecomendacao()) this.voltarAoPublico(null);
+    else this.avisoPersonalizacao.set(null);
     this.focar('entrar-mapa');
   }
 
@@ -429,7 +510,8 @@ export class MapaPage {
     const categoria = this.categoria();
     const filtro: FiltroLocais = pesquisa ? { [pesquisa.campo]: pesquisa.texto } : { ...this.limites };
     if (categoria) filtro.categoria = categoria;
-    this.consultar({ filtro, pagina, geografica: !pesquisa, aoDigitar });
+    this.consultar({ filtro, pagina, geografica: !pesquisa, aoDigitar,
+      sessao: this.personalizado() ? this.sessaoRecomendacao() : null });
   }
 
   private consultar(consulta: Consulta): void {
@@ -438,14 +520,26 @@ export class MapaPage {
     this.erro.set('');
     if (consulta.pagina <= 1) {
       this.maisDisponivel.set(false);
+      this.indices.set(new Map());
       if (!consulta.geografica) this.locais.set([]);
     }
     this.consultas.next(consulta);
   }
 
-  private executar(consulta: Consulta): Observable<ResultadoLocais> {
+  private executar(consulta: Consulta): Observable<ResultadoConsulta> {
+    const { filtro, sessao } = consulta;
+    if (sessao) {
+      const busca = () => (consulta.geografica
+        ? this.api.regiaoRecomendada(filtro, sessao)
+        : this.api.paginaRecomendada(filtro, consulta.pagina, TAMANHO_PESQUISA, sessao).pipe(
+          map(locais => ({ locais, incompleto: locais.length === TAMANHO_PESQUISA })),
+        )).pipe(map(({ locais, incompleto }) => ({
+          locais: locais.map(item => item.local), recomendacoes: locais, incompleto,
+        })));
+      return consulta.geografica || consulta.aoDigitar ? timer(PAUSA_DIGITACAO).pipe(switchMap(busca)) : busca();
+    }
     if (consulta.geografica)
-      return timer(300).pipe(switchMap(() => this.api.regiao(consulta.filtro)));
+      return timer(PAUSA_DIGITACAO).pipe(switchMap(() => this.api.regiao(filtro)));
     const buscarPagina = () => this.api.pagina(consulta.filtro, consulta.pagina, TAMANHO_PESQUISA).pipe(
       map(locais => ({ locais, incompleto: locais.length === TAMANHO_PESQUISA })),
     );

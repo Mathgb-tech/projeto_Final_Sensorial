@@ -1,0 +1,38 @@
+:host { display: block; }
+.cabecalho-sintese { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .625rem; }
+.cabecalho-sintese h3 { font-size: 1.0625rem; margin: 0; }
+.cabecalho-sintese p, .sem-avaliacoes, .sem-dados, .escala { color: var(--muted); }
+.cabecalho-sintese p, .escala { font-size: .875rem; }
+dl { display: grid; gap: .75rem; margin: 0; }
+dt, dd { min-inline-size: 0; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.intensidades { margin-block-start: .75rem; }
+.medida { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .375rem .625rem; }
+.medida dt { display: flex; align-items: center; gap: .5rem; }
+.medida dd { text-align: end; font-size: .875rem; }
+.medida strong { color: var(--mineral-deep); font-weight: 650; }
+.icone {
+  display: block; flex: none; inline-size: 1.875rem; block-size: 1.875rem;
+  padding: .375rem; border-radius: .5rem; color: var(--mineral-deep); background: var(--panel);
+}
+.barra-segmentada { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
+.barra-segmentada span, .barra-frequencia {
+  display: block; block-size: .375rem; border-radius: 1rem;
+  background: var(--divider); overflow: hidden;
+}
+.barra-segmentada i, .barra-frequencia i { display: block; block-size: 100%; background: var(--mineral); }
+.legenda-intensidade {
+  display: flex; justify-content: space-between; gap: .5rem;
+  margin-block-start: .5rem; font-size: .75rem; color: var(--muted);
+}
+.caracteristicas { border-block-start: 1px solid var(--divider); margin-block-start: .875rem; padding-block-start: .875rem; }
+.caracteristicas h4 { font-size: 1rem; margin: 0 0 .625rem; }
+.frequencia { position: relative; padding-inline-start: 2.375rem; }
+.frequencia .icone { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
+.frequencia dd { color: var(--muted); font-size: .875rem; }
+.barra-frequencia { margin-block-start: .25rem; block-size: .3125rem; }
+.escala { margin-block: .25rem .625rem; }
+.estatisticas { gap: .5rem; font-size: .875rem; }
+.estatisticas > div { border-block-start: 1px solid var(--divider); padding-block-start: .5rem; }
+.estatisticas dt { font-weight: 650; }
+.contagens { display: block; color: var(--muted); }

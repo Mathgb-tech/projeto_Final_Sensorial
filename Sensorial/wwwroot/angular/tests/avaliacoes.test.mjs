@@ -3,8 +3,16 @@ import test from 'node:test';
 import { destinoProtegido, intencaoDeAcesso, intencaoAvaliar, localDaIntencao, sujeitoJwt } from '../src/app/auth-destino.ts';
 import {
   carregarMaisAvaliacoes, dataVisitaLocal, faixaDaIntensidade, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
-  temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
+  resumoFrequencia, temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
 } from '../src/app/avaliacoes/avaliacoes-dados.ts';
+
+test('síntese de frequência distingue ausência de dados, zero, parte, maioria e todos', () => {
+  assert.equal(resumoFrequencia({ sim: 0, quantidade: 0 }), 'Sem dados');
+  assert.equal(resumoFrequencia({ sim: 0, quantidade: 3 }), 'Nenhum visitante relatou presença');
+  assert.equal(resumoFrequencia({ sim: 1, quantidade: 2 }), 'Presença relatada por parte dos visitantes');
+  assert.equal(resumoFrequencia({ sim: 2, quantidade: 3 }), 'Presença relatada pela maioria');
+  assert.equal(resumoFrequencia({ sim: 3, quantidade: 3 }), 'Presença relatada por todos');
+});
 
 const api = 'https://sensorial-api.example/api';
 const site = 'https://sensorial.example/';

@@ -141,6 +141,13 @@ try {
       const luzes = item.id < 12 ? 1 : 0;
       const media = { media: ruido ? 2 : null, quantidade: ruido };
       const frequencia = { sim: 0, nao: luzes, quantidade: luzes, percentualSim: luzes ? 0 : null };
+      if (item.id === 12) {
+        return json({ localId: item.id, totalAvaliacoes: 2,
+          ruido: { media: 3.33, quantidade: 2 }, iluminacao: { media: 1, quantidade: 2 },
+          aglomeracao: { media: 5, quantidade: 1 }, odores: { media: null, quantidade: 0 },
+          luzesPiscantes: { sim: 0, nao: 2, quantidade: 2, percentualSim: 0 },
+          espacoTranquilo: { sim: 2, nao: 0, quantidade: 2, percentualSim: 100 } });
+      }
       return json({ localId: item.id, totalAvaliacoes: item.totalAvaliacoes, ruido: media, iluminacao: media,
         aglomeracao: media, odores: media, luzesPiscantes: frequencia, espacoTranquilo: frequencia });
     }
@@ -339,8 +346,38 @@ try {
     await detalhar(12);
     await page.getByRole('heading', { name: 'Compatibilidade com seu perfil' }).waitFor();
     await page.getByText(/1 de 2 necessárias/).waitFor();
-    await page.getByText('0 · Sem dados').waitFor();
+    await atualizacao.getByText('Dados sensoriais insuficientes.').waitFor();
+    assert.equal(await page.locator('.anel-indice').count(), 0);
+    await botao('Ver detalhes da comparação').press('Enter');
+    await page.getByText('0 · Sem dados', { exact: true }).waitFor();
+    await botao('Ocultar detalhes da comparação').press('Enter');
     await page.getByRole('heading', { name: 'Perfil sensorial' }).waitFor();
+    const painelSensorial = page.locator('app-perfil-sensorial');
+    const barras = painelSensorial.locator('.barra-segmentada');
+    assert.equal(await barras.count(), 3);
+    const larguras = barra => barra.locator('i').evaluateAll(itens => itens.map(i => parseFloat(i.style.inlineSize)));
+    const ruido = await larguras(barras.nth(0));
+    assert.deepEqual(ruido.map(valor => Math.round(valor * 100) / 100), [100, 100, 100, 33, 0]);
+    assert.deepEqual(await larguras(barras.nth(1)), [100, 0, 0, 0, 0]);
+    assert.deepEqual(await larguras(barras.nth(2)), [100, 100, 100, 100, 100]);
+    await painelSensorial.getByText('Sem dados', { exact: true }).first().waitFor();
+    await painelSensorial.getByText('Nenhum visitante relatou presença').waitFor();
+    await painelSensorial.getByText('Presença relatada por todos').waitFor();
+    assert.deepEqual(await larguras(painelSensorial.locator('.barra-frequencia')), [0, 100]);
+    await page.locator('#acao-avaliar').waitFor({ state: 'attached' });
+    const antesExpandir = pedidos.filter(p => p.rota.startsWith('/api/')).length;
+    await botao('Ver dados detalhados').press('Enter');
+    await page.locator('#dados-perfil-sensorial').getByText(/3,33 de 5 · 2 respostas válidas/).waitFor();
+    await abaExperiencias.click();
+    await page.locator('#dados-perfil-sensorial').waitFor({ state: 'hidden' });
+    await abaPerfil.click();
+    await page.locator('#dados-perfil-sensorial').waitFor();
+    assert.equal(pedidos.filter(p => p.rota.startsWith('/api/')).length, antesExpandir);
+    await page.locator('#dados-perfil-sensorial .estatisticas').scrollIntoViewIfNeeded();
+    await captura('desktop-dados-expandidos');
+    await botao('Ocultar dados detalhados').press('Enter');
+    await page.locator('#dados-perfil-sensorial').waitFor({ state: 'hidden' });
+    await abaPerfil.scrollIntoViewIfNeeded();
     assert.equal(await abaPerfil.getAttribute('aria-selected'), 'true');
     assert.equal(await page.getByText('O ambiente estava tranquilo antes do almoço.').isVisible(), false);
     await captura('desktop-aba-perfil');
@@ -360,6 +397,13 @@ try {
     assert.equal(pedidos.length, inicio);
     await page.getByRole('heading', { name: 'M café', exact: true }).waitFor();
     assert.equal(await busca.inputValue(), 'café');
+    await botao('Voltar aos resultados').click();
+    await detalhar(11);
+    await atualizacao.getByText('0/100', { exact: true }).waitFor();
+    assert.equal(await page.locator('.anel-valor').getAttribute('stroke-dasharray'), '0 100');
+    await botao('Voltar aos resultados').click();
+    await detalhar(13);
+    await page.getByText('Este local ainda não possui avaliações sensoriais.').waitFor();
     await botao('Voltar aos resultados').click();
   });
 
@@ -559,6 +603,16 @@ try {
     await alca.press('End');
     await esperarPosicao('expandido');
     await captura('mobile-aba-perfil');
+    await page.locator('#conteudo-painel').evaluate(painel => {
+      const resumo = painel.querySelector('.cabecalho-sintese').getBoundingClientRect();
+      const abas = painel.querySelector('[role="tablist"]').getBoundingClientRect();
+      painel.scrollTop += resumo.top - abas.bottom - 8;
+    });
+    await captura('mobile-sintese-recolhida');
+    await botao('Ver dados detalhados').click();
+    await page.locator('#dados-perfil-sensorial .estatisticas').scrollIntoViewIfNeeded();
+    await captura('mobile-dados-expandidos');
+    await botao('Ocultar dados detalhados').click();
     await abaExperiencias.tap();
     await page.getByText('O ambiente estava tranquilo antes do almoço.').waitFor();
     await esperarPosicao('expandido');

@@ -12,7 +12,7 @@
   [hidden]="abaAtiva() !== 'perfil-sensorial'">
   <ng-content select="[compatibilidade-local]" />
   <section class="bloco" aria-labelledby="titulo-perfil-sensorial">
-    <h3 id="titulo-perfil-sensorial">Perfil sensorial</h3>
+    <h3 id="titulo-perfil-sensorial" class="sr-only">Perfil sensorial</h3>
     @if (carregandoPerfil()) {
       <p class="estado" role="status">Carregando perfil sensorial…</p>
     } @else if (erroPerfil()) {

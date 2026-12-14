@@ -84,10 +84,20 @@
                 <section class="compatibilidade" aria-labelledby="titulo-compatibilidade">
                   <h3 id="titulo-compatibilidade">Compatibilidade com seu perfil</h3>
                   @let recomendado = recomendacoes()?.get(dados.id);
-                  <p class="indice" role="status">
+                  <div class="indice" role="status">
                     @if (recomendado) {
                       @if (indiceEstimado(recomendado); as indice) {
-                        <strong>{{ indice }}</strong> Compatibilidade estimada
+                        <div class="indice-estimado">
+                          <span class="anel-indice">
+                            <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                              <circle cx="50" cy="50" r="45" />
+                              <circle class="anel-valor" cx="50" cy="50" r="45" pathLength="100"
+                                [attr.stroke-dasharray]="recomendado.compatibilidade + ' 100'" />
+                            </svg>
+                            <strong>{{ indice }}</strong>
+                          </span>
+                          <span>Índice estimado</span>
+                        </div>
                       } @else {
                         Dados sensoriais insuficientes.
                       }
@@ -98,19 +108,22 @@
                     } @else {
                       A compatibilidade deste local precisa ser consultada novamente. Refine a busca ou carregue mais resultados.
                     }
-                  </p>
+                  </div>
                   @if (recomendado) {
                     <p>Características comparáveis: {{ recomendado.caracteristicasComparaveis }} de {{ recomendado.caracteristicasNecessarias }} necessárias.</p>
-                    <h4>Respostas válidas por característica</h4>
-                    <dl>
-                      @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
-                        <div>
-                          <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
-                          <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
-                        </div>
-                      }
-                    </dl>
-                    <p class="compatibilidade-contexto">Estimativa baseada nas experiências da comunidade e nas sensibilidades informadas em seu perfil. As condições do ambiente podem variar.</p>
+                    <p class="compatibilidade-contexto">Estimativa baseada nos relatos da comunidade e nas suas sensibilidades. As condições do ambiente podem variar.</p>
+                    <app-dados-detalhados painelId="dados-comparacao-sensorial" mostrar="Ver detalhes da comparação"
+                      ocultar="Ocultar detalhes da comparação">
+                      <h4>Respostas válidas por característica</h4>
+                      <dl>
+                        @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
+                          <div>
+                            <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
+                            <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
+                          </div>
+                        }
+                      </dl>
+                    </app-dados-detalhados>
                   }
                 </section>
               }

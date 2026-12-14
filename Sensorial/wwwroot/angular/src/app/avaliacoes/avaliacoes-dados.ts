@@ -130,3 +130,10 @@ export function textoFrequencia(frequencia: FrequenciaSensorial): string {
   if (sim === 0) return `Nenhuma presença relatada (0%) em ${base}.`;
   return `${sim} de ${base} ${sim === 1 ? 'indicou' : 'indicaram'} presença (${decimal.format(percentualSim)}%).`;
 }
+
+export function resumoFrequencia({ sim, quantidade }: FrequenciaSensorial): string {
+  if (!quantidade) return 'Sem dados';
+  if (sim === 0) return 'Nenhum visitante relatou presença';
+  if (sim === quantidade) return 'Presença relatada por todos';
+  return sim * 2 > quantidade ? 'Presença relatada pela maioria' : 'Presença relatada por parte dos visitantes';
+}

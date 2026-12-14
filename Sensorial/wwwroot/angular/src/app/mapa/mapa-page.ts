@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, Observable, of, Subject, switchMap, timer } from 'rxjs';
 import { AuthService } from '../auth';
 import { AvaliacoesPainel } from '../avaliacoes/avaliacoes-painel';
+import { DadosDetalhados } from '../avaliacoes/dados-detalhados';
 import { intencaoDeAcesso, INTENCAO_CADASTRO, localDaIntencao } from '../auth-destino';
 import { CadastroLocalPainel } from './cadastro-local';
 import { RascunhoLocal } from './rascunho-local';
@@ -40,7 +41,8 @@ type ResultadoConsulta = ResultadoLocais & { recomendacoes?: LocalRecomendado[] 
 const PAUSA_DIGITACAO = 300;
 
 @Component({
-  imports: [MapaBusca, MapaConta, MapaCanvas, MapaSheet, CadastroLocalPainel, AvaliacoesPainel, RouterLink, NgTemplateOutlet, KeyValuePipe],
+  imports: [MapaBusca, MapaConta, MapaCanvas, MapaSheet, CadastroLocalPainel, AvaliacoesPainel, DadosDetalhados,
+    RouterLink, NgTemplateOutlet, KeyValuePipe],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)', '(keydown.escape)': 'fecharPainelComEscape($event)' },

@@ -1,0 +1,83 @@
+@let dados = perfil();
+@if (dados.totalAvaliacoes === 0) {
+  <p class="sem-avaliacoes">Este local ainda não possui avaliações sensoriais.</p>
+} @else {
+  <div class="cabecalho-sintese">
+    <h3>Como é o ambiente?</h3>
+    <p>{{ dados.totalAvaliacoes }} {{ dados.totalAvaliacoes === 1 ? 'avaliação' : 'avaliações' }}</p>
+  </div>
+  <p class="sr-only">Escala de intensidade de 1 a 5</p>
+  <dl class="intensidades">
+    @for (item of intensidades; track item.perfil) {
+      @let medida = dados[item.perfil];
+      <div class="medida">
+        <dt>
+          <svg class="icone" aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + item.perfil"/></svg>
+          {{ item.titulo }}
+        </dt>
+        <dd>
+          @if (medida.media !== null) {
+            <strong>{{ faixaDaIntensidade(medida.media) }}</strong>
+            <span class="sr-only">Média {{ textoMedia(medida.media) }}. {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}.</span>
+          } @else {
+            <span class="sem-dados">Sem dados</span>
+            <span class="sr-only">Nenhuma resposta válida.</span>
+          }
+        </dd>
+        @if (medida.media !== null) {
+          <dd class="barra-segmentada" aria-hidden="true">
+            @for (segmento of segmentos; track segmento) {
+              <span><i [style.inline-size.%]="preenchimento(medida.media, segmento)"></i></span>
+            }
+          </dd>
+        }
+      </div>
+    }
+  </dl>
+  <p class="legenda-intensidade" aria-hidden="true"><span>Menor intensidade</span><span>Maior intensidade</span></p>
+
+  <section class="caracteristicas" aria-labelledby="titulo-caracteristicas-ambiente">
+    <h4 id="titulo-caracteristicas-ambiente">Características do ambiente</h4>
+    <dl>
+      @for (item of frequencias; track item.campo) {
+        @let medida = dados[item.campo];
+        <div class="frequencia">
+          <dt>
+            <svg class="icone" aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + item.campo"/></svg>
+            {{ item.titulo }}
+          </dt>
+          <dd>
+            <span>{{ resumoFrequencia(medida) }}</span>
+            @if (medida.percentualSim !== null) {
+              <span class="sr-only">{{ textoFrequencia(medida) }}</span>
+              <span class="barra-frequencia" aria-hidden="true"><i [style.inline-size.%]="medida.percentualSim"></i></span>
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  <app-dados-detalhados painelId="dados-perfil-sensorial">
+    <p class="escala">Escala de intensidade de 1 a 5</p>
+    <dl class="estatisticas">
+      @for (item of intensidades; track item.perfil) {
+        @let medida = dados[item.perfil];
+        <div>
+          <dt>{{ item.titulo }}</dt>
+          <dd>{{ textoMedia(medida.media) }} · {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}</dd>
+        </div>
+      }
+      @for (item of frequencias; track item.campo) {
+        @let medida = dados[item.campo];
+        <div>
+          <dt>{{ item.titulo }}</dt>
+          <dd>
+            {{ textoFrequencia(medida) }}
+            <span class="contagens">{{ medida.sim }} sim · {{ medida.nao }} não · {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}</span>
+          </dd>
+        </div>
+      }
+    </dl>
+  </app-dados-detalhados>
+}

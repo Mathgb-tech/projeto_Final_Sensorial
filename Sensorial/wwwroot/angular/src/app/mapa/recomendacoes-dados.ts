@@ -16,7 +16,7 @@ export const caracteristicas = new Map([
   ['odores', 'Odores'], ['luzesPiscantes', 'Luzes piscantes'],
 ]);
 
-const formatoIndice = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const formatoIndice = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 export function indiceEstimado(item: LocalRecomendado): string | null {
   return item.estado === 'CompatibilidadeCalculada' && item.compatibilidade !== null

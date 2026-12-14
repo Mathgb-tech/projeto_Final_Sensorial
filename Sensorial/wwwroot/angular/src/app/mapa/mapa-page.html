@@ -2,6 +2,7 @@
   [class.map-page-picking]="cadastrando() && rascunho.etapa() === 1">
   <h1 class="sr-only">Mapa de Salvador · Sensorial</h1>
   <p class="sr-only" role="status">{{ personalizado() ? 'Ordenados pelo seu perfil sensorial.' : 'Busca pública.' }}</p>
+  <p class="sr-only" role="status">{{ mensagemPersonalizacao() }}</p>
 
   @if (!cadastrando()) {
     <app-mapa-busca #buscaMapa class="map-search" [texto]="texto()" (textoChange)="editarBusca($event)"
@@ -66,25 +67,38 @@
       <ng-container *ngTemplateOutlet="aviso" />
       @if (sucessoCadastro()) { <p class="notice" role="status">{{ sucessoCadastro() }}</p> }
       @if (local(); as dados) {
-        @if (recomendacoes()?.get(dados.id); as recomendado) {
+        @if (personalizado()) {
           <section class="compatibilidade" aria-labelledby="titulo-compatibilidade">
             <h3 id="titulo-compatibilidade">Compatibilidade com seu perfil</h3>
-            @if (indiceEstimado(recomendado); as indice) {
-              <p class="indice"><strong>{{ indice }}</strong> Compatibilidade estimada</p>
-            } @else {
-              <p>Dados sensoriais insuficientes.</p>
-            }
-            <p>Características comparáveis: {{ recomendado.caracteristicasComparaveis }} de {{ recomendado.caracteristicasNecessarias }} necessárias.</p>
-            <h4>Respostas válidas por característica</h4>
-            <dl>
-              @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
-                <div>
-                  <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
-                  <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
-                </div>
+            @let recomendado = recomendacoes()?.get(dados.id);
+            <p class="indice" role="status">
+              @if (recomendado) {
+                @if (indiceEstimado(recomendado); as indice) {
+                  <strong>{{ indice }}</strong> Compatibilidade estimada
+                } @else {
+                  Dados sensoriais insuficientes.
+                }
+              } @else if (carregando()) {
+                Atualizando compatibilidade…
+              } @else if (erro()) {
+                Não foi possível atualizar a compatibilidade. {{ erro() }}
+              } @else {
+                A compatibilidade deste local precisa ser consultada novamente. Refine a busca ou carregue mais resultados.
               }
-            </dl>
-            <p class="compatibilidade-contexto">Estimativa baseada nas experiências da comunidade e nas sensibilidades informadas em seu perfil. As condições do ambiente podem variar.</p>
+            </p>
+            @if (recomendado) {
+              <p>Características comparáveis: {{ recomendado.caracteristicasComparaveis }} de {{ recomendado.caracteristicasNecessarias }} necessárias.</p>
+              <h4>Respostas válidas por característica</h4>
+              <dl>
+                @for (item of recomendado.respostasPorCaracteristica | keyvalue; track item.key) {
+                  <div>
+                    <dt>{{ rotulosSensoriais.get(item.key) ?? item.key }}</dt>
+                    <dd>{{ item.value }}{{ recomendado.caracteristicasSemDados.includes(item.key) ? ' · Sem dados' : '' }}</dd>
+                  </div>
+                }
+              </dl>
+              <p class="compatibilidade-contexto">Estimativa baseada nas experiências da comunidade e nas sensibilidades informadas em seu perfil. As condições do ambiente podem variar.</p>
+            }
           </section>
         }
         @for (item of [dados]; track item.id) {
@@ -127,7 +141,7 @@
       @if (aguardandoCep()) {
         <p class="results-state" role="status">Digite os oito dígitos do CEP para buscar.</p>
       } @else if (carregando()) {
-        <p class="results-state" role="status">Carregando locais…</p>
+        <p class="results-state" role="status">{{ personalizado() ? 'Atualizando compatibilidade…' : 'Carregando locais…' }}</p>
       } @else if (erro()) {
         <p class="error-notice" role="alert">{{ erro() }}</p>
         <button class="map-button" type="button" (click)="tentarNovamente()">Tentar novamente</button>
@@ -181,14 +195,7 @@
 <ng-template #aviso>
   @if (avisoPersonalizacao(); as estado) {
     <div class="aviso-personalizacao">
-      <p id="aviso-personalizacao" tabindex="-1" role="status">
-        @switch (estado) {
-          @case ('visitante') { Entre na sua conta para encontrar locais de acordo com suas sensibilidades. }
-          @case ('sessao') { Sua sessão expirou. Entre novamente para usar a personalização. }
-          @case ('consentimento') { Autorize o uso das suas sensibilidades em Meu perfil para personalizar os resultados. }
-          @case ('sensibilidades') { Informe pelo menos uma sensibilidade em Meu perfil para personalizar os resultados. }
-        }
-      </p>
+      <p id="aviso-personalizacao" tabindex="-1">{{ mensagemPersonalizacao() }}</p>
       <div class="acoes-personalizacao">
         @if (estado === 'visitante' || estado === 'sessao') {
           <a class="map-button" routerLink="/login">Entrar na conta</a>

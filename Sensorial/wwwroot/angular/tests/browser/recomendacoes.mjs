@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
-const origem = 'http://127.0.0.1:4200';
+const origem = process.env.SENSORIAL_TEST_ORIGIN ?? 'http://127.0.0.1:4200';
 const api = '/api/locais';
 const recomendacoes = api + '/recomendacoes';
 const cep = '40000000';
@@ -13,6 +13,7 @@ const local = (id, nome, totalAvaliacoes) => ({
   longitude: -38.47 + id / 10000,
 });
 const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M café', 2), local(13, 'N café', 0)];
+const localPaginaSeguinte = local(999, 'Página seguinte', 1);
 const perfil = {
   nome: 'Pessoa Teste', email: 'teste@example.com', tipoPerfil: 'NaoInformado', nivelSuporte: null,
   consentimentoPerfilEm: '2025-06-01T00:00:00Z', sensibilidades: { ruido: 4 },
@@ -44,6 +45,7 @@ try {
   let estado = 'normal';
   let indice = 92.53;
   let responderConsultaAntiga;
+  let segurarRecomendacao;
   const captura = async nome => {
     const pasta = process.env.SCREENSHOT_DIR;
     if (!pasta) return;
@@ -96,9 +98,12 @@ try {
     if (pathname === api) return json([...locais].reverse());
 
     if (pathname === recomendacoes) {
+      const pendente = segurarRecomendacao;
+      segurarRecomendacao = undefined;
+      if (pendente) await pendente;
       const falhas = {
         consentimento: [403, 'consentimento_necessario'], sensibilidades: [400, 'sensibilidades_necessarias'],
-        filtroInvalido: [400, undefined], expirada: [401, 'usuario_indisponivel'],
+        filtroInvalido: [400, undefined], expirada: [401, 'usuario_indisponivel'], falha: [503, undefined],
       };
       if (falhas[estado]) {
         const [status, codigo] = falhas[estado];
@@ -111,14 +116,14 @@ try {
       if (searchParams.get('nome') === 'paginada') {
         const primeira = Array.from({ length: 50 }, (_, i) => local(100 + i, 'Paginada ' + (50 - i), 1));
         return searchParams.get('pagina') === '1' ? json(primeira.map(item => recomendado(item, 55)))
-          : json([recomendado(primeira[0], 55), recomendado(local(999, 'Página seguinte', 0), null)]);
+          : json([recomendado(primeira[0], 55), recomendado(localPaginaSeguinte, 99.98)]);
       }
       return json(locais.map((item, i) => recomendado(item, estado === 'insuficiente' ? null : [indice, 0][i] ?? null)));
     }
 
     const caminho = pathname.match(/^\/api\/locais\/(\d+)(.*)$/);
     if (!caminho) return json({}, 404);
-    const item = locais.find(({ id }) => id === Number(caminho[1]));
+    const item = [...locais, localPaginaSeguinte].find(({ id }) => id === Number(caminho[1]));
     if (!item) return json({}, 404);
     if (caminho[2] === '') return json(item);
     if (caminho[2] === '/perfil-sensorial') {
@@ -149,6 +154,13 @@ try {
   const busca = page.locator('#busca-local');
   const resultados = page.locator('.local-result strong');
   const indices = page.locator('.result-compatibilidade');
+  const aviso = page.locator('#aviso-personalizacao');
+  const atualizacao = page.locator('.compatibilidade').getByRole('status');
+  const atrasarRecomendacao = () => {
+    let responder;
+    segurarRecomendacao = new Promise(resolve => { responder = resolve; });
+    return () => responder();
+  };
   const verificar = async (nome, teste) => { await teste(); console.log('OK', nome); };
   const login = async () => {
     await page.locator('#login-email').fill('teste@example.com');
@@ -171,7 +183,7 @@ try {
   await page.goto(origem);
   await verificar('visitante continua na pesquisa pública sem enviar JWT', async () => {
     await modo.press('Enter');
-    await page.getByText('Entre na sua conta para encontrar locais de acordo com suas sensibilidades.').waitFor();
+    await aviso.filter({ hasText: 'Entre na sua conta para encontrar locais de acordo com suas sensibilidades.' }).waitFor();
     await link('Criar conta').last().waitFor();
     await page.locator('#resultado-10').waitFor();
     assert.equal(pedidos.some(pedido => pedido.rota === recomendacoes), false);
@@ -192,7 +204,7 @@ try {
     await indices.first().waitFor();
     assert.deepEqual(await resultados.allTextContents(), ['Z café', 'A café', 'M café', 'N café']);
     assert.deepEqual((await indices.allTextContents()).map(texto => texto.trim()), [
-      '92,5/100 Compatibilidade estimada', '0/100 Compatibilidade estimada', 'Dados sensoriais insuficientes',
+      '92,53/100 Compatibilidade estimada', '0/100 Compatibilidade estimada', 'Dados sensoriais insuficientes',
       'Dados sensoriais insuficientes',
     ]);
     const publico = await consultar(api, { nome: 'café', categoria: 'Alimentação', pagina: '1' }, () => modo.click());
@@ -254,13 +266,19 @@ try {
     await page.getByRole('alert').getByText('Confira os dados informados e tente novamente.').waitFor();
     assert.equal(await modo.getAttribute('aria-pressed'), 'true');
     estado = 'consentimento';
-    await botao('Tentar novamente').click();
-    await page.getByText(/Autorize o uso das suas sensibilidades/).waitFor();
+    const responder = atrasarRecomendacao();
+    await consultar(recomendacoes, { endereco: 'outro' }, () => botao('Tentar novamente').click());
+    await botao('Fechar resultados').click();
+    await page.waitForFunction(() => document.activeElement.id === 'abrir-resultados');
+    responder();
+    await aviso.filter({ hasText: /Autorize o uso das suas sensibilidades/ }).waitFor();
+    await page.waitForFunction(() => document.activeElement.id === 'titulo-resultados');
+    await page.locator('main > [role="status"]').filter({ hasText: /Autorize o uso das suas sensibilidades/ }).waitFor({ state: 'attached' });
     await link('Meu perfil').waitFor();
     assert.equal(await modo.getAttribute('aria-pressed'), 'false');
     estado = 'sensibilidades';
     await modo.click();
-    await page.getByText(/Informe pelo menos uma sensibilidade/).waitFor();
+    await aviso.filter({ hasText: /Informe pelo menos uma sensibilidade/ }).waitFor();
     estado = 'insuficiente';
     await modo.click();
     await page.getByText(/Ainda faltam dados sensoriais/).waitFor();
@@ -283,6 +301,52 @@ try {
       await page.locator('.compatibilidade').getByText(novo, { exact: true }).waitFor();
       await page.getByRole('heading', { name: 'Z café' }).waitFor();
     }
+  });
+
+  await verificar('mutação na página 2 preserva detalhes e invalida o índice sem buscar outras páginas', async () => {
+    await botao('Voltar aos resultados').click();
+    await busca.fill('');
+    await page.locator('#tipo-busca').click();
+    await page.getByRole('menuitemradio', { name: 'Nome do local', exact: true }).click();
+    await busca.fill('paginada');
+    for (const acao of ['Publicar avaliação', 'Salvar alterações', 'Confirmar exclusão']) {
+      await botao('Carregar mais locais').click();
+      await detalhar(999);
+      await atualizacao.getByText('99,98/100', { exact: true }).waitFor();
+      if (acao === 'Publicar avaliação') {
+        await botao('Avaliar este local').click();
+        await page.locator('#nivelRuido').selectOption({ label: '2 · Baixa' });
+      }
+      if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
+      if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
+      const inicio = pedidos.length;
+      const responder = atrasarRecomendacao();
+      await consultar(recomendacoes, { nome: 'paginada', pagina: '1' }, () => botao(acao).click());
+      await atualizacao.filter({ hasText: 'Atualizando compatibilidade…' }).waitFor();
+      assert.equal(await atualizacao.getByText('99,98/100').count(), 0);
+      responder();
+      await atualizacao.filter({ hasText: /precisa ser consultada novamente/ }).waitFor();
+      await page.getByRole('heading', { name: 'Página seguinte', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Perfil sensorial' }).waitFor();
+      assert.deepEqual(pedidos.slice(inicio).filter(p => p.rota === recomendacoes).map(p => p.params.pagina), ['1']);
+      await botao('Voltar aos resultados').click();
+    }
+  });
+
+  await verificar('movimento do mapa distingue atualização, comunicação e dados insuficientes', async () => {
+    await busca.fill('');
+    await detalhar(10);
+    await atualizacao.getByText('52/100', { exact: true }).waitFor();
+    const responder = atrasarRecomendacao();
+    estado = 'falha';
+    await consultar(recomendacoes, { pagina: '1', limite: '200' }, () => botao('Aproximar mapa').click());
+    await atualizacao.filter({ hasText: 'Atualizando compatibilidade…' }).waitFor();
+    responder();
+    await atualizacao.filter({ hasText: /Não foi possível atualizar a compatibilidade/ }).waitFor();
+    estado = 'insuficiente';
+    await botao('Afastar mapa').click();
+    await atualizacao.filter({ hasText: 'Dados sensoriais insuficientes.' }).waitFor();
+    estado = 'normal';
   });
 
   await verificar('atualiza pelo perfil e ignora 401 atrasado da conta anterior', async () => {
@@ -311,7 +375,9 @@ try {
     assert.equal(pedidos.filter(p => p.rota === recomendacoes).at(-1).jwt, 'Bearer ' + jwt(2));
     estado = 'expirada';
     await busca.fill('sessão expirada');
-    await page.getByText(/Sua sessão expirou/).waitFor();
+    await aviso.filter({ hasText: /Sua sessão expirou/ }).waitFor();
+    await link('Entrar na conta').waitFor();
+    await page.locator('main > [role="status"]').filter({ hasText: /Sua sessão expirou/ }).waitFor({ state: 'attached' });
     assert.equal(new URL(page.url()).pathname, '/');
     assert.equal(await modo.getAttribute('aria-pressed'), 'false');
     assert.equal(await busca.inputValue(), 'sessão expirada');

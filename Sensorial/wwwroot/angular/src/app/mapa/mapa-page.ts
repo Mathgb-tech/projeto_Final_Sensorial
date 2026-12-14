@@ -29,6 +29,12 @@ interface Consulta {
 
 type Pesquisa = { campo: CampoPesquisa; texto: string };
 type AvisoPersonalizacao = 'visitante' | 'sessao' | NonNullable<ReturnType<typeof pendenciaRecomendacao>>;
+const AVISOS_PERSONALIZACAO: Record<AvisoPersonalizacao, string> = {
+  visitante: 'Entre na sua conta para encontrar locais de acordo com suas sensibilidades.',
+  sessao: 'Sua sessão expirou. Entre novamente para usar a personalização.',
+  consentimento: 'Autorize o uso das suas sensibilidades em Meu perfil para personalizar os resultados.',
+  sensibilidades: 'Informe pelo menos uma sensibilidade em Meu perfil para personalizar os resultados.',
+};
 type ResultadoConsulta = ResultadoLocais & { recomendacoes?: LocalRecomendado[] };
 const PAUSA_DIGITACAO = 300;
 
@@ -92,6 +98,10 @@ export class MapaPage {
     return sessao !== null && sessao === this.auth.token();
   });
   readonly avisoPersonalizacao = signal<AvisoPersonalizacao | null>(null);
+  readonly mensagemPersonalizacao = computed(() => {
+    const aviso = this.avisoPersonalizacao();
+    return aviso ? AVISOS_PERSONALIZACAO[aviso] : '';
+  });
   readonly recomendacoes = computed(() => this.personalizado() ? this.indices() : null);
   readonly semDadosSuficientes = computed(() => {
     const itens = this.recomendacoes();
@@ -340,6 +350,10 @@ export class MapaPage {
     this.indices.set(new Map());
     this.avisoPersonalizacao.set(aviso);
     this.reiniciarResultados();
+    if (aviso && !this.listaAberta() && !this.cadastrando() && this.selecionado() === null) {
+      if (document.activeElement?.id === 'abrir-resultados') this.abrirLista();
+      else this.listaAberta.set(true);
+    }
   }
 
   private reiniciarResultados(): void {

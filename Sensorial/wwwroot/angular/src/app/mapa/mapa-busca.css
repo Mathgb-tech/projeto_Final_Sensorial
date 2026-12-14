@@ -60,20 +60,21 @@
 :host-context(.map-page-mobile) .search-bar {
   inline-size: calc(100% - 2 * var(--map-gutter)); block-size: calc(var(--map-hit) + .375rem);
   padding: .125rem calc(var(--map-hit) + .375rem) .125rem .375rem;
-  gap: .125rem; border-radius: 1rem;
+  gap: .125rem; border-radius: 2rem; border-color: var(--divider);
 }
 :host-context(.map-page-mobile) .search-mark { display: block; flex: none; }
 :host-context(.map-page-mobile) .search-bar input { font-size: 1rem; padding-inline: .375rem .125rem; }
-:host-context(.map-page-mobile) .search-bar :is(button[type='submit'], .type-button, #cadastrar-local) {
+:host-context(.map-page-mobile) .search-bar :is(button[type='submit'], .type-button) {
   inline-size: var(--map-hit); block-size: var(--map-hit);
 }
 :host-context(.map-page-mobile) .search-type::before { display: none; }
-:host-context(.map-page-mobile) #cadastrar-local {
-  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + .5625rem);
-}
 :host-context(.map-page-mobile) .category-strip {
-  margin-block-start: .3125rem; padding-inline-end: calc(var(--map-gutter) + var(--map-hit) + .25rem);
+  margin-block-start: .3125rem;
   inline-size: 100%; gap: .25rem;
 }
+:host-context(.map-page-mobile) .category-button {
+  border-radius: 2rem; border-color: var(--divider); padding-inline: .875rem;
+}
+:host-context(.map-page-mobile) .category-button .map-icon { display: none; }
 :host-context(.map-page-mobile) .type-menu { inset-inline: auto 0; }
 :host-context(.map-page-mobile) .search-error { margin-block-start: 0; }

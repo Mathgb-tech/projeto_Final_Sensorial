@@ -27,21 +27,26 @@
       </div>
     }
   </div>
-  <button class="map-button map-button-primary" type="submit" aria-label="Pesquisar" title="Pesquisar" [disabled]="bloqueada()">
+  <button class="map-button" [class.map-button-primary]="!mobile()" [class.map-button-plain]="mobile()"
+    type="submit" aria-label="Pesquisar" title="Pesquisar" [disabled]="bloqueada()">
     <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#search"/></svg>
   </button>
-  <button id="cadastrar-local" class="map-button map-button-tinted" type="button" aria-label="Cadastrar novo local"
-    title="Cadastrar novo local" [disabled]="bloqueada()" (click)="cadastrar.emit()">
-    <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
-  </button>
+  @if (!mobile()) {
+    <button id="cadastrar-local" class="map-button map-button-tinted" type="button" aria-label="Cadastrar novo local"
+      title="Cadastrar novo local" [disabled]="bloqueada()" (click)="cadastrar.emit()">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#plus"/></svg>
+    </button>
+  }
 </form>
 <div class="category-strip">
-  <button id="personalizar-mapa" class="map-button map-button-tinted personalizar" type="button" [attr.aria-pressed]="personalizado()"
-    aria-describedby="descricao-personalizacao" [disabled]="bloqueada()" (click)="alternarPersonalizacao.emit()">
-    <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#sliders"/></svg>
-    Para mim
-  </button>
-  <span id="descricao-personalizacao" class="sr-only">Priorizar locais compatíveis com minhas sensibilidades.</span>
+  @if (!mobile()) {
+    <button id="personalizar-mapa" class="map-button map-button-tinted personalizar" type="button" [attr.aria-pressed]="personalizado()"
+      aria-describedby="descricao-personalizacao" [disabled]="bloqueada()" (click)="alternarPersonalizacao.emit()">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#sliders"/></svg>
+      Para mim
+    </button>
+    <span id="descricao-personalizacao" class="sr-only">Priorizar locais compatíveis com minhas sensibilidades.</span>
+  }
   <div class="category-buttons" role="group" aria-label="Filtrar por categoria">
     @for (item of categorias; track item[0]) {
       <button class="map-button category-button" type="button" [attr.aria-pressed]="categoria() === item[0]"

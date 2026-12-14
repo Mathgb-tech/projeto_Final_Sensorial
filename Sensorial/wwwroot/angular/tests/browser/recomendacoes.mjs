@@ -16,7 +16,8 @@ const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M c
 const localPaginaSeguinte = local(999, 'Página seguinte', 1);
 const perfil = {
   nome: 'Pessoa Teste', email: 'teste@example.com', tipoPerfil: 'NaoInformado', nivelSuporte: null,
-  consentimentoPerfilEm: '2025-06-01T00:00:00Z', sensibilidades: { ruido: 4 },
+  consentimentoPerfilEm: '2025-06-01T00:00:00Z',
+  sensibilidades: { ruido: 4, iluminacao: 3, aglomeracao: 1, odores: 4, luzesPiscantes: 5 },
 };
 const jwt = id => 'teste.' + Buffer.from(JSON.stringify({ sub: String(id) })).toString('base64url') + '.isolado';
 const estilo = {
@@ -158,7 +159,7 @@ try {
 
   const botao = nome => page.getByRole('button', { name: nome, exact: true });
   const link = nome => page.getByRole('link', { name: nome, exact: true });
-  const modo = botao('Para mim');
+  const modo = page.locator('#personalizar-mapa');
   const busca = page.locator('#busca-local');
   const resultados = page.locator('.local-result strong');
   const indices = page.locator('.result-compatibilidade');
@@ -273,12 +274,15 @@ try {
       await page.setViewportSize({ width, height });
       const largura = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.equal(largura, width);
-      const caixa = await modo.boundingBox();
+      const mobile = width <= 800 || (width <= 928 && height <= 512);
+      await page.waitForFunction(esperado =>
+        document.querySelector('.map-page').classList.contains('map-page-mobile') === esperado, mobile);
+      const caixa = await (mobile ? busca : modo).boundingBox();
       const painel = await page.locator('#resultados-mapa').boundingBox();
       const categorias = await page.locator('.category-buttons').boundingBox();
       assert(caixa.x >= 0 && caixa.x + caixa.width < width);
-      assert(caixa.x + caixa.width <= categorias.x && caixa.y + caixa.height < painel.y);
-      const mobile = width <= 800 || (width <= 928 && height <= 512);
+      assert(caixa.y + caixa.height < painel.y);
+      if (!mobile) assert(caixa.x + caixa.width <= categorias.x);
       assert.equal(await sheet.getAttribute('data-posicao'), mobile ? 'intermediario' : null);
       if (width <= 390) {
         await botao('Outros').focus();
@@ -449,6 +453,7 @@ try {
     await esperarPosicao('intermediario');
     await page.locator('#resultado-10').waitFor();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'busca-local');
+    await botao('Ações do mapa').tap();
     await modo.tap();
     await indices.first().waitFor();
     await detalhar(10);
@@ -495,6 +500,7 @@ try {
     await page.locator('#resultado-10').waitFor();
     assert.equal(await busca.inputValue(), 'café');
 
+    await botao('Ações do mapa, Para mim ativo').tap();
     await botao('Cadastrar novo local').tap();
     await esperarPosicao('intermediario');
     await botao('Usar centro do mapa').tap();
@@ -514,6 +520,14 @@ try {
     await captura('mobile-cadastro-revisao');
     await botao('Confirmar cadastro').click();
     await page.getByRole('heading', { name: 'Local colaborativo', exact: true }).waitFor();
+    await botao('Sua conta').tap();
+    const contaMobile = page.getByRole('dialog', { name: 'Sua conta' });
+    await contaMobile.getByText('Consentimento registrado').waitFor();
+    assert.equal(await contaMobile.locator('.account-sensitivity').count(), 5);
+    await captura('mobile-conta');
+    await page.keyboard.press('Escape');
+    await contaMobile.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'abrir-conta');
     await botao('Sua conta').tap();
     await botao('Sair').tap();
     await botao('Opções da conta').tap();

@@ -48,6 +48,9 @@
   gap: .375rem;
 }
 :host-context(.map-page-mobile) .map-tools button { inline-size: var(--map-hit); block-size: var(--map-hit); }
+:host-context(.map-page-mobile:not(.map-page-cadastro):not(.map-page-curta)) .map-tools {
+  inset-block-end: calc(var(--map-sheet-base) + var(--map-sheet-size) + var(--map-hit) + 1rem);
+}
 :host-context(.map-page-mobile) .legenda {
   inset-inline: var(--map-gutter) auto;
   inset-block-end: calc(var(--map-sheet-base) + var(--map-sheet-size) + .625rem);
@@ -75,7 +78,20 @@
   clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden;
 }
 :host-context(.map-page-mobile.map-page-curta) .map-tools { display: flex; }
+:host-context(.map-page-mobile.map-page-curta:not(.map-page-cadastro)) .map-tools {
+  inset-inline-end: calc(var(--map-gutter) + var(--map-hit) + .375rem);
+}
 :host-context(.map-page-mobile.map-page-curta) .zoom-controls { display: flex; }
 :host-context(.map-page-mobile.map-page-curta) .legenda {
   inset-block-end: calc(var(--map-sheet-base) + var(--map-sheet-size) + 3.625rem);
+}
+@media (max-height: 42rem) {
+  :host-context(.map-page-mobile:not(.map-page-cadastro)[data-painel='intermediario']) .map-tools {
+    display: flex; inset-inline-end: calc(var(--map-gutter) + var(--map-hit) + .375rem);
+    inset-block-end: calc(var(--map-sheet-base) + var(--map-sheet-size) + .625rem);
+  }
+  :host-context(.map-page-mobile[data-painel='intermediario']:not(.map-page-cadastro)) .zoom-controls { display: flex; }
+  :host-context(.map-page-mobile[data-painel='intermediario']) .legenda {
+    inset-block-end: calc(var(--map-sheet-base) + var(--map-sheet-size) + 3.625rem);
+  }
 }

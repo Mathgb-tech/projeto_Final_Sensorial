@@ -34,8 +34,8 @@
           </dd>
         }
         <dd class="dado-intensidade" [id]="'dado-sensorial-' + item.perfil" [hidden]="!detalhesVisiveis()">
-          @if (medida.media !== null) { Média: {{ numeroDetalhado.format(medida.media) }}/5 · }
-          {{ medida.quantidade }} {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}
+          {{ medida.media !== null ? 'Média: ' + numeroDetalhado.format(medida.media) + '/5 · ' : '' }}{{ medida.quantidade }}
+          {{ medida.quantidade === 1 ? 'resposta válida' : 'respostas válidas' }}
         </dd>
       </div>
     }

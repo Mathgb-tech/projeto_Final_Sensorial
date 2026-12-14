@@ -12,7 +12,7 @@ const local = (id, nome, totalAvaliacoes) => ({
   bairro: 'Pituba', endereco: 'Rua da Barra', cep, numero: '10', latitude: -12.975,
   longitude: -38.47 + id / 10000,
 });
-const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M café', 0)];
+const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M café', 2), local(13, 'N café', 0)];
 const perfil = {
   nome: 'Pessoa Teste', email: 'teste@example.com', tipoPerfil: 'NaoInformado', nivelSuporte: null,
   consentimentoPerfilEm: '2025-06-01T00:00:00Z', sensibilidades: { ruido: 4 },
@@ -51,12 +51,19 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: join(pasta, nome + '.png') });
   };
-  const recomendado = (item, valor) => ({
-    local: item, compatibilidade: valor, estado: valor === null ? 'DadosInsuficientes' : 'CompatibilidadeCalculada',
-    caracteristicasNecessarias: 2, caracteristicasComparaveis: valor === null ? 1 : 2,
-    cobertura: valor === null ? 50 : 100, caracteristicasSemDados: valor === null ? ['luzesPiscantes'] : [],
-    respostasPorCaracteristica: { ruido: 2, luzesPiscantes: valor === null ? 0 : 1 },
-  });
+  const recomendado = (item, valor) => {
+    const ruido = Math.min(2, item.totalAvaliacoes);
+    const luzesPiscantes = valor === null ? 0 : 1;
+    const comparaveis = Number(ruido > 0) + Number(luzesPiscantes > 0);
+    const respostasPorCaracteristica = { ruido, luzesPiscantes };
+    return {
+      local: item, compatibilidade: valor, estado: valor === null ? 'DadosInsuficientes' : 'CompatibilidadeCalculada',
+      caracteristicasNecessarias: 2, caracteristicasComparaveis: comparaveis, cobertura: comparaveis * 50,
+      caracteristicasSemDados: Object.entries(respostasPorCaracteristica)
+        .filter(([, quantidade]) => quantidade === 0).map(([chave]) => chave),
+      respostasPorCaracteristica,
+    };
+  };
 
   await page.route('**/*', async rota => {
     const req = rota.request();
@@ -106,7 +113,7 @@ try {
         return searchParams.get('pagina') === '1' ? json(primeira.map(item => recomendado(item, 55)))
           : json([recomendado(primeira[0], 55), recomendado(local(999, 'Página seguinte', 0), null)]);
       }
-      return json(locais.map((item, i) => recomendado(item, estado === 'insuficiente' ? null : [indice, 0, null][i])));
+      return json(locais.map((item, i) => recomendado(item, estado === 'insuficiente' ? null : [indice, 0][i] ?? null)));
     }
 
     const caminho = pathname.match(/^\/api\/locais\/(\d+)(.*)$/);
@@ -115,8 +122,10 @@ try {
     if (!item) return json({}, 404);
     if (caminho[2] === '') return json(item);
     if (caminho[2] === '/perfil-sensorial') {
-      const media = { media: 2, quantidade: 1 };
-      const frequencia = { sim: 0, nao: 1, quantidade: 1, percentualSim: 0 };
+      const ruido = Math.min(2, item.totalAvaliacoes);
+      const luzes = item.id < 12 ? 1 : 0;
+      const media = { media: ruido ? 2 : null, quantidade: ruido };
+      const frequencia = { sim: 0, nao: luzes, quantidade: luzes, percentualSim: luzes ? 0 : null };
       return json({ localId: item.id, totalAvaliacoes: item.totalAvaliacoes, ruido: media, iluminacao: media,
         aglomeracao: media, odores: media, luzesPiscantes: frequencia, espacoTranquilo: frequencia });
     }
@@ -181,9 +190,10 @@ try {
     await consultar(recomendacoes, { nome: 'café', categoria: 'Alimentação', pagina: '1', limite: '50' },
       () => busca.fill('café'));
     await indices.first().waitFor();
-    assert.deepEqual(await resultados.allTextContents(), ['Z café', 'A café', 'M café']);
+    assert.deepEqual(await resultados.allTextContents(), ['Z café', 'A café', 'M café', 'N café']);
     assert.deepEqual((await indices.allTextContents()).map(texto => texto.trim()), [
       '92,5/100 Compatibilidade estimada', '0/100 Compatibilidade estimada', 'Dados sensoriais insuficientes',
+      'Dados sensoriais insuficientes',
     ]);
     const publico = await consultar(api, { nome: 'café', categoria: 'Alimentação', pagina: '1' }, () => modo.click());
     assert.equal(publico.headers().authorization, undefined);
@@ -254,7 +264,7 @@ try {
     estado = 'insuficiente';
     await modo.click();
     await page.getByText(/Ainda faltam dados sensoriais/).waitFor();
-    assert.equal(await resultados.count(), 3);
+    assert.equal(await resultados.count(), 4);
     estado = 'normal';
   });
 

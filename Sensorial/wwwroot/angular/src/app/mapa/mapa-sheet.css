@@ -1,0 +1,41 @@
+:host, .painel, .conteudo { display: contents; }
+:host(.mobile) {
+  position: absolute; z-index: 3; inset-inline: 0; inset-block-end: var(--map-sheet-base);
+  display: block; block-size: var(--map-sheet-size); pointer-events: none;
+}
+:host(.mobile) .painel {
+  position: absolute; inset: auto 0 0;
+  display: flex; flex-direction: column; pointer-events: auto;
+  block-size: clamp(var(--map-sheet-min), calc(100% + var(--arraste)), var(--map-sheet-max));
+  overflow: hidden; color: var(--ink); background: var(--map-surface);
+  border: 1px solid var(--divider); border-block-end: 0; border-radius: 1.125rem 1.125rem 0 0;
+  transition: block-size 160ms ease-out;
+}
+:host(.arrastando) .painel { transition: none; }
+:host(.mobile) .conteudo {
+  display: block; flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior-y: contain;
+  scroll-padding-block: .875rem; scrollbar-color: var(--map-border) transparent;
+}
+:host(.mobile) .conteudo[inert] { visibility: hidden; }
+.cabecalho { display: flex; flex: none; padding-inline: var(--map-gutter); border-bottom: 1px solid var(--divider); }
+.cabecalho.recolhido { border: 0; }
+.alca-painel, .reduzir-painel {
+  position: relative; display: flex; align-items: center; min-block-size: var(--map-hit);
+  border: 0; background: transparent; color: var(--mineral-deep); border-radius: .5rem;
+}
+.alca-painel { flex: 1; justify-content: flex-end; gap: .5rem; padding: .625rem .375rem .125rem; touch-action: none; cursor: grab; }
+.alca-painel:active { cursor: grabbing; }
+.recolhido .alca-painel { block-size: var(--map-sheet-min); justify-content: space-between; padding: 1rem .375rem .5rem; text-align: start; }
+.reduzir-painel { justify-content: center; inline-size: var(--map-hit); margin-inline-end: -.25rem; }
+.alca-painel:focus-visible, .reduzir-painel:focus-visible { outline-offset: -3px; }
+.alca {
+  position: absolute; inset-block-start: .5rem; inset-inline-start: 50%; transform: translateX(-50%);
+  inline-size: 2.625rem; block-size: .25rem; border-radius: 1rem; background: var(--outline);
+}
+.alca-painel .map-icon, .reduzir-painel .map-icon { flex: none; }
+.expandir { transform: rotate(180deg); }
+.resumo { display: grid; min-inline-size: 0; gap: .125rem; }
+.resumo strong, .resumo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resumo strong { font: 500 1.25rem/1.2 var(--font-display); color: var(--ink); }
+.resumo span { color: var(--muted); font-size: .875rem; }
+@media (prefers-reduced-motion: reduce) { :host(.mobile) .painel { transition: none; } }

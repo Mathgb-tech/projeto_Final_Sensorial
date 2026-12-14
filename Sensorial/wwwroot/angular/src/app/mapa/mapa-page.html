@@ -1,11 +1,15 @@
 <main id="conteudo" tabindex="-1" class="map-page"
-  [class.map-page-picking]="cadastrando() && rascunho.etapa() === 1">
+  [class.map-page-mobile]="mobile()" [attr.data-painel]="mobile() ? posicaoPainel() : null"
+  [class.map-page-curta]="mobile() && (alturaVisivel() ?? 0) < 34 * 16"
+  [class.map-page-picking]="escolhendoPosicao()" [class.map-page-cadastro]="cadastrando()"
+  [style.--map-viewport.px]="mobile() ? alturaVisivel() : null"
+  [style.--map-viewport-top.px]="mobile() ? deslocamentoVisivel() : null">
   <h1 class="sr-only">Mapa de Salvador · Sensorial</h1>
   <p class="sr-only" role="status">{{ personalizado() ? 'Ordenados pelo seu perfil sensorial.' : 'Busca pública.' }}</p>
   <p class="sr-only" role="status">{{ mensagemPersonalizacao() }}</p>
 
   @if (!cadastrando()) {
-    <app-mapa-busca #buscaMapa class="map-search" [texto]="texto()" (textoChange)="editarBusca($event)"
+    <app-mapa-busca #buscaMapa class="map-search" [mobile]="mobile()" [texto]="texto()" (textoChange)="editarBusca($event)"
       [campo]="campo()" (campoChange)="editarCampo($event)" [categoria]="categoria()"
       [erro]="erroBusca()" [bloqueada]="salvandoAvaliacao()" (buscar)="buscar()"
       [resultadosAbertos]="resultadosAbertos()" (focarResultados)="focarPrimeiroResultado($event)"
@@ -13,7 +17,7 @@
       [personalizado]="personalizado()" (alternarPersonalizacao)="alternarPersonalizacao()" />
   }
 
-  <app-mapa-conta class="map-account" (sair)="sair()" />
+  <app-mapa-conta class="map-account" [mobile]="mobile()" (sair)="sair()" />
 
   <section id="mapa-selecao" tabindex="-1" class="map-stage" aria-label="Mapa e localização">
     <app-mapa-canvas [locais]="pontosMapa()" [selecionado]="selecionado()"
@@ -24,13 +28,16 @@
       (localSelecionado)="selecionar($event)" />
   </section>
 
-  @if (!cadastrando() && selecionado() === null && !listaAberta()) {
+  @if (!mobile() && !cadastrando() && selecionado() === null && !listaAberta()) {
     <button id="abrir-resultados" class="map-button map-list-trigger" type="button" (click)="abrirLista()">
       <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#list"/></svg>
       {{ pesquisa() ? 'Ver resultados da pesquisa' : 'Ver lista da região' }}
     </button>
   }
 
+  <app-mapa-sheet [mobile]="mobile()" [posicao]="posicaoPainel()" [titulo]="tituloPainel()"
+    [resumo]="resumoPainel()" [maximo]="escolhendoPosicao() ? 'intermediario' : 'expandido'"
+    (mudouPosicao)="mudarPosicaoPainel($event)">
   @if (cadastrando()) {
     <section class="map-panel map-panel-cadastro" aria-labelledby="titulo-cadastro-local">
       <app-cadastro-local [mapaDisponivel]="mapaDisponivel()"
@@ -38,10 +45,10 @@
         (concluido)="cadastroConcluido($event)" />
     </section>
   } @else if (selecionado() !== null) {
-    <section #painelDetalhe class="map-panel map-panel-detail" [class.map-panel-detail-resultado]="!!alvoDaLista()" aria-labelledby="titulo-detalhe">
+    <section #painelDetalhe class="map-panel map-panel-detail" aria-labelledby="titulo-detalhe">
       <header class="panel-header">
         <div class="panel-actions">
-          @if (listaAberta() || pesquisa()) {
+          @if (listaAberta() || pesquisa() || mobile()) {
             <button class="map-button map-button-plain back-results" type="button"
               [disabled]="salvandoAvaliacao()" (click)="fecharDetalhe(true)">
               <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
@@ -132,8 +139,10 @@
       }
       <ng-container *ngTemplateOutlet="aviso" />
       @if (pesquisa(); as busca) {
-        <p class="search-term">{{ tipos[busca.campo].rotulo }}: {{ busca.texto }}{{ categoria() ? ' · Categoria: ' + categoria() : '' }}</p>
-        <button class="map-button map-button-plain clear-search" type="button" (click)="limpar()">Limpar pesquisa</button>
+        <div class="busca-aplicada">
+          <p class="search-term">{{ tipos[busca.campo].rotulo }}: {{ busca.texto }}{{ categoria() ? ' · Categoria: ' + categoria() : '' }}</p>
+          <button class="map-button map-button-plain clear-search" type="button" (click)="limpar()">Limpar pesquisa</button>
+        </div>
       } @else if (categoria()) {
         <p class="search-term">Categoria: {{ categoria() }}</p>
       }
@@ -190,6 +199,7 @@
       }
     </section>
   }
+  </app-mapa-sheet>
 </main>
 
 <ng-template #aviso>

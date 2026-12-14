@@ -188,8 +188,8 @@ export class MapaCanvas implements AfterViewInit {
             if (this.selecionandoPosicao())
               this.posicaoEscolhida.emit({ latitude: evento.lngLat.lat, longitude: evento.lngLat.lng });
           });
-          mapa.on('movestart', () => this.movimentoIniciado.emit());
-          mapa.on('moveend', () => this.emitirLimites(mapa));
+          mapa.on('movestart', evento => { if (!('ajustePainel' in evento)) this.movimentoIniciado.emit(); });
+          mapa.on('moveend', evento => { if (!('ajustePainel' in evento)) this.emitirLimites(mapa); });
         } catch {
           this.falhar('Não foi possível desenhar o mapa. Você pode tentar novamente ou usar a lista.');
         }
@@ -204,23 +204,26 @@ export class MapaCanvas implements AfterViewInit {
     this.mover({ center: [longitude, latitude], zoom });
   }
 
-  mostrarLocal({ latitude, longitude }: Coordenada, painel: HTMLElement, busca?: HTMLElement): void {
+  mostrarLocal({ latitude, longitude }: Coordenada, painel: HTMLElement, busca?: HTMLElement,
+    ajustePainel = false, mobile = false): boolean {
     const mapa = this.mapa;
-    if (!mapa || !this.pronto()) return;
+    if (!mapa || !this.pronto()) return false;
     const area = this.canvas().nativeElement.getBoundingClientRect();
     const detalhe = painel.getBoundingClientRect();
     const painelLargo = detalhe.width > area.width * 0.8;
     const fimBusca = busca ? busca.getBoundingClientRect().bottom - area.top : 0;
     const topoDetalhe = detalhe.top - area.top;
+    if (mobile && topoDetalhe - fimBusca < 38) return false;
     const offset: [number, number] = painelLargo
       ? [0, (Math.min(fimBusca, topoDetalhe) + topoDetalhe - area.height) / 2]
       : [(detalhe.right - area.left) / 2, 0];
     mapa.easeTo({
       center: [longitude, latitude],
-      zoom: Math.max(ZOOM_MAX_AGRUPAMENTO + 1, mapa.getZoom()),
+      zoom: ajustePainel ? mapa.getZoom() : Math.max(ZOOM_MAX_AGRUPAMENTO + 1, mapa.getZoom()),
       offset,
       duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
-    });
+    }, ajustePainel ? { ajustePainel } : undefined);
+    return true;
   }
 
   zoom(delta: number): void {

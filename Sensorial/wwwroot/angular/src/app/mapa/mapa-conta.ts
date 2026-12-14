@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, ElementRef, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService, PerfilUsuario, profiles, sensoryFields } from '../auth';
@@ -16,6 +16,7 @@ export class MapaConta {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private requisicao?: Subscription;
   readonly aberto = signal(false);
+  readonly mobile = input(false);
   readonly perfil = signal<PerfilUsuario | null>(null);
   readonly carregando = signal(false);
   readonly falha = signal(false);
@@ -25,14 +26,15 @@ export class MapaConta {
 
   constructor() {
     effect(() => {
-      if (this.auth.token() !== this.sessaoAberta) this.fechar();
+      const token = this.auth.token();
+      if (token !== this.sessaoAberta || (!token && !this.mobile())) this.fechar();
     });
     inject(DestroyRef).onDestroy(() => this.requisicao?.unsubscribe());
   }
 
   alternar(): void {
     const token = this.auth.token();
-    if (!token) return;
+    if (!token && !this.mobile()) return;
     if (this.aberto()) {
       this.fechar(true);
       return;
@@ -68,7 +70,7 @@ export class MapaConta {
     this.perfil.set(null);
     this.carregando.set(false);
     this.falha.set(false);
-    if (focar) this.host.querySelector<HTMLButtonElement>('#abrir-conta')?.focus();
+    if (focar) this.host.querySelector<HTMLButtonElement>(this.auth.token() ? '#abrir-conta' : '#opcoes-conta')?.focus();
   }
 
   fecharFora(evento: MouseEvent): void {

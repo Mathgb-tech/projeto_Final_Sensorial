@@ -1,0 +1,31 @@
+<div class="painel">
+  @if (mobile()) {
+    <div class="cabecalho" [class.recolhido]="posicao() === 'recolhido'">
+      <button #alca id="alca-painel" class="alca-painel" type="button" aria-controls="conteudo-painel"
+        [attr.aria-expanded]="posicao() !== 'recolhido'"
+        [attr.aria-label]="(podeExpandir() ? 'Expandir painel: ' : 'Reduzir painel: ') + titulo()"
+        (pointerdown)="iniciar($event)" (pointermove)="acompanhar($event)" (pointerup)="finalizar($event)"
+        (pointercancel)="finalizar($event, true)" (lostpointercapture)="finalizar($event, true)"
+        (click)="acionar($event)" (keydown)="teclado($event)">
+        <span class="alca" aria-hidden="true"></span>
+        @if (posicao() === 'recolhido') {
+          <span class="resumo">
+            <strong>{{ titulo() }}</strong>
+            @if (resumo()) { <span>{{ resumo() }}</span> }
+          </span>
+        }
+        <svg class="map-icon" aria-hidden="true" [class.expandir]="podeExpandir()">
+          <use href="sensorial-mapa-icones.svg#chevron-down"/>
+        </svg>
+      </button>
+      @if (posicao() === 'intermediario' && podeExpandir()) {
+        <button class="reduzir-painel" type="button" aria-label="Recolher painel" (click)="mover(-1)">
+          <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#chevron-down"/></svg>
+        </button>
+      }
+    </div>
+  }
+  <div class="conteudo" id="conteudo-painel" #conteudo [inert]="mobile() && posicao() === 'recolhido'">
+    <ng-content />
+  </div>
+</div>

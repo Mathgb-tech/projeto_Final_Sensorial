@@ -20,6 +20,8 @@ import { MapaSheet, PosicaoPainel } from './mapa-sheet';
 import { normalizarCep } from './cep';
 import { protegerRecarga } from '../forms';
 import { caracteristicas, indiceEstimado, LocalRecomendado, pendenciaRecomendacao } from './recomendacoes-dados';
+import { apresentarCompatibilidade } from './compatibilidade-visual';
+import { IndicadorCompatibilidade } from './indicador-compatibilidade';
 
 interface Consulta {
   filtro: FiltroLocais;
@@ -42,7 +44,7 @@ const PAUSA_DIGITACAO = 300;
 
 @Component({
   imports: [MapaBusca, MapaConta, MapaCanvas, MapaSheet, CadastroLocalPainel, AvaliacoesPainel, DadosDetalhados,
-    RouterLink, NgTemplateOutlet, KeyValuePipe],
+    IndicadorCompatibilidade, RouterLink, NgTemplateOutlet, KeyValuePipe],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)', '(keydown.escape)': 'fecharPainelComEscape($event)' },
@@ -131,6 +133,11 @@ export class MapaPage {
     return aviso ? AVISOS_PERSONALIZACAO[aviso] : '';
   });
   readonly recomendacoes = computed(() => this.personalizado() ? this.indices() : null);
+  readonly indicadorCompatibilidade = computed(() => {
+    const id = this.selecionado();
+    const recomendado = id === null ? undefined : this.recomendacoes()?.get(id);
+    return apresentarCompatibilidade(recomendado?.estado === 'CompatibilidadeCalculada' ? recomendado.compatibilidade : null);
+  });
   readonly semDadosSuficientes = computed(() => {
     const itens = this.recomendacoes();
     return !!itens?.size && [...itens.values()].every(item => indiceEstimado(item) === null);

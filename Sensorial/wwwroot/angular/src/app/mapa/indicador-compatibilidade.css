@@ -1,0 +1,12 @@
+.indicador { display: grid; justify-items: center; text-align: center; margin-block: .75rem; }
+.anel-indice {
+  display: grid; place-items: center; position: relative;
+  inline-size: min(100%, clamp(8.75rem, 38vw, 10rem)); aspect-ratio: 1;
+  margin-block-end: .625rem;
+}
+.anel-indice svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.anel-indice circle { fill: none; stroke: var(--divider); stroke-width: 7; }
+.anel-indice .anel-valor { stroke-linecap: round; stroke-dasharray: 100; }
+.anel-indice strong { color: var(--mineral-deep); font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.indicador h4 { margin: 0; font-size: 1.0625rem; line-height: 1.3; text-wrap: balance; }
+.indicador p { margin-block-start: .25rem; max-inline-size: 38ch; color: var(--muted); }

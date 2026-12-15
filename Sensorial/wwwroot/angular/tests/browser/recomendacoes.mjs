@@ -40,6 +40,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce',
     hasTouch: true, isMobile: true, permissions: ['geolocation'],
     geolocation: { latitude: -12.975, longitude: -38.469 } });
+  await page.addInitScript(() => {
+    const animar = Element.prototype.animate;
+    window.animacoesCompatibilidade = [];
+    Element.prototype.animate = function (quadros, opcoes) {
+      const animacao = animar.call(this, quadros, opcoes);
+      if (this.classList.contains('anel-valor')) window.animacoesCompatibilidade.push(animacao);
+      return animacao;
+    };
+  });
   const cdp = await page.context().newCDPSession(page);
   const erros = [];
   page.on('pageerror', erro => erros.push(erro.message));
@@ -179,6 +188,19 @@ try {
   const indices = page.locator('.result-compatibilidade');
   const aviso = page.locator('#aviso-personalizacao');
   const atualizacao = page.locator('.compatibilidade').getByRole('status');
+  const anel = page.locator('.anel-indice');
+  const arco = anel.locator('.anel-valor');
+  const totalAnimacoes = () => page.evaluate(() => window.animacoesCompatibilidade.length);
+  const esperarAnimacao = async (total, valor) => {
+    await page.waitForFunction(n => window.animacoesCompatibilidade.length === n, total);
+    const efeito = await page.evaluate(() => {
+      const ultimo = window.animacoesCompatibilidade.at(-1).effect;
+      return { offsets: ultimo.getKeyframes().map(q => Number.parseFloat(q.strokeDashoffset)), duracao: ultimo.getTiming().duration };
+    });
+    assert.equal(efeito.duracao, 800);
+    assert.equal(efeito.offsets[0], 100);
+    assert(Math.abs(efeito.offsets[1] - (100 - valor)) < .001);
+  };
   const abaPerfil = page.getByRole('tab', { name: 'Perfil sensorial', exact: true });
   const abaExperiencias = page.getByRole('tab', { name: 'Experiências', exact: true });
   const atrasarRecomendacao = () => {
@@ -313,6 +335,59 @@ try {
     await captura('recomendacoes-desktop');
   });
 
+  await verificar('cinco faixas no painel, arco proporcional e animação ao selecionar e retornar à aba', async () => {
+    for (const [valor, texto, titulo, cor, arquivo] of [
+      [35, '35%', 'Baixa compatibilidade', 'rgb(184, 68, 68)', 'baixa'],
+      [67.5, '67,5%', 'Compatibilidade razoável', 'rgb(178, 97, 34)', 'razoavel'],
+      [78.67, '78,67%', 'Boa compatibilidade', 'rgb(146, 119, 20)', 'boa'],
+      [92.35, '92,35%', 'Alta compatibilidade', 'rgb(97, 128, 35)', 'alta'],
+      [98.5, '98,5%', 'Excelente compatibilidade', 'rgb(40, 102, 96)', 'excelente'],
+    ]) {
+      indice = valor;
+      await busca.fill(`café ${valor}`);
+      await indices.first().filter({ hasText: texto.replace('%', '/100') }).waitFor();
+      await detalhar(10);
+      await atualizacao.getByText(texto, { exact: true }).waitFor();
+      await atualizacao.getByRole('heading', { name: titulo, exact: true }).waitFor();
+      const desenho = await arco.evaluate(el => ({ cor: getComputedStyle(el).stroke,
+        restante: parseFloat(getComputedStyle(el).strokeDashoffset),
+        total: el.getAttribute('pathLength'), inicio: el.getAttribute('transform') }));
+      assert.equal(desenho.cor, cor);
+      assert(Math.abs(desenho.restante - (100 - valor)) < .001);
+      assert.equal(desenho.total, '100');
+      assert.equal(desenho.inicio, 'rotate(-90 50 50)');
+      assert.equal(await totalAnimacoes(), 0);
+      await captura('compatibilidade-' + arquivo);
+      await botao('Voltar aos resultados').click();
+    }
+    indice = 92.53;
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await busca.fill('café');
+    await indices.first().filter({ hasText: '92,53/100' }).waitFor();
+    await detalhar(10);
+    await atualizacao.getByText('92,53%', { exact: true }).waitFor();
+    await esperarAnimacao(1, 92.53);
+    await page.waitForFunction(() => window.animacoesCompatibilidade.at(-1).playState === 'finished');
+    await botao('Ver detalhes da comparação').click();
+    await page.getByRole('heading', { name: 'Respostas válidas por característica' }).waitFor();
+    await botao('Ocultar detalhes da comparação').click();
+    await anel.scrollIntoViewIfNeeded();
+    assert.equal(await totalAnimacoes(), 1);
+    await abaExperiencias.click();
+    await abaPerfil.click();
+    await esperarAnimacao(2, 92.53);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => window.animacoesCompatibilidade.at(-1).playState === 'idle');
+    assert(Math.abs(await arco.evaluate(el => parseFloat(getComputedStyle(el).strokeDashoffset)) - 7.47) < .001);
+    await abaExperiencias.click();
+    await botao('Voltar aos resultados').click();
+    await detalhar(11);
+    await atualizacao.getByText('0%', { exact: true }).waitFor();
+    assert.equal(await arco.evaluate(el => getComputedStyle(el).visibility), 'hidden');
+    assert.equal(await totalAnimacoes(), 2);
+    await botao('Voltar aos resultados').click();
+  });
+
   await verificar('cobertura incompleta, detalhes e larguras responsivas', async () => {
     for (const [width, height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[844,390],[1280,800],[1440,900]]) {
       await page.setViewportSize({ width, height });
@@ -404,8 +479,8 @@ try {
     assert.equal(await busca.inputValue(), 'café');
     await botao('Voltar aos resultados').click();
     await detalhar(11);
-    await atualizacao.getByText('0/100', { exact: true }).waitFor();
-    assert.equal(await page.locator('.anel-valor').getAttribute('stroke-dasharray'), '0 100');
+    await atualizacao.getByText('0%', { exact: true }).waitFor();
+    await atualizacao.getByRole('heading', { name: 'Baixa compatibilidade', exact: true }).waitFor();
     await botao('Voltar aos resultados').click();
     await detalhar(13);
     await page.getByText('Este local ainda não possui avaliações sensoriais.').waitFor();
@@ -457,6 +532,7 @@ try {
   });
 
   await verificar('guarda do rascunho e atualização após publicar, editar e excluir', async () => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await detalhar(10);
     assert.equal(await abaPerfil.getAttribute('aria-selected'), 'true');
     await abaExperiencias.click();
@@ -471,17 +547,21 @@ try {
     await abaExperiencias.click();
     assert.equal(await page.locator('#nivelRuido').inputValue(), ruido);
     let total = 2;
-    for (const [acao, novo] of [['Publicar avaliação', '64/100'], ['Salvar alterações', '43/100'], ['Confirmar exclusão', '52/100']]) {
+    for (const [acao, novo] of [['Publicar avaliação', 64], ['Salvar alterações', 43], ['Confirmar exclusão', 52]]) {
       await abaExperiencias.click();
       if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
       if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
       await botao(acao).click();
       total += acao === 'Publicar avaliação' ? 1 : acao === 'Confirmar exclusão' ? -1 : 0;
+      await anel.getByText(novo + '%', { exact: true }).waitFor({ state: 'attached' });
+      const antes = await totalAnimacoes();
       await abaPerfil.click();
-      await page.locator('.compatibilidade').getByText(novo, { exact: true }).waitFor();
+      await atualizacao.getByText(novo + '%', { exact: true }).waitFor();
+      await esperarAnimacao(antes + 1, novo);
       await page.locator('app-perfil-sensorial').getByText(new RegExp(total + ' avaliações')).waitFor();
       await page.getByRole('heading', { name: 'Z café' }).waitFor();
     }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
   });
 
   await verificar('mutação na página 2 preserva detalhes e invalida o índice sem buscar outras páginas', async () => {
@@ -493,7 +573,7 @@ try {
     for (const acao of ['Publicar avaliação', 'Salvar alterações', 'Confirmar exclusão']) {
       await botao('Carregar mais locais').click();
       await detalhar(999);
-      await atualizacao.getByText('99,98/100', { exact: true }).waitFor();
+      await atualizacao.getByText('99,98%', { exact: true }).waitFor();
       await abaExperiencias.click();
       if (acao === 'Publicar avaliação') {
         await botao('Avaliar este local').click();
@@ -506,7 +586,7 @@ try {
       await consultar(recomendacoes, { nome: 'paginada', pagina: '1' }, () => botao(acao).click());
       await abaPerfil.click();
       await atualizacao.filter({ hasText: 'Atualizando compatibilidade…' }).waitFor();
-      assert.equal(await atualizacao.getByText('99,98/100').count(), 0);
+      assert.equal(await atualizacao.getByText('99,98%').count(), 0);
       responder();
       await atualizacao.filter({ hasText: /precisa ser consultada novamente/ }).waitFor();
       await page.getByRole('heading', { name: 'Página seguinte', exact: true }).waitFor();
@@ -519,7 +599,20 @@ try {
   await verificar('movimento do mapa distingue atualização, comunicação e dados insuficientes', async () => {
     await busca.fill('');
     await detalhar(10);
-    await atualizacao.getByText('52/100', { exact: true }).waitFor();
+    await atualizacao.getByText('52%', { exact: true }).waitFor();
+    const anterior = await totalAnimacoes();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const repetir = atrasarRecomendacao();
+    await consultar(recomendacoes, { pagina: '1', limite: '200' }, () => botao('Aproximar mapa').click());
+    await atualizacao.filter({ hasText: 'Atualizando compatibilidade…' }).waitFor();
+    repetir();
+    await atualizacao.getByText('52%', { exact: true }).waitFor();
+    assert.equal(await totalAnimacoes(), anterior);
+    indice = 86.5;
+    await botao('Afastar mapa').click();
+    await atualizacao.getByText('86,5%', { exact: true }).waitFor();
+    await esperarAnimacao(anterior + 1, 86.5);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const responder = atrasarRecomendacao();
     estado = 'falha';
     await consultar(recomendacoes, { pagina: '1', limite: '200' }, () => botao('Aproximar mapa').click());
@@ -607,6 +700,20 @@ try {
     await page.getByRole('heading', { name: 'Z café', exact: true }).waitFor();
     await alca.press('End');
     await esperarPosicao('expandido');
+    await atualizacao.getByText('78,2%', { exact: true }).waitFor();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const antes = await totalAnimacoes();
+    await abaExperiencias.tap();
+    await abaPerfil.tap();
+    await esperarAnimacao(antes + 1, 78.2);
+    await alca.press('Home');
+    await esperarPosicao('recolhido');
+    await alca.press('End');
+    await esperarPosicao('expandido');
+    assert.equal(await totalAnimacoes(), antes + 1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await anel.scrollIntoViewIfNeeded();
+    await captura('compatibilidade-mobile-390x844');
     await captura('mobile-aba-perfil');
     await page.locator('#conteudo-painel').evaluate(painel => {
       const resumo = painel.querySelector('.cabecalho-sintese').getBoundingClientRect();

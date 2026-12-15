@@ -4,6 +4,7 @@ import { firstValueFrom, of } from 'rxjs';
 import { destinoProtegido } from '../src/app/auth-destino.ts';
 import { carregarPaginas, TAMANHO_PAGINA } from '../src/app/mapa/locais-dados.ts';
 import { indiceEstimado, pendenciaRecomendacao } from '../src/app/mapa/recomendacoes-dados.ts';
+import { apresentarCompatibilidade } from '../src/app/mapa/compatibilidade-visual.ts';
 
 test('somente GET na rota exata da origem da API é uma recomendação protegida', () => {
   const api = 'https://api.sensorial.test/api';
@@ -30,6 +31,28 @@ test('índice usa a precisão visual local e distingue zero de dados insuficient
   assert.equal(indiceEstimado({ ...calculado, compatibilidade: 0 }), '0/100');
   assert.equal(indiceEstimado({ ...calculado, compatibilidade: null }), null);
   assert.equal(indiceEstimado({ ...calculado, estado: 'DadosInsuficientes', cobertura: 50 }), null);
+});
+
+test('apresenta as cinco faixas com a precisão original nos limites', () => {
+  const faixas = [
+    { valores: [0, 35, 59.99], textos: ['0%', '35%', '59,99%'], cor: '#B84444', titulo: 'Baixa compatibilidade',
+      descricao: 'Este ambiente pode não atender bem às suas necessidades sensoriais. Considere outras opções.' },
+    { valores: [60, 77.99], textos: ['60%', '77,99%'], cor: '#B26122', titulo: 'Compatibilidade razoável',
+      descricao: 'Este local pode ser uma opção, mas alguns estímulos merecem sua atenção.' },
+    { valores: [78, 85.99], textos: ['78%', '85,99%'], cor: '#927714', titulo: 'Boa compatibilidade',
+      descricao: 'As características relatadas indicam uma boa compatibilidade com suas sensibilidades.' },
+    { valores: [86, 95.99], textos: ['86%', '95,99%'], cor: '#618023', titulo: 'Alta compatibilidade',
+      descricao: 'O ambiente apresenta características bastante alinhadas às suas necessidades sensoriais.' },
+    { valores: [96, 100], textos: ['96%', '100%'], cor: '#286660', titulo: 'Excelente compatibilidade',
+      descricao: 'Os relatos disponíveis indicam uma excelente compatibilidade com seu perfil sensorial.' },
+  ];
+  for (const { valores, textos, ...faixa } of faixas) {
+    for (const [i, valor] of valores.entries()) {
+      assert.deepEqual(apresentarCompatibilidade(valor), { valor, percentual: textos[i], minimo: valores[0], ...faixa });
+    }
+  }
+  assert.equal(apresentarCompatibilidade(77.85).titulo, 'Compatibilidade razoável');
+  for (const ausente of [null, NaN, Infinity, -1, 100.01]) assert.equal(apresentarCompatibilidade(ausente), null);
 });
 
 test('somente os códigos de domínio com o status correspondente bloqueiam a personalização', () => {

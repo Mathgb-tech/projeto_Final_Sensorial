@@ -77,7 +77,7 @@
       @if (sucessoCadastro()) { <p class="notice" role="status">{{ sucessoCadastro() }}</p> }
       @if (local(); as dados) {
         @for (item of [dados]; track item.id) {
-          <app-avaliacoes #avaliacoes [localId]="item.id" [retomar]="retomarAvaliacao() === item.id"
+          <app-avaliacoes #avaliacoes [localId]="item.id" [totalAvaliacoes]="item.totalAvaliacoes" [retomar]="retomarAvaliacao() === item.id"
             (contagem)="atualizarContagem($event)" (avaliacaoAlterada)="atualizarRecomendacoes()">
             <ng-container compatibilidade-local>
               @if (personalizado()) {

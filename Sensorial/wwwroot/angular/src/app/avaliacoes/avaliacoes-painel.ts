@@ -11,9 +11,10 @@ import { LocaisApi } from '../mapa/locais-api';
 import { AvaliacaoFormulario } from './avaliacao-formulario';
 import { AvaliacoesApi } from './avaliacoes-api';
 import {
-  AvaliacaoPropria, AvaliacaoPublica, carregarMaisAvaliacoes, DadosAvaliacao, ESCALA, formularioDaAvaliacao,
-  FREQUENCIAS, INTENSIDADES, mensagemAvaliacao, PerfilSensorial,
+  AvaliacaoPropria, AvaliacaoPublica, carregarMaisAvaliacoes, DadosAvaliacao, formularioDaAvaliacao,
+  mensagemAvaliacao, PerfilSensorial,
 } from './avaliacoes-dados';
+import { Experiencia } from './experiencia';
 import { PerfilSensorialPainel } from './perfil-sensorial';
 import { RascunhoAvaliacao } from './rascunho-avaliacao';
 
@@ -26,7 +27,7 @@ type AbaDetalhe = typeof ABAS[number]['id'];
 
 @Component({
   selector: 'app-avaliacoes',
-  imports: [AvaliacaoFormulario, PerfilSensorialPainel],
+  imports: [AvaliacaoFormulario, Experiencia, PerfilSensorialPainel],
   templateUrl: './avaliacoes-painel.html',
   styleUrl: './avaliacoes-painel.css',
 })
@@ -47,6 +48,7 @@ export class AvaliacoesPainel implements OnInit {
   private rascunhoRestaurado = false;
 
   readonly localId = input.required<number>();
+  readonly totalAvaliacoes = input.required<number>();
   readonly retomar = input(false);
   readonly abas = ABAS;
   readonly abaAtiva = signal<AbaDetalhe>('perfil-sensorial');
@@ -70,10 +72,7 @@ export class AvaliacoesPainel implements OnInit {
   readonly detalhesValidacao = signal<string[]>([]);
   readonly sessaoExpirada = signal(false);
   readonly sucesso = signal('');
-  readonly intensidades = INTENSIDADES;
-  readonly frequencias = FREQUENCIAS;
-  readonly escala = ESCALA;
-  private readonly formatoVisita = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  readonly formatoContagem = new Intl.NumberFormat('pt-BR');
 
   constructor() {
     this.pedidoPerfil.pipe(
@@ -260,10 +259,6 @@ export class AvaliacoesPainel implements OnInit {
       next: () => this.mutacaoConcluida(null, 'Avaliação e comentário excluídos.'),
       error: (erro: HttpErrorResponse) => this.falhaPrivada(erro.status, erro),
     });
-  }
-
-  dataDaVisita(data: string): string {
-    return this.formatoVisita.format(new Date(data));
   }
 
   private consultarPropria(abrir = false, manterErro = false): void {

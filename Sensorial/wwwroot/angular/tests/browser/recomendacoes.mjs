@@ -14,6 +14,13 @@ const local = (id, nome, totalAvaliacoes) => ({
 });
 const locais = [local(10, 'Z café', 2), local(11, 'A café', 1), local(12, 'M café', 2), local(13, 'N café', 0)];
 const localPaginaSeguinte = local(999, 'Página seguinte', 1);
+const dataVisita = '2025-12-09T14:00:00Z';
+const relato = (id, nomeAutor, comentario = null) => ({
+  id, nomeAutor, dataVisita, comentario, nivelRuido: 1, nivelIluminacao: 5, nivelAglomeracao: null,
+  nivelOdores: null, luzesPiscantes: false, espacoTranquilo: true,
+});
+const comentarioLongo = ('O fluxo de visitantes varia durante o dia. '.repeat(10) + 'a'.repeat(65)).slice(0, 500);
+const autorLongo = 'Ágata ' + 'Sobrenome'.repeat(11);
 const perfil = {
   nome: 'Pessoa Teste', email: 'teste@example.com', tipoPerfil: 'NaoInformado', nivelSuporte: null,
   consentimentoPerfilEm: '2025-06-01T00:00:00Z',
@@ -59,6 +66,7 @@ try {
   let indice = 92.53;
   let responderConsultaAntiga;
   let segurarRecomendacao;
+  let testarExperiencias = false;
   const captura = async nome => {
     const pasta = process.env.SCREENSHOT_DIR;
     if (!pasta) return;
@@ -151,7 +159,7 @@ try {
       const media = { media: ruido ? 2 : null, quantidade: ruido };
       const frequencia = { sim: 0, nao: luzes, quantidade: luzes, percentualSim: luzes ? 0 : null };
       if (item.id === 12) {
-        return json({ localId: item.id, totalAvaliacoes: 2,
+        return json({ localId: item.id, totalAvaliacoes: item.totalAvaliacoes,
           ruido: { media: 3.33, quantidade: 2 }, iluminacao: { media: 1, quantidade: 2 },
           aglomeracao: { media: 5, quantidade: 1 }, odores: { media: null, quantidade: 0 },
           luzesPiscantes: { sim: 0, nao: 2, quantidade: 2, percentualSim: 0 },
@@ -160,13 +168,25 @@ try {
       return json({ localId: item.id, totalAvaliacoes: item.totalAvaliacoes, ruido: media, iluminacao: media,
         aglomeracao: media, odores: media, luzesPiscantes: frequencia, espacoTranquilo: frequencia });
     }
-    if (caminho[2] === '/avaliacoes' && metodo === 'GET') return json(
-      item.id === 10 || item.id === 12 ? [{
-        id: 44, nomeAutor: 'Pessoa visitante', dataVisita: '2025-12-09T14:00:00Z',
-        comentario: 'O ambiente estava tranquilo antes do almoço.',
-        nivelRuido: 2, nivelIluminacao: 3, nivelAglomeracao: 2, nivelOdores: null,
-        luzesPiscantes: false, espacoTranquilo: true,
-      }] : []);
+    if (caminho[2] === '/avaliacoes' && metodo === 'GET') {
+      if (testarExperiencias && item.id === 10) return json([
+        relato(44, 'Pessoa visitante', 'A iluminação estava forte perto das janelas.'),
+        { ...relato(43, 'Marina Alves'), nivelIluminacao: null, espacoTranquilo: null },
+        relato(42, 'Alex Silva', 'O espaço estava tranquilo pela manhã. Perto do almoço, havia mais pessoas na entrada.'),
+      ]);
+      if (testarExperiencias && item.id === 12) return json(searchParams.get('pagina') === '1'
+        ? Array.from({ length: 20 }, (_, i) => relato(100 - i, i ? `Visitante ${i + 1}` : autorLongo, i ? null : comentarioLongo))
+        : [relato(80, 'Segunda página', 'Comentário público da segunda página.')]);
+      const relatos = item.id === 10 || item.id === 12
+        ? [relato(44, 'Pessoa visitante', 'O ambiente estava tranquilo antes do almoço.')] : [];
+      if (propria?.localId === item.id) {
+        const { id, dataVisita, comentario, nivelRuido, nivelIluminacao, nivelAglomeracao, nivelOdores,
+          luzesPiscantes, espacoTranquilo } = propria;
+        relatos.unshift({ id, dataVisita, comentario, nivelRuido, nivelIluminacao, nivelAglomeracao, nivelOdores,
+          luzesPiscantes, espacoTranquilo, nomeAutor: perfil.nome });
+      }
+      return json(relatos);
+    }
     if (caminho[2] === '/avaliacoes/minha' && metodo === 'GET') return propria ? json(propria) : json({}, 404);
     if (metodo === 'DELETE') {
       propria = null;
@@ -551,8 +571,12 @@ try {
       await abaExperiencias.click();
       if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
       if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
+      else await page.locator('textarea').fill(acao === 'Publicar avaliação' ? 'Meu relato público' : 'Meu relato público editado');
       await botao(acao).click();
       total += acao === 'Publicar avaliação' ? 1 : acao === 'Confirmar exclusão' ? -1 : 0;
+      await page.getByText(`${total} avaliações publicadas`, { exact: true }).waitFor();
+      const publicado = page.getByText(acao === 'Publicar avaliação' ? 'Meu relato público' : 'Meu relato público editado', { exact: true });
+      await publicado.waitFor({ state: acao === 'Confirmar exclusão' ? 'hidden' : 'visible' });
       await anel.getByText(novo + '%', { exact: true }).waitFor({ state: 'attached' });
       const antes = await totalAnimacoes();
       await abaPerfil.click();
@@ -789,6 +813,92 @@ try {
     await botao('Fechar menu da conta').tap();
     await botao('Adicionar estabelecimento').tap();
     await page.waitForURL(url => url.pathname === '/login' && url.searchParams.get('acao') === 'cadastrar-local');
+  });
+
+  await verificar('relatos públicos, detalhes independentes, textos longos e total de duas páginas', async () => {
+    testarExperiencias = true;
+    locais[0].totalAvaliacoes = 3;
+    locais[2].totalAvaliacoes = 21;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(origem);
+    await busca.fill('café');
+    await detalhar(10);
+    await abaExperiencias.click();
+    const lista = page.locator('#painel-experiencias');
+    const cartoes = lista.getByRole('article');
+    const expansores = lista.getByRole('button', { name: 'Detalhes sensoriais', exact: true });
+    const detalhes = indice => cartoes.nth(indice).locator('dl');
+    await lista.getByText('3 avaliações publicadas').waitFor();
+    await lista.getByText('Avaliação sem comentário escrito.').first().waitFor();
+    await lista.getByText('O espaço estava tranquilo pela manhã.', { exact: false }).waitFor();
+    const ids = await expansores.evaluateAll(botoes => botoes.map(botao => botao.getAttribute('aria-controls')));
+    assert.equal(new Set(ids).size, 3);
+    assert.equal(await cartoes.first().locator('.avatar').textContent(), 'P');
+    await detalhes(0).waitFor({ state: 'hidden' });
+    await captura('experiencias-desktop-recolhidas');
+    const antes = pedidos.length;
+    await expansores.first().press('Enter');
+    await detalhes(0).waitFor();
+    assert.equal(await expansores.first().getAttribute('aria-expanded'), 'true');
+    await detalhes(0).getByText('Muito baixa').waitFor();
+    await detalhes(0).getByText('Muito alta').waitFor();
+    assert.deepEqual(await detalhes(0).locator('app-barra-intensidade').evaluateAll(barras => barras.map(barra =>
+      [...barra.querySelectorAll('i')].map(i => i.style.inlineSize))), [
+      ['100%', '0%', '0%', '0%', '0%'], ['100%', '100%', '100%', '100%', '100%'],
+    ]);
+    assert.match(await detalhes(0).ariaSnapshot(), /Muito baixa\s*, 1 de 5/);
+    assert.equal(await detalhes(0).getByText('Não', { exact: true }).count(), 1);
+    assert.equal(await detalhes(0).getByText('Sim', { exact: true }).count(), 1);
+    assert.equal(await detalhes(0).getByText('Aglomeração').count(), 0);
+    await detalhes(1).waitFor({ state: 'hidden' });
+    await captura('experiencias-desktop-expandidas');
+    await expansores.nth(1).press('Space');
+    await detalhes(1).waitFor();
+    assert.equal(await detalhes(1).getByText('Espaço tranquilo').count(), 0);
+    await detalhes(0).waitFor();
+    await abaPerfil.click();
+    await abaExperiencias.click();
+    await detalhes(0).waitFor();
+    await detalhes(1).waitFor();
+    assert.equal(pedidos.slice(antes).filter(p => p.rota.startsWith(api)).length, 0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await alca.press('End');
+    await esperarPosicao('expandido');
+    await expansores.nth(1).click();
+    await expansores.first().click();
+    await lista.getByRole('heading', { name: 'Experiências da comunidade' }).scrollIntoViewIfNeeded();
+    await captura('experiencias-mobile-recolhidas');
+    await expansores.first().tap();
+    await detalhes(0).waitFor();
+    await captura('experiencias-mobile-expandidas');
+    await botao('Voltar aos resultados').click();
+    await detalhar(12);
+    await abaExperiencias.click();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await lista.getByText('21 avaliações publicadas').waitFor();
+    await cartoes.first().getByRole('heading', { name: autorLongo }).waitFor();
+    assert.equal(await cartoes.first().locator('.comentario').textContent(), comentarioLongo);
+    assert.equal(await cartoes.count(), 20);
+    assert.equal(await expansores.first().getAttribute('aria-expanded'), 'false');
+    assert.equal(await lista.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    await expansores.first().click();
+    await botao('Ver mais experiências').click();
+    await lista.getByText('Comentário público da segunda página.').waitFor();
+    assert.equal(await cartoes.count(), 21);
+    assert.equal(await expansores.first().getAttribute('aria-expanded'), 'true');
+    assert.equal(await pedidos.filter(p => p.rota === `${api}/12/avaliacoes`).at(-1).jwt, undefined);
+
+    await botao('Voltar aos resultados').click();
+    await detalhar(13);
+    await abaExperiencias.click();
+    await lista.getByText('Ainda não há experiências publicadas para este local.').waitFor();
+    await botao('Avaliar este local').waitFor();
+    assert.equal(await cartoes.count(), 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    testarExperiencias = false;
+    locais[0].totalAvaliacoes = 2;
+    locais[2].totalAvaliacoes = 2;
   });
 
   await verificar('login contextual volta à aba Experiências com o formulário aberto', async () => {

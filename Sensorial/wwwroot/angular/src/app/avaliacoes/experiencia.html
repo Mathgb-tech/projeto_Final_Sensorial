@@ -1,0 +1,42 @@
+@let item = avaliacao();
+@let titulo = 'autor-experiencia-' + item.id;
+<article [attr.aria-labelledby]="titulo">
+  <header>
+    @if (inicial(); as letra) { <span class="avatar" aria-hidden="true">{{ letra }}</span> }
+    <div>
+      <h4 [id]="titulo">{{ item.nomeAutor }}</h4>
+      <p>Visita em <time [attr.datetime]="item.dataVisita">{{ visita() }}</time></p>
+    </div>
+  </header>
+
+  @if (item.comentario?.trim()) {
+    <p class="comentario">{{ item.comentario }}</p>
+  } @else {
+    <p class="sem-comentario">Avaliação sem comentário escrito.</p>
+  }
+
+  <app-dados-detalhados [painelId]="'sensacoes-experiencia-' + item.id" [descricaoId]="titulo"
+    icone="sliders" mostrar="Detalhes sensoriais" ocultar="Detalhes sensoriais">
+    <dl>
+      @for (intensidade of intensidades; track intensidade.campo) {
+        @let valor = item[intensidade.campo];
+        @if (valor !== null) {
+          <div class="caracteristica">
+            <dt><svg class="icone" aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + intensidade.perfil"/></svg>{{ intensidade.titulo }}</dt>
+            <dd>{{ faixaDaIntensidade(valor) }}<span class="sr-only">, {{ valor }} de 5</span></dd>
+            <dd class="barra" aria-hidden="true"><app-barra-intensidade [valor]="valor" /></dd>
+          </div>
+        }
+      }
+      @for (frequencia of frequencias; track frequencia.campo) {
+        @let resposta = item[frequencia.campo];
+        @if (resposta !== null) {
+          <div class="caracteristica">
+            <dt><svg class="icone" aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + frequencia.campo"/></svg>{{ frequencia.titulo }}</dt>
+            <dd>{{ resposta ? 'Sim' : 'Não' }}</dd>
+          </div>
+        }
+      }
+    </dl>
+  </app-dados-detalhados>
+</article>

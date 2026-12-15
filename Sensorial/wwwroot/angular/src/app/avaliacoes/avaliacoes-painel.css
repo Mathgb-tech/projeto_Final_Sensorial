@@ -19,18 +19,18 @@
 [role='tabpanel'] > .bloco:first-child { border: 0; padding-block-start: 0; }
 .bloco h3 { font-size: 1.3125rem; line-height: 1.15; margin: 0 0 .5rem; }
 .bloco h4 { margin: .5rem 0 .75rem; }
-.estado, .visita { color: var(--muted); font-size: .875rem; }
+.estado { color: var(--muted); font-size: .875rem; }
 .acoes { display: flex; flex-wrap: wrap; gap: .5rem; }
-.avaliar-local { flex: 1; }
+.total-experiencias { margin-block-end: .625rem; }
+.acoes-contribuicao { display: grid; gap: .125rem; }
+.avaliar-local, .excluir-avaliacao { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+.excluir-avaliacao { color: var(--error); justify-self: center; }
+.excluir-avaliacao:is(:hover, :active) { color: var(--error); background: var(--error-surface); }
 .confirmacao { padding: .75rem; background: var(--panel); border-radius: .5rem; }
 .confirmacao p { margin-bottom: .75rem; }
 .error-notice, .notice { overflow-wrap: anywhere; margin-bottom: .75rem; }
 .error-notice ul { padding-inline-start: 1rem; }
 .experiencias { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
-.experiencias > li { overflow-wrap: anywhere; }
-.experiencias > li + li { border-top: 1px solid var(--divider); padding-top: .75rem; }
-.comentario { margin-top: .375rem; white-space: pre-wrap; }
-.indicadores { display: flex; flex-wrap: wrap; gap: .125rem .75rem; list-style: none; padding: 0; margin: .375rem 0 0; }
-.indicadores li { color: var(--muted); font-size: .8125rem; }
-.ver-experiencias { margin-inline-start: -.375rem; }
+.experiencias > li { min-inline-size: 0; }
+.ver-experiencias { margin-inline-start: -.375rem; margin-block-start: .375rem; }
 @media (max-width: 26rem) { .contribuicao .acoes > button { flex: 1 1 100%; } }

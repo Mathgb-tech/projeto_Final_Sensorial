@@ -28,26 +28,12 @@
   [hidden]="abaAtiva() !== 'experiencias'">
   <section class="bloco" aria-labelledby="titulo-experiencias">
     <h3 id="titulo-experiencias">Experiências da comunidade</h3>
+    @let total = totalAvaliacoes();
+    <p class="estado total-experiencias">{{ formatoContagem.format(total) }} {{ total === 1 ? 'avaliação publicada' : 'avaliações publicadas' }}</p>
     @if (experiencias().length) {
-      <ul class="experiencias">
+      <ul class="experiencias" role="list">
         @for (item of experiencias(); track item.id) {
-          <li>
-            <p class="visita">{{ item.nomeAutor }} · Visita em <time [attr.datetime]="item.dataVisita">{{ dataDaVisita(item.dataVisita) }}</time></p>
-            @if (item.comentario) { <p class="comentario">{{ item.comentario }}</p> }
-            <ul class="indicadores" aria-label="Características informadas">
-              @for (intensidade of intensidades; track intensidade.campo) {
-                @let valor = item[intensidade.campo];
-                @if (valor !== null) {
-                  <li>{{ intensidade.titulo }} · {{ valor }}/5 <span> · {{ escala[valor - 1] }}</span></li>
-                }
-              }
-              @for (frequencia of frequencias; track frequencia.campo) {
-                @if (item[frequencia.campo] !== null) {
-                  <li>{{ frequencia.titulo }} · {{ item[frequencia.campo] ? 'Sim' : 'Não' }}</li>
-                }
-              }
-            </ul>
-          </li>
+          <li><app-experiencia [avaliacao]="item" /></li>
         }
       </ul>
     }
@@ -63,7 +49,7 @@
         (click)="carregarMais()">
         {{ carregandoExperiencias() ? 'Carregando experiências…' : erroExperiencias() ? 'Tentar carregar as experiências' : mais() ? 'Ver mais experiências' : 'Todas as experiências carregadas' }}
       </button>
-    } @else if (!carregandoExperiencias() && !experiencias().length && perfil()?.totalAvaliacoes !== 0) {
+    } @else if (!carregandoExperiencias() && !experiencias().length) {
       <p class="estado">Ainda não há experiências publicadas para este local.</p>
     }
   </section>
@@ -99,11 +85,18 @@
         </div>
       </div>
     } @else if (!sessaoExpirada()) {
-      <div class="acoes">
-        <button class="primary avaliar-local" type="button" id="acao-avaliar" (click)="iniciar()">{{ estadoPropria() === 'erro' ? 'Tentar carregar sua avaliação novamente'
-          : propria() ? 'Editar minha avaliação' : 'Avaliar este local' }}</button>
+      <div class="acoes-contribuicao">
+        <button class="primary avaliar-local" type="button" id="acao-avaliar" (click)="iniciar()">
+          @if (propria() && estadoPropria() !== 'erro') {
+            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#pencil"/></svg>
+          }
+          {{ estadoPropria() === 'erro' ? 'Tentar carregar sua avaliação novamente' : propria() ? 'Editar minha avaliação' : 'Avaliar este local' }}
+        </button>
         @if (propria()) {
-          <button class="secondary" type="button" id="pedir-exclusao" (click)="pedirExclusao()">Excluir minha avaliação</button>
+          <button class="map-button map-button-plain excluir-avaliacao" type="button" id="pedir-exclusao" (click)="pedirExclusao()">
+            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#trash"/></svg>
+            Excluir minha avaliação
+          </button>
         }
       </div>
     }

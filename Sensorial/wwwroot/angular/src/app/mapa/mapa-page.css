@@ -71,7 +71,7 @@
   color: var(--mineral-deep); font-size: .875rem;
 }
 .ordenacao, .result-text .result-compatibilidade { margin-block-start: .375rem; }
-.indice, .result-compatibilidade b, .compatibilidade dd { font-variant-numeric: tabular-nums; }
+.result-compatibilidade b, .compatibilidade dd { font-variant-numeric: tabular-nums; }
 .aviso-personalizacao {
   margin-block: .75rem; padding: .75rem; border-radius: .375rem; background: var(--panel);
 }
@@ -81,11 +81,6 @@
 .compatibilidade h3 { color: var(--mineral-deep); font-size: 1.0625rem; margin: 0 0 .5rem; }
 .compatibilidade h4 { margin-block: .75rem .25rem; font-size: .9375rem; }
 .compatibilidade p { margin-block-start: .375rem; }
-.indice-estimado { display: flex; align-items: center; gap: .625rem; color: var(--muted); }
-.anel-indice { position: relative; display: inline-grid; place-items: center; inline-size: 5.5rem; block-size: 5.5rem; flex: none; }
-.anel-indice svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--divider); stroke-width: 6; }
-.anel-indice .anel-valor { stroke: var(--mineral); transform: rotate(-90deg); transform-origin: center; }
-.anel-indice strong { color: var(--mineral-deep); font-size: .875rem; }
 .compatibilidade dl { margin: 0; }
 .compatibilidade dl div { display: flex; justify-content: space-between; gap: .75rem; padding-block: .25rem; }
 .compatibilidade dd { margin: 0; text-align: end; }

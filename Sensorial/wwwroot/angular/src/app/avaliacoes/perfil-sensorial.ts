@@ -1,8 +1,10 @@
 import { Component, input, signal } from '@angular/core';
+import { BarraIntensidade } from './barra-intensidade';
 import { faixaDaIntensidade, FREQUENCIAS, INTENSIDADES, PerfilSensorial, resumoFrequencia, textoFrequencia, textoMedia } from './avaliacoes-dados';
 
 @Component({
   selector: 'app-perfil-sensorial',
+  imports: [BarraIntensidade],
   templateUrl: './perfil-sensorial.html',
   styleUrl: './perfil-sensorial.css',
 })
@@ -14,14 +16,9 @@ export class PerfilSensorialPainel {
   readonly textoFrequencia = textoFrequencia;
   readonly resumoFrequencia = resumoFrequencia;
   readonly faixaDaIntensidade = faixaDaIntensidade;
-  readonly segmentos = [0, 1, 2, 3, 4];
   readonly detalhesVisiveis = signal(false);
   readonly idsDetalhes = [...INTENSIDADES.map(item => item.perfil), ...FREQUENCIAS.map(item => item.campo)]
     .map(campo => 'dado-sensorial-' + campo).join(' ');
   readonly numeroResumido = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   readonly numeroDetalhado = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-
-  preenchimento(media: number, segmento: number): number {
-    return Math.min(1, Math.max(0, media - segmento)) * 100;
-  }
 }

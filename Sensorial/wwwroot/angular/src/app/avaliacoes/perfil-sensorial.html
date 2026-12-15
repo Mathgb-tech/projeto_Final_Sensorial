@@ -28,9 +28,7 @@
         </dd>
         @if (medida.media !== null) {
           <dd class="barra-segmentada" aria-hidden="true">
-            @for (segmento of segmentos; track segmento) {
-              <span><i [style.inline-size.%]="preenchimento(medida.media, segmento)"></i></span>
-            }
+            <app-barra-intensidade [valor]="medida.media" />
           </dd>
         }
         <dd class="dado-intensidade" [id]="'dado-sensorial-' + item.perfil" [hidden]="!detalhesVisiveis()">

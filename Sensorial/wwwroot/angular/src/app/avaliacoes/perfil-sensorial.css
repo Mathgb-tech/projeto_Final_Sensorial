@@ -16,12 +16,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
   display: block; flex: none; inline-size: 1.875rem; block-size: 1.875rem;
   padding: .375rem; border-radius: .5rem; color: var(--mineral-deep); background: var(--panel);
 }
-.barra-segmentada { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
-.barra-segmentada span, .barra-frequencia {
+.barra-segmentada { grid-column: 1 / -1; }
+.barra-frequencia {
   display: block; block-size: .375rem; border-radius: 1rem;
   background: var(--divider); overflow: hidden;
 }
-.barra-segmentada i, .barra-frequencia i { display: block; block-size: 100%; background: var(--mineral); }
+.barra-frequencia i { display: block; block-size: 100%; background: var(--mineral); }
 .legenda-intensidade {
   display: flex; justify-content: space-between; gap: .5rem;
   margin-block-start: .5rem; font-size: .75rem; color: var(--muted);

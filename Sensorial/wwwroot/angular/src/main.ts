@@ -1,8 +1,9 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { CanDeactivateFn, provideRouter, RouterOutlet } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, provideRouter, Router, RouterOutlet, withInMemoryScrolling } from '@angular/router';
 import { authGuard, jwtInterceptor } from './app/auth';
+import { intencaoDeAcesso } from './app/auth-destino';
 import { LoginPage } from './app/login';
 import { ProfilePage } from './app/profile';
 import { RegistrationPage } from './app/registration';
@@ -25,15 +26,21 @@ class App {
 const protegerFormulario: CanDeactivateFn<{ podeSair(destino: string): boolean }> =
   (componente, _rota, _estado, proximo) => componente.podeSair(proximo.url);
 
+const continuarLinkDoMapa: CanActivateFn = rota => {
+  const intencao = intencaoDeAcesso(rota.queryParamMap.get('acao'), rota.queryParamMap.get('local'));
+  return intencao ? inject(Router).createUrlTree(['/mapa'], { queryParams: intencao }) : true;
+};
+
 bootstrapApplication(App, {
   providers: [
     provideHttpClient(withInterceptors([jwtInterceptor])),
     provideRouter([
-      { path: '', pathMatch: 'full', loadComponent: () => import('./app/mapa/mapa-page').then(m => m.MapaPage), canDeactivate: [protegerFormulario], title: 'Mapa de Salvador · Sensorial' },
+      { path: '', pathMatch: 'full', loadComponent: () => import('./app/home/home-page').then(m => m.HomePage), canActivate: [continuarLinkDoMapa], title: 'Sensorial · Conheça o ambiente antes de chegar' },
+      { path: 'mapa', loadComponent: () => import('./app/mapa/mapa-page').then(m => m.MapaPage), canDeactivate: [protegerFormulario], title: 'Mapa de Salvador · Sensorial' },
       { path: 'login', component: LoginPage, title: 'Entrar · Sensorial' },
       { path: 'cadastro', component: RegistrationPage, canDeactivate: [protegerFormulario], title: 'Criar conta · Sensorial' },
       { path: 'meu-perfil', component: ProfilePage, canActivate: [authGuard], canDeactivate: [protegerFormulario], title: 'Meu perfil · Sensorial' },
       { path: '**', redirectTo: '' },
-    ]),
+    ], withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' })),
   ],
 }).catch(console.error);

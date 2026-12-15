@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, requestError } from './auth';
 import { AuthLayout } from './auth-layout';
-import { INTENCAO_CADASTRO, intencaoDeAcesso, localDaIntencao } from './auth-destino';
+import { INTENCAO_CADASTRO, parametrosDeAcesso, localDaIntencao } from './auth-destino';
 import { focusFirstError, passwordBytes } from './forms';
 
 @Component({
@@ -66,7 +66,7 @@ export class LoginPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
-  readonly intencao = intencaoDeAcesso(this.query.get('acao'), this.query.get('local'));
+  readonly intencao = parametrosDeAcesso(this.query.get('acao'), this.query.get('local'), this.query.get('retorno'));
   readonly retomarCadastro = this.query.get('acao') === INTENCAO_CADASTRO;
   readonly localParaAvaliar = localDaIntencao(this.query.get('acao'), this.query.get('local'));
   readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
@@ -93,7 +93,11 @@ export class LoginPage {
     this.pending.set(true);
     this.auth.login(email.trim(), password).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
       next: () => {
-        void this.router.navigate(['/'], { queryParams: this.intencao });
+        if (this.intencao && 'retorno' in this.intencao) {
+          void this.router.navigate([this.intencao.retorno === 'inicio' ? '/' : '/meu-perfil']);
+        } else {
+          void this.router.navigate(['/mapa'], { queryParams: this.intencao });
+        }
       },
       error: error => this.error.set(requestError(error)),
     });

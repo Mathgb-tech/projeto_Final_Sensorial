@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { destinoProtegido, intencaoDeAcesso, intencaoAvaliar, localDaIntencao, sujeitoJwt } from '../src/app/auth-destino.ts';
+import { destinoProtegido, intencaoDeAcesso, intencaoAvaliar, localDaIntencao, parametrosDeAcesso, sujeitoJwt } from '../src/app/auth-destino.ts';
 import {
   carregarMaisAvaliacoes, dataVisitaLocal, faixaDaIntensidade, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
   resumoFrequencia, temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
@@ -57,6 +57,10 @@ test('login e cadastro só propagam intenções internas reconhecidas', () => {
   assert.deepEqual(intencaoDeAcesso('avaliar-local', '12'), { acao: 'avaliar-local', local: 12 });
   for (const [acao, local] of [['avaliar-local', '-1'], ['avaliar-local', null], ['https://example.com', '12'], [null, '12']])
     assert.equal(intencaoDeAcesso(acao, local), undefined);
+  assert.deepEqual(parametrosDeAcesso(null, null, 'inicio'), { retorno: 'inicio' });
+  assert.deepEqual(parametrosDeAcesso(null, null, 'perfil'), { retorno: 'perfil' });
+  assert.deepEqual(parametrosDeAcesso('avaliar-local', '12', 'inicio'), { acao: 'avaliar-local', local: 12 });
+  assert.equal(parametrosDeAcesso(null, null, 'https://example.com'), undefined);
 });
 
 test('identifica a conta do rascunho por sub e rejeita tokens sem sujeito numérico', () => {

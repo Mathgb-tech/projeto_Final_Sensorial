@@ -269,7 +269,7 @@ export class MapaPage {
     if (avaliar !== null) {
       this.selecionar(avaliar);
       this.retomarAvaliacao.set(avaliar);
-      void this.router.navigate(['/'], { replaceUrl: true });
+      void this.router.navigate(['/mapa'], { replaceUrl: true });
     }
     this.atualizar();
   }
@@ -302,7 +302,7 @@ export class MapaPage {
     this.posicaoPainel.set(this.listaAberta() ? 'intermediario' : 'recolhido');
     this.rascunho.limpar();
     if (this.router.parseUrl(this.router.url).queryParams['acao'] === INTENCAO_CADASTRO)
-      void this.router.navigate(['/'], { replaceUrl: true });
+      void this.router.navigate(['/mapa'], { replaceUrl: true });
     if (focar) this.focar('cadastrar-local');
   }
 

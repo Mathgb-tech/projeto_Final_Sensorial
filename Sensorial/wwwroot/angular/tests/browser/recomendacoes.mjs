@@ -259,7 +259,7 @@ try {
     await evento(cancelar ? 'touchCancel' : 'touchEnd');
   };
 
-  await page.goto(origem);
+  await page.goto(origem + '/mapa');
   await verificar('painel inicial móvel acessível, arraste, cancelamento e controle por teclado', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await esperarPosicao('recolhido');
@@ -678,7 +678,7 @@ try {
     await aviso.filter({ hasText: /Sua sessão expirou/ }).waitFor();
     await link('Entrar na conta').waitFor();
     await page.locator('main > [role="status"]').filter({ hasText: /Sua sessão expirou/ }).waitFor({ state: 'attached' });
-    assert.equal(new URL(page.url()).pathname, '/');
+    assert.equal(new URL(page.url()).pathname, '/mapa');
     assert.equal(await modo.getAttribute('aria-pressed'), 'false');
     assert.equal(await busca.inputValue(), 'sessão expirada');
     assert.equal(await indices.count(), 0);
@@ -820,7 +820,7 @@ try {
     locais[0].totalAvaliacoes = 3;
     locais[2].totalAvaliacoes = 21;
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(origem);
+    await page.goto(origem + '/mapa');
     await busca.fill('café');
     await detalhar(10);
     await abaExperiencias.click();
@@ -902,7 +902,7 @@ try {
   });
 
   await verificar('login contextual volta à aba Experiências com o formulário aberto', async () => {
-    await page.goto(origem);
+    await page.goto(origem + '/mapa');
     await busca.fill('café');
     await detalhar(10);
     await abaExperiencias.click();

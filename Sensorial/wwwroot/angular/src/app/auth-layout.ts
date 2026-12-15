@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
   template: `
     <div class="account-page">
       <header class="account-top">
-        <a routerLink="/">
+        <a routerLink="/mapa">
           <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
           Voltar ao mapa
         </a>

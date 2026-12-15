@@ -108,7 +108,7 @@ export class ProfilePage {
   logout(): void {
     if (!this.podeSair()) return;
     this.auth.logout();
-    void this.router.navigate(['/']);
+    void this.router.navigate(['/mapa']);
   }
 
   private alterado(): boolean {

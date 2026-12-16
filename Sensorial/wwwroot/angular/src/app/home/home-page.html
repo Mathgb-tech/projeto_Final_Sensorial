@@ -10,7 +10,7 @@
       @if (auth.token()) {
         <a class="entrar" routerLink="/meu-perfil">Meu perfil</a>
       } @else {
-        <a class="entrar" routerLink="/login" [queryParams]="{ retorno: 'inicio' }">Entrar</a>
+        <a class="entrar" routerLink="/login">Entrar</a>
       }
       <a class="acao principal" routerLink="/mapa">Explorar mapa</a>
     </div>

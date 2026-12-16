@@ -47,7 +47,7 @@ export class LoginPage {
     this.auth.login(email.trim(), password).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.pending.set(false))).subscribe({
       next: () => {
         if (this.intencao && 'retorno' in this.intencao) {
-          void this.router.navigate([this.intencao.retorno === 'inicio' ? '/' : '/meu-perfil']);
+          void this.router.navigate(['/meu-perfil']);
         } else {
           void this.router.navigate(['/mapa'], { queryParams: this.intencao });
         }

@@ -88,11 +88,29 @@ try {
   await aguardarRota('/login');
   await link('Explorar mapa').click();
   await aguardarRota('/mapa');
+  await pagina.goBack();
+  await aguardarRota('/login');
+  await entrar();
+  await aguardarRota('/mapa');
+
+  await pagina.goto(origem + '/mapa');
+  await pagina.locator('#entrar-mapa').click();
+  await aguardarRota('/login');
+  await entrar();
+  await aguardarRota('/mapa');
+
+  for (const acesso of ['/login', '/login?retorno=inicio']) {
+    await pagina.goto(origem + acesso);
+    await entrar();
+    await aguardarRota('/mapa');
+  }
+  console.log('OK login pela Home, pelo mapa e por acesso direto abre o mapa, inclusive com retorno legado');
+
   await pagina.goto(origem);
   await link('Entrar').click();
   await link('Cadastre-se').click();
   await aguardarRota('/cadastro');
-  assert.equal(new URL(pagina.url()).searchParams.get('retorno'), 'inicio');
+  assert.equal(new URL(pagina.url()).searchParams.has('retorno'), false);
   await pagina.locator('#reg-name').fill(conta.nome);
   await pagina.locator('#reg-email').fill(conta.email);
   await pagina.locator('#reg-password').fill('SenhaDeTeste123!');
@@ -100,13 +118,13 @@ try {
   await botao('Criar conta').click();
   await aguardarRota('/login');
   await entrar();
-  await aguardarRota('/');
-  await titulo.waitFor();
+  await aguardarRota('/mapa');
+  await botao('Sua conta').click();
   await link('Meu perfil').click();
   await aguardarRota('/meu-perfil');
   await link('Voltar ao mapa').click();
   await aguardarRota('/mapa');
-  console.log('OK mapa público, cadastro e login com retorno à Home, perfil autenticado e retorno ao mapa');
+  console.log('OK cadastro e login com destino ao mapa, perfil autenticado e retorno ao mapa');
 
   await pagina.goto(origem + '/meu-perfil');
   await aguardarRota('/login');

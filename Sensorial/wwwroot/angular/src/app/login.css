@@ -1,0 +1,28 @@
+.page-heading { gap: .625rem; margin-block-end: 1.5rem; }
+h1 { font-size: clamp(2.25rem, 3vw, 3.125rem); letter-spacing: -.025em; text-wrap: pretty; }
+.field label { color: var(--mineral-deep); }
+.field input { background: #fcfdfb; border-radius: .25rem; }
+.field input::placeholder { color: var(--muted); opacity: 1; }
+.password-field input { padding-inline-end: 3.5rem; }
+.password-field button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  padding: 0;
+  border-radius: .2rem;
+}
+.password-field button svg { inline-size: 1.25rem; block-size: 1.25rem; }
+form .primary { border-radius: .25rem; }
+.switch-page {
+  border: 0;
+  padding: 0;
+  margin-block-start: .875rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: .25rem;
+  text-align: center;
+  font-size: .9375rem;
+}
+.switch-page a { display: inline-flex; min-block-size: 2.75rem; align-items: center; }

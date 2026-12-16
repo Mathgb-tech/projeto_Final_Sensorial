@@ -86,11 +86,11 @@ try {
   await titulo.waitFor();
   await link('Entrar').click();
   await aguardarRota('/login');
-  await link('Voltar ao mapa').click();
+  await link('Explorar mapa').click();
   await aguardarRota('/mapa');
   await pagina.goto(origem);
   await link('Entrar').click();
-  await link('Crie sua conta').click();
+  await link('Cadastre-se').click();
   await aguardarRota('/cadastro');
   assert.equal(new URL(pagina.url()).searchParams.get('retorno'), 'inicio');
   await pagina.locator('#reg-name').fill(conta.nome);

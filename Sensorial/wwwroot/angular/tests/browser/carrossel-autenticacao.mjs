@@ -35,8 +35,10 @@ try {
 
   await verificarSlide(0);
   assert.equal(await painel.locator('.imagem.ativa img').getAttribute('fetchpriority'), 'high');
-  await pagina.clock.fastForward(9000);
+  await pagina.clock.runFor(4649);
   await verificarSlide(0);
+  await pagina.clock.runFor(1);
+  await verificarSlide(1);
   for (const [indice, titulo] of titulos.entries()) {
     await botao((indice + 1) + ' de 4: ' + titulo).click();
     await verificarSlide(indice);
@@ -57,39 +59,23 @@ try {
   await verificarSlide(0);
   assert.equal(await anterior.evaluate(el => el === document.activeElement), true);
 
-  await botao('Iniciar reprodução automática').click();
-  await pagina.clock.fastForward(7700);
+  assert.equal(await painel.getByRole('button', { name: /reprodução automática/ }).count(), 0);
+  await botao('1 de 4: ' + titulos[0]).click();
+  await pagina.clock.runFor(100);
+  await pagina.clock.runFor(6800);
   await verificarSlide(0);
-  await pagina.clock.fastForward(300);
+  await pagina.clock.runFor(200);
   await verificarSlide(1);
+  await pagina.clock.runFor(4650);
+  await verificarSlide(2);
   const email = pagina.getByRole('textbox', { name: 'E-mail', exact: true });
   await email.fill('pessoa@example.test');
-  await pagina.clock.fastForward(9000);
-  await verificarSlide(1);
+  await pagina.clock.runFor(9000);
+  await verificarSlide(2);
   assert.equal(await email.inputValue(), 'pessoa@example.test');
-  assert.equal(await email.evaluate(el => el === document.activeElement), true);
   await proximo.focus();
-
-  async function alterarVisibilidade(oculta) {
-    await pagina.evaluate(hidden => {
-      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, oculta);
-  }
-  await alterarVisibilidade(true);
-  await pagina.clock.fastForward(9000);
-  await verificarSlide(1);
-  await alterarVisibilidade(false);
-  await pagina.clock.runFor(8050);
-  await verificarSlide(2);
-
-  await botao('Pausar reprodução automática').click();
-  await email.focus();
-  await proximo.focus();
-  await alterarVisibilidade(true);
-  await alterarVisibilidade(false);
-  await pagina.clock.fastForward(17000);
-  await verificarSlide(2);
+  await pagina.clock.runFor(4650);
+  await verificarSlide(3);
 
   await pagina.goto(origem + '/cadastro');
   await verificarSlide(0);

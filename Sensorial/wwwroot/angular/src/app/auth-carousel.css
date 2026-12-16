@@ -106,7 +106,7 @@
 }
 
 .controles, .indicadores { display: flex; align-items: center; }
-.controles { margin-block-start: clamp(.5rem, 2vh, 1.25rem); }
+.controles { justify-content: center; margin-block-start: clamp(.5rem, 2vh, 1.25rem); }
 
 .controles button {
   display: inline-grid;
@@ -141,15 +141,6 @@
 }
 
 .indicadores [aria-current] span { inline-size: 1rem; background: currentColor; }
-
-.controles .reproducao {
-  display: inline-flex;
-  gap: .375rem;
-  justify-content: center;
-  padding-inline: .75rem;
-  margin-inline-start: .5rem;
-  font-size: .875rem;
-}
 
 @media (max-height: 36rem) {
   .mapa img { padding-block-end: 10.5rem; }

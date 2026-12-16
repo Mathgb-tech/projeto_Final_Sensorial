@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, effect, inject, input, signal } from '@angular/core';
 
-const INTERVALO_MS = 8000;
+const INTERVALO_MS = 4650;
+const PAUSA_MANUAL_MS = 2350;
 const FOTOS = 'imagens/autenticacao/';
 
 @Component({
@@ -40,16 +41,22 @@ export class AuthCarousel {
     },
   ];
   protected readonly ativo = signal(0);
-  protected readonly reproduzindo = signal(false);
+  private readonly selecaoManual = signal(0);
+  private aguardarAposSelecao = false;
   protected readonly requisitadas = signal(new Set([0]));
   protected readonly falhas = signal(new Set<number>());
 
   constructor() {
     effect((limpar) => {
       const atual = this.ativo();
-      if (!this.reproduzindo() || !this.abaVisivel() || this.formularioEmUso()) return;
+      this.selecaoManual();
+      if (!this.abaVisivel() || this.formularioEmUso()) return;
+      const intervalo = INTERVALO_MS + (this.aguardarAposSelecao ? PAUSA_MANUAL_MS : 0);
 
-      const temporizador = setTimeout(() => this.selecionar(atual + 1), INTERVALO_MS);
+      const temporizador = setTimeout(() => {
+        this.aguardarAposSelecao = false;
+        this.selecionar(atual + 1);
+      }, intervalo);
       limpar(() => clearTimeout(temporizador));
     });
   }
@@ -60,12 +67,18 @@ export class AuthCarousel {
     this.ativo.set(proximo);
   }
 
+  protected selecionarManual(indice: number): void {
+    this.aguardarAposSelecao = true;
+    this.selecionar(indice);
+    this.selecaoManual.update((versao) => versao + 1);
+  }
+
   protected navegarComTeclado(evento: KeyboardEvent): void {
     if (evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
     if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
 
     evento.preventDefault();
-    this.selecionar(this.ativo() + (evento.key === 'ArrowLeft' ? -1 : 1));
+    this.selecionarManual(this.ativo() + (evento.key === 'ArrowLeft' ? -1 : 1));
   }
 
   protected atualizarVisibilidade(): void {

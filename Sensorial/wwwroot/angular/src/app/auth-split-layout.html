@@ -1,0 +1,30 @@
+<div class="layout">
+  <div class="autenticacao">
+    <header class="marca">
+      <img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="240" height="76">
+    </header>
+    <main class="conteudo" id="conteudo" tabindex="-1">
+      <ng-content />
+    </main>
+    <footer class="rodape">
+      <nav aria-label="Navegação do Sensorial">
+        <a routerLink="/">
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
+          Voltar à Home
+        </a>
+        <a routerLink="/mapa">
+          Explorar mapa
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#map"/></svg>
+        </a>
+      </nav>
+    </footer>
+  </div>
+
+  <aside class="cartografia" aria-label="Salvador, Bahia">
+    <div class="legenda">
+      <p class="chamada">Conheça a cidade no seu ritmo.</p>
+      <p>Mais informação. Mais autonomia.</p>
+      <small>Cartografia de Salvador · IBGE</small>
+    </div>
+  </aside>
+</div>

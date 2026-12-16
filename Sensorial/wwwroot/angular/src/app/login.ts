@@ -4,61 +4,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, requestError } from './auth';
-import { AuthLayout } from './auth-layout';
+import { AuthSplitLayout } from './auth-split-layout';
 import { INTENCAO_CADASTRO, parametrosDeAcesso, localDaIntencao } from './auth-destino';
 import { focusFirstError, passwordBytes } from './forms';
 
 @Component({
-  imports: [AuthLayout, ReactiveFormsModule, RouterLink],
-  template: `
-    <app-auth-layout>
-      <header class="page-heading">
-        <h1>Entre na sua conta</h1>
-        <p>Entre para contribuir no mapa e acessar seu perfil privado.</p>
-      </header>
-      @if (registered) {
-        <p class="notice" role="status">Conta criada. Entre com seu e-mail e senha.</p>
-      }
-      @if (retomarCadastro) {
-        <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar o cadastro do local.' : 'Entre para cadastrar um novo local no mapa.' }}</p>
-      }
-      @if (localParaAvaliar !== null) {
-        <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar sua avaliação.' : 'Entre para avaliar o local que você selecionou.' }}</p>
-      }
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <div class="field">
-          <label for="login-email">E-mail</label>
-          <input id="login-email" name="email" type="email" autocomplete="username" spellcheck="false"
-            maxlength="150" required formControlName="email"
-            [attr.aria-invalid]="email.touched && email.invalid"
-            [attr.aria-describedby]="email.touched && email.invalid ? 'login-email-error' : null">
-          @if (email.touched && email.invalid) {
-            <p class="field-error" id="login-email-error">Informe um e-mail válido.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="login-password">Senha</label>
-          <div class="password-field">
-            <input id="login-password" name="password" [type]="visible() ? 'text' : 'password'"
-              autocomplete="current-password" maxlength="72" required formControlName="password"
-              [attr.aria-invalid]="password.touched && password.invalid"
-              [attr.aria-describedby]="password.touched && password.invalid ? 'login-password-error' : null">
-            <button type="button" class="text-button" (click)="visible.set(!visible())">
-              {{ visible() ? 'Ocultar' : 'Mostrar' }}<span class="sr-only"> senha</span>
-            </button>
-          </div>
-          @if (password.touched && password.invalid) {
-            <p class="field-error" id="login-password-error">{{ password.hasError('required') ? 'Informe sua senha.' : 'Use uma senha de até 72 bytes.' }}</p>
-          }
-        </div>
-        @if (error()) { <p class="error-notice" role="alert">{{ error() }}</p> }
-        <button class="primary full" type="submit" [disabled]="pending()">
-          {{ pending() ? 'Entrando…' : 'Entrar' }}
-        </button>
-      </form>
-      <p class="switch-page">Primeira vez no Sensorial? <a routerLink="/cadastro" [queryParams]="intencao" [state]="{sessaoExpirada}">Crie sua conta</a></p>
-    </app-auth-layout>
-  `,
+  imports: [AuthSplitLayout, ReactiveFormsModule, RouterLink],
+  templateUrl: './login.html',
+  styleUrl: './login.css',
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);

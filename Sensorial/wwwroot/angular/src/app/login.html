@@ -1,0 +1,49 @@
+<app-auth-split-layout>
+  <header class="page-heading">
+    <h1>Bem-vindo de volta.</h1>
+    <p>Entre na sua conta para continuar.</p>
+  </header>
+  @if (registered) {
+    <p class="notice" role="status">Conta criada. Entre com seu e-mail e senha.</p>
+  }
+  @if (retomarCadastro) {
+    <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar o cadastro do local.' : 'Entre para cadastrar um novo local no mapa.' }}</p>
+  }
+  @if (localParaAvaliar !== null) {
+    <p class="notice" role="status">{{ sessaoExpirada ? 'Sua sessão expirou. Entre novamente para retomar sua avaliação.' : 'Entre para avaliar o local que você selecionou.' }}</p>
+  }
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="login-email">E-mail</label>
+      <input id="login-email" name="email" type="email" placeholder="seu@email.com" autocomplete="username" spellcheck="false"
+        maxlength="150" required formControlName="email"
+        [attr.aria-invalid]="email.touched && email.invalid"
+        [attr.aria-describedby]="email.touched && email.invalid ? 'login-email-error' : null">
+      @if (email.touched && email.invalid) {
+        <p class="field-error" id="login-email-error">Informe um e-mail válido.</p>
+      }
+    </div>
+    <div class="field">
+      <label for="login-password">Senha</label>
+      <div class="password-field">
+        <input id="login-password" name="password" [type]="visible() ? 'text' : 'password'"
+          placeholder="Digite sua senha" autocomplete="current-password" maxlength="72" required formControlName="password"
+          [attr.aria-invalid]="password.touched && password.invalid"
+          [attr.aria-describedby]="password.touched && password.invalid ? 'login-password-error' : null">
+        <button type="button" class="text-button" aria-controls="login-password"
+          [attr.aria-label]="visible() ? 'Ocultar senha' : 'Mostrar senha'" (click)="visible.set(!visible())">
+          <svg aria-hidden="true"><use [attr.href]="visible() ? 'sensorial-mapa-icones.svg#eye-off' : 'sensorial-mapa-icones.svg#eye'"/></svg>
+        </button>
+      </div>
+      @if (password.touched && password.invalid) {
+        <p class="field-error" id="login-password-error">{{ password.hasError('required') ? 'Informe sua senha.' : 'Use uma senha de até 72 bytes.' }}</p>
+      }
+    </div>
+    @if (error()) { <p class="error-notice" role="alert">{{ error() }}</p> }
+    <button class="primary full" type="submit" [disabled]="pending()">
+      {{ pending() ? 'Entrando…' : 'Entrar' }}
+    </button>
+  </form>
+  <span class="sr-only" role="status">{{ pending() ? 'Entrando…' : '' }}</span>
+  <p class="switch-page">Não possui uma conta? <a routerLink="/cadastro" [queryParams]="intencao" [state]="{sessaoExpirada}">Cadastre-se</a></p>
+</app-auth-split-layout>

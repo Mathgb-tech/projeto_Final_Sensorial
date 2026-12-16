@@ -113,7 +113,7 @@ export class AuthService {
 }
 
 export const authGuard: CanActivateFn = () =>
-  inject(AuthService).token() ? true : inject(Router).createUrlTree(['/login']);
+  inject(AuthService).token() ? true : inject(Router).createUrlTree(['/login'], { queryParams: { retorno: 'perfil' } });
 
 export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   const destino = destinoProtegido(request.url, request.method, environment.apiUrl, inject(DOCUMENT).baseURI);

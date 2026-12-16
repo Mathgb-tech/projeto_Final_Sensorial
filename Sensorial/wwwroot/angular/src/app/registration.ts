@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, profiles, requestError, sensitiveProfile, sensoryFields } from './auth';
 import { AuthLayout } from './auth-layout';
-import { intencaoDeAcesso } from './auth-destino';
+import { parametrosDeAcesso } from './auth-destino';
 import { ESCALA } from './avaliacoes/avaliacoes-dados';
 import { focusFirstError, passwordBytes, protegerRecarga } from './forms';
 
@@ -20,7 +20,7 @@ export class RegistrationPage {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly destroyRef = inject(DestroyRef);
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
-  readonly intencao = intencaoDeAcesso(this.query.get('acao'), this.query.get('local'));
+  readonly intencao = parametrosDeAcesso(this.query.get('acao'), this.query.get('local'), this.query.get('retorno'));
   readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
   readonly steps = ['Dados da conta', 'Perfil opcional'];
   readonly profiles = profiles;

@@ -1,0 +1,147 @@
+<header class="cabecalho">
+  <div class="margens cabecalho-interno">
+    <a class="marca" routerLink="/"><img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="124" height="39"></a>
+    <nav class="secoes" aria-label="Seções da página">
+      @for (secao of secoes; track secao.id) {
+        <a routerLink="/" [fragment]="secao.id">{{ secao.titulo }}</a>
+      }
+    </nav>
+    <div class="links-conta">
+      @if (auth.token()) {
+        <a class="entrar" routerLink="/meu-perfil">Meu perfil</a>
+      } @else {
+        <a class="entrar" routerLink="/login" [queryParams]="{ retorno: 'inicio' }">Entrar</a>
+      }
+      <a class="acao principal" routerLink="/mapa">Explorar mapa</a>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo" tabindex="-1">
+  <section class="abertura com-meridiano" aria-labelledby="titulo-home">
+    <div class="margens">
+      <div class="abertura-texto">
+        <h1 id="titulo-home">Conheça o ambiente antes de chegar.</h1>
+        <div>
+          <p>Descubra lugares de acordo com suas necessidades sensoriais e explore a cidade com mais informação e autonomia.</p>
+          <div class="abertura-acoes">
+            <a class="acao principal" routerLink="/mapa">Explorar mapa <svg class="seta" aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg></a>
+            <a class="acao secundaria" routerLink="/" fragment="sobre">Conheça o Sensorial</a>
+          </div>
+        </div>
+      </div>
+      <figure class="demonstracao">
+        <div class="janela">
+          <div class="janela-barra" aria-hidden="true"><span>Sensorial / mapa</span></div>
+          <img class="mapa-abertura" src="imagens/home/mapa.webp" alt="Interface desktop do Sensorial mostrando o mapa de Salvador e seus marcadores" width="1440" height="690" fetchpriority="high">
+        </div>
+        <img class="telefone" src="imagens/home/compatibilidade-mobile.webp" alt="Interface móvel com o mapa e a compatibilidade sensorial estimada" width="390" height="844">
+        <figcaption>Dados demonstrativos. Cartografia do IBGE e do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="faixa com-meridiano" aria-labelledby="sobre">
+    <div class="margens">
+      <div class="sobre-intro">
+        <div>
+          <p class="rotulo">Sobre o projeto</p>
+          <h2 id="sobre" tabindex="-1">Cartografia colaborativa para o bem-estar sensorial em Salvador.</h2>
+        </div>
+        <p>O Sensorial é uma plataforma colaborativa que reúne informações sobre estímulos em estabelecimentos e espaços públicos de Salvador, Bahia. Ela ajuda pessoas com sensibilidades sensoriais, incluindo pessoas autistas e outras pessoas neurodivergentes, além de familiares e cuidadores, a planejar suas visitas.</p>
+      </div>
+      <ul class="pilares" role="list">
+        <li>
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#aglomeracao"/></svg>
+          <h3>Plataforma colaborativa</h3>
+          <p>Construída com relatos da comunidade sobre ruído, iluminação, movimento e outras características dos ambientes.</p>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#locate-fixed"/></svg>
+          <h3>Mapa de locais</h3>
+          <p>Visualize estabelecimentos, parques, serviços e outros espaços de Salvador.</p>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#check"/></svg>
+          <h3>Apoio à autonomia sensorial</h3>
+          <p>Planeje deslocamentos e compromissos com mais informação sobre os ambientes que você pretende visitar.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa suave" aria-labelledby="por-que">
+    <div class="margens problema">
+      <div>
+        <p class="rotulo">Por que existimos</p>
+        <h2 id="por-que">Sair de casa não deveria ser uma aposta no escuro.</h2>
+        <p>Para muitas pessoas, a falta de informação sobre o ambiente torna visitas e tarefas do dia a dia mais difíceis.</p>
+      </div>
+      <ul class="dificuldades" role="list">
+        <li>
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#ruido"/></svg>
+          <div><h3>Incerteza sobre os estímulos do ambiente</h3><p>Ruído, iluminação, aglomeração e odores raramente aparecem em mapas tradicionais.</p></div>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#sliders"/></svg>
+          <div><h3>Dificuldade de encontrar locais adequados</h3><p>Cada pessoa tem necessidades sensoriais próprias. As características que ajudam na escolha variam de pessoa para pessoa.</p></div>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#list"/></svg>
+          <div><h3>Falta de informação prática antes de sair</h3><p>Relatos de quem já visitou o local ajudam a escolher horários e ambientes de acordo com suas preferências.</p></div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faixa com-meridiano" aria-labelledby="funcionalidades">
+    <div class="margens">
+      <p class="rotulo">Funcionalidades</p>
+      <h2 id="funcionalidades" tabindex="-1">Recursos pensados para leitura rápida e decisão segura.</h2>
+      <div class="recursos">
+        @for (recurso of recursos; track recurso.imagem) {
+          <article class="recurso">
+            <div>
+              <p class="rotulo">{{ recurso.categoria }}</p>
+              <h3>{{ recurso.titulo }}</h3>
+              <p>{{ recurso.descricao }}</p>
+            </div>
+            <img [src]="'imagens/home/' + recurso.imagem + '.webp'" [alt]="recurso.alt" width="1440" height="690" loading="lazy" decoding="async">
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="faixa suave" aria-labelledby="como-funciona">
+    <div class="margens">
+      <p class="rotulo">Como funciona</p>
+      <h2 id="como-funciona" tabindex="-1">Três passos simples antes de sair de casa.</h2>
+      <ol class="passos" role="list">
+        <li><h3>Pesquise o local ou navegue pelo mapa.</h3><p>Encontre espaços por região, categoria ou endereço no mapa de Salvador.</p></li>
+        <li><h3>Veja o perfil sensorial e as experiências da comunidade.</h3><p>Consulte as características do local, os relatos de visita e a compatibilidade, quando disponível.</p></li>
+        <li><h3>Decida com mais informação antes de sair.</h3><p>Escolha o lugar e o horário que façam sentido para você.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="convite" aria-labelledby="titulo-convite">
+    <div class="margens convite-interno">
+      <div><h2 id="titulo-convite">Explore Salvador no seu ritmo.</h2><p>Descubra lugares, consulte informações sensoriais e compartilhe suas próprias experiências.</p></div>
+      <a class="acao secundaria" routerLink="/mapa">Explorar mapa <svg class="seta" aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg></a>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="margens rodape-interno">
+    <a class="marca" routerLink="/"><img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="124" height="39" loading="lazy"></a>
+    <nav aria-label="Links do rodapé">
+      @for (secao of secoes; track secao.id) {
+        <a routerLink="/" [fragment]="secao.id">{{ secao.titulo }}</a>
+      }
+      <a routerLink="/mapa">Explorar mapa</a>
+    </nav>
+    <p>Sensorial · Salvador, Bahia</p>
+  </div>
+</footer>

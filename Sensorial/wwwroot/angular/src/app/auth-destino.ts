@@ -47,6 +47,10 @@ export function intencaoDeAcesso(acao: string | null, local: string | null) {
   return id === null ? undefined : intencaoAvaliar(id);
 }
 
+export function parametrosDeAcesso(acao: string | null, local: string | null, retorno: string | null) {
+  return intencaoDeAcesso(acao, local) ?? (retorno === 'inicio' || retorno === 'perfil' ? { retorno } : undefined);
+}
+
 export function sujeitoJwt(token: string): string | null {
   try {
     // Usado apenas para isolar rascunhos em memória. A API valida o JWT.

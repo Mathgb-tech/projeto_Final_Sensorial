@@ -156,3 +156,7 @@ form, .field-stack { display: grid; gap: var(--space-4); }
 .map-page-mobile .maplibregl-ctrl-bottom-left .maplibregl-ctrl,
 .map-page-mobile .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin-block-end: 1px; }
 .map-page-mobile .maplibregl-ctrl-attrib { max-width: calc(100vw - 5rem); font-size: .6875rem; line-height: 1.2; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(app-home) { scroll-behavior: smooth; }
+}

@@ -82,8 +82,10 @@ try {
   await email.fill('pessoa@example.test');
   await senha.fill('Senha-para-teste');
   await botao('Mostrar senha').press('Space');
+  await botao('Ocultar senha').waitFor();
   assert.equal(await senha.getAttribute('type'), 'text');
   await botao('Ocultar senha').press('Enter');
+  await botao('Mostrar senha').waitFor();
   assert.equal(await senha.getAttribute('type'), 'password');
   assert.equal(await senha.inputValue(), 'Senha-para-teste');
   await botao('Entrar').click();
@@ -101,7 +103,7 @@ try {
   await pagina.getByText('Entre para avaliar o local que você selecionou.').waitFor();
   await link('Cadastre-se').click();
   await pagina.waitForURL(url => url.pathname === '/cadastro' && url.searchParams.get('local') === '12');
-  assert.equal(await pagina.locator('app-auth-split-layout').count(), 0);
+  await pagina.getByRole('heading', { name: 'Crie sua conta.', exact: true }).waitFor();
   await pagina.goto(origem + '/login');
   await link('Voltar à Home').click();
   await pagina.waitForURL(url => url.pathname === '/');

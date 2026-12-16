@@ -40,6 +40,15 @@ try {
     await botao('Entrar').click();
   };
   const aguardarRota = caminho => pagina.waitForURL(url => url.pathname === caminho);
+  const criarConta = async () => {
+    await pagina.locator('#reg-name').fill(conta.nome);
+    await pagina.locator('#reg-email').fill(conta.email);
+    await pagina.locator('#reg-password').fill('SenhaDeTeste123!');
+    await pagina.locator('#reg-confirmation').fill('SenhaDeTeste123!');
+    await botao('Continuar').click();
+    await botao('Finalizar cadastro').click();
+    await aguardarRota('/login');
+  };
 
   await pagina.goto(origem);
   await titulo.waitFor();
@@ -111,12 +120,7 @@ try {
   await link('Cadastre-se').click();
   await aguardarRota('/cadastro');
   assert.equal(new URL(pagina.url()).searchParams.has('retorno'), false);
-  await pagina.locator('#reg-name').fill(conta.nome);
-  await pagina.locator('#reg-email').fill(conta.email);
-  await pagina.locator('#reg-password').fill('SenhaDeTeste123!');
-  await pagina.locator('#reg-confirmation').fill('SenhaDeTeste123!');
-  await botao('Criar conta').click();
-  await aguardarRota('/login');
+  await criarConta();
   await entrar();
   await aguardarRota('/mapa');
   await botao('Sua conta').click();
@@ -134,10 +138,18 @@ try {
 
   await pagina.goto(origem + '/?acao=cadastrar-local');
   await pagina.waitForURL(url => url.pathname === '/login' && url.searchParams.get('acao') === 'cadastrar-local');
+  await link('Cadastre-se').click();
+  await criarConta();
+  assert.equal(new URL(pagina.url()).searchParams.get('acao'), 'cadastrar-local');
   await entrar();
   await aguardarRota('/mapa');
   await pagina.locator('#titulo-cadastro-local').waitFor();
-  console.log('OK guard de perfil e link legado de contribuição');
+  await pagina.goto(origem + '/login?acao=avaliar-local&local=12');
+  await link('Cadastre-se').click();
+  await criarConta();
+  assert.equal(new URL(pagina.url()).searchParams.get('acao'), 'avaliar-local');
+  assert.equal(new URL(pagina.url()).searchParams.get('local'), '12');
+  console.log('OK perfil protegido e contexto de contribuição durante cadastro e login');
   assert.deepEqual(erros, []);
 } finally {
   await navegador.close();

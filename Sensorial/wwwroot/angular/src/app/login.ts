@@ -11,7 +11,7 @@ import { focusFirstError, passwordBytes } from './forms';
 @Component({
   imports: [AuthSplitLayout, ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
-  styleUrl: './login.css',
+  styleUrl: './auth-form.css',
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);

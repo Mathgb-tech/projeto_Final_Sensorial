@@ -1,31 +1,39 @@
-<app-auth-layout>
-  <header class="page-heading register-heading">
-    <h1>Crie sua conta</h1>
-    <p>Informe seus dados de acesso para contribuir no mapa.</p>
-  </header>
-  <ol class="steps" aria-label="Etapas do cadastro">
+<app-auth-split-layout>
+  <ol class="steps registration-steps" id="registration-steps" role="list" aria-label="Etapas do cadastro">
     @for (label of steps; track label; let i = $index) {
       <li [attr.aria-current]="step() === i ? 'step' : null" [class.complete]="step() > i">
-        <span class="step-circle">{{ i + 1 }}</span><span>{{ label }}</span>
+        <span class="step-circle" aria-hidden="true">
+          @if (step() > i) { <svg><use href="sensorial-mapa-icones.svg#check"/></svg> }
+          @else { {{ i + 1 }} }
+        </span>
+        <span>
+          <span class="sr-only">Etapa {{ i + 1 }} de {{ steps.length }}. {{ step() > i ? 'Concluída. ' : step() < i ? 'Próxima. ' : '' }}</span>
+          {{ label }}
+        </span>
       </li>
     }
   </ol>
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <h2 id="step-heading" tabindex="-1">{{ steps[step()] }}</h2>
+  <form [formGroup]="form" (ngSubmit)="step() === 0 ? camposOpcionais() : submit()" novalidate>
+    <header class="page-heading">
+      <h1 id="step-heading" tabindex="-1">{{ step() === 0 ? 'Crie sua conta.' : 'Personalize sua experiência.' }}</h1>
+      <p>{{ step() === 0 ? 'Preencha seus dados para começar.' :
+        'Informe suas sensibilidades para receber recomendações de lugares mais compatíveis com seu perfil. Esta etapa é opcional.' }}</p>
+    </header>
     <fieldset [disabled]="pending()" class="field-stack">
+      <legend class="sr-only">{{ steps[step()] }}</legend>
       @switch (step()) {
         @case (0) {
           <div class="field-stack" formGroupName="personal">
             <div class="field">
-              <label for="reg-name">Nome</label>
-              <input id="reg-name" name="name" autocomplete="name" maxlength="150" required formControlName="nome"
+              <label for="reg-name">Nome completo</label>
+              <input id="reg-name" name="name" autocomplete="name" placeholder="Como gostaria de ser chamado(a)" maxlength="150" required formControlName="nome"
                 [attr.aria-invalid]="invalid(personal.controls.nome)"
                 [attr.aria-describedby]="invalid(personal.controls.nome) ? 'name-error' : null">
               @if (invalid(personal.controls.nome)) { <p class="field-error" id="name-error">Informe seu nome.</p> }
             </div>
             <div class="field">
               <label for="reg-email">E-mail</label>
-              <input id="reg-email" name="email" type="email" autocomplete="email" spellcheck="false"
+              <input id="reg-email" name="email" type="email" autocomplete="email" placeholder="seu@email.com" spellcheck="false"
                 maxlength="150" required formControlName="email" [attr.aria-invalid]="emailDuplicado() || invalid(personal.controls.email)"
                 [attr.aria-describedby]="emailDuplicado() || invalid(personal.controls.email) ? 'email-error' : null">
               @if (emailDuplicado() || invalid(personal.controls.email)) {
@@ -34,9 +42,15 @@
             </div>
             <div class="field">
               <label for="reg-password">Senha</label>
-              <input id="reg-password" name="new-password" type="password" autocomplete="new-password"
-                maxlength="72" required formControlName="senha" [attr.aria-invalid]="invalid(personal.controls.senha)"
-                [attr.aria-describedby]="invalid(personal.controls.senha) ? 'password-hint password-error' : 'password-hint'">
+              <div class="password-field">
+                <input id="reg-password" name="new-password" [type]="senhaVisivel() ? 'text' : 'password'" autocomplete="new-password" placeholder="Digite sua senha"
+                  maxlength="72" required formControlName="senha" [attr.aria-invalid]="invalid(personal.controls.senha)"
+                  [attr.aria-describedby]="invalid(personal.controls.senha) ? 'password-hint password-error' : 'password-hint'">
+                <button type="button" class="text-button" aria-controls="reg-password"
+                  [attr.aria-label]="senhaVisivel() ? 'Ocultar senha' : 'Mostrar senha'" (click)="senhaVisivel.set(!senhaVisivel())">
+                  <svg aria-hidden="true"><use [attr.href]="senhaVisivel() ? 'sensorial-mapa-icones.svg#eye-off' : 'sensorial-mapa-icones.svg#eye'"/></svg>
+                </button>
+              </div>
               <p id="password-hint" class="hint">Use pelo menos 8 caracteres.</p>
               @if (invalid(personal.controls.senha)) {
                 <p id="password-error" class="field-error">
@@ -45,10 +59,16 @@
               }
             </div>
             <div class="field">
-              <label for="reg-confirmation">Confirme a senha</label>
-              <input id="reg-confirmation" name="confirm-password" type="password" autocomplete="new-password"
-                maxlength="72" required formControlName="confirmation" [attr.aria-invalid]="confirmationInvalid"
-                [attr.aria-describedby]="confirmationInvalid ? 'confirmation-error' : null">
+              <label for="reg-confirmation">Confirmação de senha</label>
+              <div class="password-field">
+                <input id="reg-confirmation" name="confirm-password" [type]="confirmacaoVisivel() ? 'text' : 'password'" autocomplete="new-password" placeholder="Repita sua senha"
+                  maxlength="72" required formControlName="confirmation" [attr.aria-invalid]="confirmationInvalid"
+                  [attr.aria-describedby]="confirmationInvalid ? 'confirmation-error' : null">
+                <button type="button" class="text-button" aria-controls="reg-confirmation"
+                  [attr.aria-label]="confirmacaoVisivel() ? 'Ocultar confirmação de senha' : 'Mostrar confirmação de senha'" (click)="confirmacaoVisivel.set(!confirmacaoVisivel())">
+                  <svg aria-hidden="true"><use [attr.href]="confirmacaoVisivel() ? 'sensorial-mapa-icones.svg#eye-off' : 'sensorial-mapa-icones.svg#eye'"/></svg>
+                </button>
+              </div>
               @if (confirmationInvalid) { <p id="confirmation-error" class="field-error">Repita a mesma senha.</p> }
             </div>
           </div>
@@ -58,16 +78,17 @@
         }
         @case (1) {
           <section class="consent-box field-stack" aria-labelledby="consent-heading">
-            <h3 id="consent-heading">Privacidade e consentimento</h3>
+            <h2 id="consent-heading">Privacidade e consentimento</h2>
             <p id="consent-help">O preenchimento é opcional. Seus dados sensoriais são privados e serão usados para personalizar suas recomendações. Em Meu perfil, você pode alterar as respostas ou retirar o consentimento.</p>
             <label for="consent">
               <input id="consent" name="consent" type="checkbox" formControlName="consent" aria-describedby="consent-help">
               <span>Autorizo o tratamento dos meus dados sensíveis para a personalização da experiência no Sensorial.</span>
             </label>
           </section>
-          <div class="field-stack" formGroupName="profile">
+          <section class="field-stack grupo-sensorial" formGroupName="profile" aria-labelledby="profile-heading">
+            <h2 id="profile-heading">Identificação do perfil</h2>
             <div class="field">
-              <label for="reg-profile">Tipo de perfil</label>
+              <label for="reg-profile">Classificação do perfil</label>
               <select id="reg-profile" name="profile" formControlName="tipoPerfil">
                 @for (option of profiles; track option[0]) {
                   <option [value]="option[0]" [disabled]="!consent.value && sensivel(option[0])">{{ option[1] }}</option>
@@ -85,42 +106,50 @@
                 </select>
               </div>
             }
-          </div>
-          <p class="hint" id="sensitivities-help">
-            {{ consent.value ? 'Indique a intensidade das suas sensibilidades. Todas as respostas são opcionais.'
-              : 'Autorize o tratamento dos dados sensíveis para habilitar estes campos.' }}
-          </p>
-          <div class="sensory-grid" formGroupName="sensitivities">
-            @for (field of sensoryFields; track field[0]) {
-              <div class="field">
-                <label [for]="field[0]">{{ field[1] }}</label>
-                <select [id]="field[0]" [name]="field[0]" [formControlName]="field[0]" aria-describedby="sensitivities-help">
-                  <option [ngValue]="null">Sem resposta</option>
-                  @for (description of scale; track description; let i = $index) {
-                    <option [ngValue]="i + 1">{{ i + 1 }} · {{ description }}</option>
-                  }
-                </select>
-              </div>
-            }
-          </div>
+          </section>
+          <section class="field-stack grupo-sensorial" aria-labelledby="sensory-heading">
+            <h2 id="sensory-heading">Níveis de sensibilidade</h2>
+            <p class="hint" id="sensitivities-help">
+              {{ consent.value ? 'Indique a intensidade das suas sensibilidades. Todas as respostas são opcionais.'
+                : 'Autorize o tratamento dos dados sensíveis para habilitar estes campos.' }}
+            </p>
+            <div class="lista-sensibilidades" formGroupName="sensitivities">
+              @for (field of sensoryFields; track field[0]) {
+                <div class="field sensibilidade">
+                  <label [for]="field[0]">
+                    <svg aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + field[0]"/></svg>
+                    {{ field[1] }}
+                  </label>
+                  <select [id]="field[0]" [name]="field[0]" [formControlName]="field[0]" aria-describedby="sensitivities-help">
+                    <option [ngValue]="null">Não informado</option>
+                    @for (description of scale; track description; let i = $index) {
+                      <option [ngValue]="i + 1">{{ i + 1 }} · {{ description }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+          </section>
         }
       }
     </fieldset>
     @if (error()) { <p class="error-notice" role="alert">{{ error() }}</p> }
+    @if (step() === 1) {
+      <button class="atalho-perfil" type="button" (click)="submit(true)" [disabled]="pending()">
+        Pular e concluir sem perfil sensorial
+      </button>
+    }
     <div class="form-actions">
-      @if (step() > 0) {
-        <button class="secondary" type="button" [disabled]="pending()" (click)="goTo(step() - 1)">Voltar</button>
+      @if (step() === 1) {
+        <button class="secondary" type="button" [disabled]="pending()" (click)="goTo(0)">Voltar</button>
       }
       <button class="primary" type="submit" [disabled]="pending()">
-        {{ pending() ? 'Criando conta…' : 'Criar conta' }}
+        {{ pending() ? 'Criando conta…' : step() === 0 ? 'Continuar' : 'Finalizar cadastro' }}
       </button>
     </div>
-    @if (step() === 0) {
-      <button type="button" class="secondary" (click)="camposOpcionais()" [disabled]="pending()">Preencher perfil opcional</button>
-    }
-    @if (step() === 1 || consent.value) {
-      <button type="button" class="secondary" (click)="submit(true)" [disabled]="pending()">Criar conta sem perfil sensorial</button>
-    }
   </form>
-  <p class="switch-page">Já tem uma conta? <a routerLink="/login" [queryParams]="intencao" [state]="{sessaoExpirada}">Entre no Sensorial</a></p>
-</app-auth-layout>
+  <span class="sr-only" role="status">{{ pending() ? 'Criando conta…' : '' }}</span>
+  @if (step() === 0) {
+    <p class="switch-page">Já possui uma conta? <a routerLink="/login" [queryParams]="intencao" [state]="{sessaoExpirada}">Entrar</a></p>
+  }
+</app-auth-split-layout>

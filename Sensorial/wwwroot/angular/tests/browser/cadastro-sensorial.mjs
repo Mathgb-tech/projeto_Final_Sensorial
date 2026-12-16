@@ -17,6 +17,7 @@ const senha = 'SenhaDeTeste123!';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
 try {
   const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
+  page.on('dialog', dialogo => dialogo.accept());
   await page.route('**/*', rota => {
     const url = new URL(rota.request().url());
     return url.origin === urlSite.origin || url.origin === api ? rota.continue() : rota.abort();
@@ -50,7 +51,7 @@ try {
   }
 
   async function abrirPerfilOpcional() {
-    await botao('Preencher perfil opcional').click();
+    await botao('Continuar').click();
     await page.getByRole('heading', { name: 'Privacidade e consentimento', exact: true }).waitFor();
   }
 
@@ -71,7 +72,7 @@ try {
   }
 
   async function cadastrar(email, autoriza, valores, {
-    acao = 'Criar conta', tipoPerfil = 'NaoInformado', nivelSuporte = null,
+    acao = 'Finalizar cadastro', tipoPerfil = 'NaoInformado', nivelSuporte = null,
   } = {}) {
     const cadastro = await resposta('POST', '/api/auth/cadastro', () => botao(acao).click());
     assert.equal(cadastro.status(), 201);
@@ -79,10 +80,12 @@ try {
       perfil: { nome: 'Pessoa de teste', email, tipoPerfil, nivelSuporte },
       senha, consentimento: autoriza, sensibilidades: valores,
     });
+    await page.waitForURL(url => url.pathname === '/login');
     await campo('login-email').fill(email);
     await campo('login-password').fill(senha);
     const login = await resposta('POST', '/api/auth/login', () => botao('Entrar').click());
     assert.equal(login.status(), 200);
+    await page.waitForURL(url => url.pathname === '/mapa');
     await botao('Sua conta').waitFor();
     assert.equal(await botao('Para mim').getAttribute('aria-pressed'), 'false');
     const perfil = await resposta('GET', '/api/usuarios/me', () => botao('Sua conta').click());
@@ -110,12 +113,78 @@ try {
     }
   }
 
+  for (const [width, height] of [[360, 640], [390, 844], [768, 1024], [1024, 800], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origem + '/cadastro');
+    await page.getByRole('heading', { name: 'Crie sua conta.', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    assert.equal(await page.getByRole('complementary', { name: 'Salvador, Bahia' }).isVisible(), width > 832);
+    if (width === 390 || width === 1440) await captura('etapa-1-' + width);
+
+    await botao('Continuar').press('Enter');
+    await page.waitForFunction(() => document.activeElement.id === 'reg-name');
+    assert.equal(await campo('reg-name').getAttribute('aria-describedby'), 'name-error');
+    await campo('reg-name').fill('Pessoa de teste');
+    await campo('reg-email').fill('pessoa@example.test');
+    await campo('reg-password').fill(senha);
+    await campo('reg-confirmation').fill('Confirmação diferente');
+    await botao('Continuar').press('Enter');
+    await page.waitForFunction(() => document.activeElement.id === 'reg-confirmation');
+    await page.getByText('Repita a mesma senha.').waitFor();
+
+    await campo('reg-confirmation').fill(senha);
+    await botao('Mostrar senha').press('Space');
+    await botao('Ocultar senha').waitFor();
+    assert.equal(await campo('reg-password').getAttribute('type'), 'text');
+    assert.equal(await campo('reg-confirmation').getAttribute('type'), 'password');
+    await botao('Ocultar senha').press('Enter');
+    await botao('Mostrar confirmação de senha').press('Space');
+    await botao('Ocultar confirmação de senha').waitFor();
+    assert.equal(await campo('reg-confirmation').getAttribute('type'), 'text');
+    await abrirPerfilOpcional();
+    await page.waitForFunction(() => document.activeElement.id === 'step-heading');
+    assert.equal(await campo('reg-name').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.locator('#registration-steps [aria-current="step"]').filter({ hasText: 'Perfil sensorial opcional' }).waitFor();
+    await page.locator('#registration-steps .complete').filter({ hasText: 'Concluída' }).waitFor();
+    assert.equal(await consentimento.isChecked(), false);
+    assert.equal(await campo('ruido').isDisabled(), true);
+    assert.equal(await campo('ruido').locator('option').count(), 6);
+    if (width === 390 || width === 1440) {
+      await campo('step-heading').blur();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await captura('etapa-2-' + width);
+    }
+    await botao('Voltar').click();
+    await page.waitForFunction(() => document.activeElement.id === 'step-heading');
+    assert.equal(await campo('reg-name').inputValue(), 'Pessoa de teste');
+    assert.equal(await campo('reg-email').inputValue(), 'pessoa@example.test');
+    assert.equal(await campo('reg-password').inputValue(), senha);
+    assert.equal(await campo('reg-confirmation').inputValue(), senha);
+    assert.equal(await campo('reg-confirmation').getAttribute('type'), 'password');
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  console.log('OK duas etapas em cinco larguras, foco, senhas, erros de campo e dados preservados ao voltar');
+
   {
     const email = await iniciar('sem-perfil');
-    await cadastrar(email, false, null);
+    await abrirPerfilOpcional();
+    await cadastrar(email, false, null, { acao: 'Pular e concluir sem perfil sensorial' });
     await botao('Fechar menu da conta').click();
     await recomendar(403, 'consentimento_necessario');
     console.log('OK cadastro sem perfil, login e 403 de consentimento');
+
+    await iniciar('email-duplicado');
+    await campo('reg-email').fill(email);
+    await abrirPerfilOpcional();
+    const repetido = await resposta('POST', '/api/auth/cadastro', () => botao('Finalizar cadastro').click());
+    assert.equal(repetido.status(), 409);
+    await page.getByRole('alert').filter({ hasText: 'Esse e-mail já está cadastrado.' }).waitFor();
+    await page.waitForFunction(() => document.activeElement.id === 'reg-email');
+    assert.equal(await campo('reg-email').inputValue(), email);
+    assert.equal(await campo('reg-name').inputValue(), 'Pessoa de teste');
+    assert.equal(await campo('reg-password').inputValue(), senha);
+    console.log('OK e-mail duplicado volta à primeira etapa e focaliza o campo com erro');
   }
   {
     const email = await iniciar('perfil-completo');
@@ -136,7 +205,6 @@ try {
     assert.equal(await consentimento.isChecked(), true);
     assert.equal(await campo('reg-profile').inputValue(), 'Autista');
     assert.equal(await campo('ruido').locator('option:checked').textContent(), '5 · Muito alta');
-    await botao('Voltar').click();
     await cadastrar(email, true, sensibilidades, { tipoPerfil: 'Autista', nivelSuporte: 1 });
     await page.locator('#menu-conta').getByText('Muito alta · 5 de 5', { exact: true }).first().waitFor();
     await botao('Fechar menu da conta').click();
@@ -158,7 +226,8 @@ try {
     await consentimento.check();
     await preencher({ iluminacao: 4 });
     await botao('Voltar').click();
-    await cadastrar(email, false, null, { acao: 'Criar conta sem perfil sensorial' });
+    await abrirPerfilOpcional();
+    await cadastrar(email, false, null, { acao: 'Pular e concluir sem perfil sensorial' });
     console.log('OK opção explícita de criar conta sem perfil sensorial');
   }
   {
@@ -172,7 +241,7 @@ try {
     assert.equal(await campo('odores').isDisabled(), true);
     assert.equal(await campo('reg-profile').inputValue(), 'NaoInformado');
     await campo('support').waitFor({ state: 'detached' });
-    assert.equal(await campo('odores').locator('option:checked').textContent(), 'Sem resposta');
+    assert.equal(await campo('odores').locator('option:checked').textContent(), 'Não informado');
     await cadastrar(email, false, null);
     console.log('OK desmarcar limpa classificação sensível, suporte e sensibilidades');
   }

@@ -4,14 +4,15 @@ import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, Validat
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService, profiles, requestError, sensitiveProfile, sensoryFields } from './auth';
-import { AuthLayout } from './auth-layout';
+import { AuthSplitLayout } from './auth-split-layout';
 import { parametrosDeAcesso } from './auth-destino';
 import { ESCALA } from './avaliacoes/avaliacoes-dados';
 import { focusFirstError, passwordBytes, protegerRecarga } from './forms';
 
 @Component({
-  imports: [AuthLayout, ReactiveFormsModule, RouterLink],
+  imports: [AuthSplitLayout, ReactiveFormsModule, RouterLink],
   templateUrl: './registration.html',
+  styleUrls: ['./auth-form.css', './registration.css'],
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)' },
 })
 export class RegistrationPage {
@@ -22,12 +23,14 @@ export class RegistrationPage {
   private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
   readonly intencao = parametrosDeAcesso(this.query.get('acao'), this.query.get('local'), this.query.get('retorno'));
   readonly sessaoExpirada = this.router.currentNavigation()?.extras.state?.['sessaoExpirada'] === true;
-  readonly steps = ['Dados da conta', 'Perfil opcional'];
+  readonly steps = ['Dados da conta', 'Perfil sensorial opcional'];
   readonly profiles = profiles;
   readonly sensoryFields = sensoryFields;
   readonly scale = ESCALA;
   readonly sensivel = sensitiveProfile;
   readonly step = signal(0);
+  readonly senhaVisivel = signal(false);
+  readonly confirmacaoVisivel = signal(false);
   readonly pending = signal(false);
   readonly error = signal('');
   readonly emailDuplicado = signal(false);
@@ -85,8 +88,13 @@ export class RegistrationPage {
 
   goTo(step: number): void {
     this.error.set('');
+    this.senhaVisivel.set(false);
+    this.confirmacaoVisivel.set(false);
     this.step.set(step);
-    requestAnimationFrame(() => document.getElementById('step-heading')?.focus());
+    requestAnimationFrame(() => {
+      document.getElementById('registration-steps')?.scrollIntoView({ block: 'start' });
+      document.getElementById('step-heading')?.focus({ preventScroll: true });
+    });
   }
 
   camposOpcionais(): void {

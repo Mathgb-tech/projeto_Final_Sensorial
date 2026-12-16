@@ -1,8 +1,6 @@
 :host {
   display: block;
   --marfim: #f2f3eb;
-  --floresta: #193c35;
-  --salvia: #b9cdbd;
 }
 
 .layout {
@@ -36,31 +34,16 @@
 .rodape a:hover { text-decoration: underline; }
 .rodape svg { flex: none; inline-size: 1rem; block-size: 1rem; }
 
-.cartografia {
+.painel {
   position: sticky;
   inset-block-start: 0;
   block-size: 100svh;
   min-block-size: 25rem;
-  display: flex;
-  align-items: end;
-  padding: clamp(2rem, 4vw, 4.5rem);
-  background:
-    linear-gradient(to top, var(--floresta), transparent 34%),
-    var(--floresta) url('/imagens/login/salvador.svg') center / cover no-repeat;
-  color: var(--salvia);
 }
-.chamada {
-  color: #fcfdfb;
-  font: 400 clamp(2.25rem, 3.1vw, 3.35rem)/1.05 var(--font-display);
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
-.chamada + p { margin-block-start: .6rem; font-size: 1.0625rem; }
-.legenda small { display: block; margin-block-start: .8rem; font-size: .75rem; }
 
 @media (max-width: 52rem) {
   .layout { grid-template-columns: 1fr; }
-  .cartografia { display: none; background-image: none; }
+  .painel { display: none; }
   .autenticacao {
     padding-inline: clamp(1rem, 5.5vw, 2.5rem);
     padding-block: clamp(1rem, 5vh, 2.5rem) max(.75rem, env(safe-area-inset-bottom));

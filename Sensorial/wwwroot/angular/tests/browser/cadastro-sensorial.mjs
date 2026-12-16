@@ -118,7 +118,7 @@ try {
     await page.goto(origem + '/cadastro');
     await page.getByRole('heading', { name: 'Crie sua conta.', exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-    assert.equal(await page.getByRole('complementary', { name: 'Salvador, Bahia' }).isVisible(), width > 832);
+    assert.equal(await page.getByRole('complementary', { name: 'Apresentação do Sensorial' }).isVisible(), width > 832);
     if (width === 390 || width === 1440) await captura('etapa-1-' + width);
 
     await botao('Continuar').press('Enter');

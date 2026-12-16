@@ -3,7 +3,8 @@
     <header class="marca">
       <img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="240" height="76">
     </header>
-    <main class="conteudo" id="conteudo" tabindex="-1">
+    <main class="conteudo" id="conteudo" tabindex="-1"
+          (focusin)="atualizarFoco($event.target)" (focusout)="atualizarFoco($event.relatedTarget)">
       <ng-content />
     </main>
     <footer class="rodape">
@@ -20,11 +21,9 @@
     </footer>
   </div>
 
-  <aside class="cartografia" aria-label="Salvador, Bahia">
-    <div class="legenda">
-      <p class="chamada">Conheça a cidade no seu ritmo.</p>
-      <p>Mais informação. Mais autonomia.</p>
-      <small>Cartografia de Salvador · IBGE</small>
-    </div>
-  </aside>
+  @if (desktop()) {
+    <aside class="painel" aria-label="Apresentação do Sensorial" aria-roledescription="carrossel">
+      <app-auth-carousel [formularioEmUso]="formularioEmUso()" />
+    </aside>
+  }
 </div>

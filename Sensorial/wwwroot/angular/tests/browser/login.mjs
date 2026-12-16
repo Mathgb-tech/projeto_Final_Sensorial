@@ -27,7 +27,7 @@ try {
   const botao = nome => pagina.getByRole('button', { name: nome, exact: true });
   const titulo = pagina.getByRole('heading', { name: 'Bem-vindo de volta.', level: 1 });
   const formulario = pagina.locator('form');
-  const painel = pagina.getByRole('complementary', { name: 'Salvador, Bahia' });
+  const painel = pagina.getByRole('complementary', { name: 'Apresentação do Sensorial' });
   const email = pagina.getByLabel('E-mail', { exact: true });
   const senha = pagina.getByLabel('Senha', { exact: true });
   const pasta = process.env.SCREENSHOT_DIR;
@@ -46,10 +46,10 @@ try {
     if (width > 832) {
       assert(Math.abs((await painel.boundingBox()).width / width - .55) < .01);
       assert(caixaLogo.width >= 220 && caixaLogo.width <= 260);
-      await pagina.waitForFunction(() => performance.getEntriesByName(new URL('/imagens/login/salvador.svg', location.href).href).length > 0);
+      await pagina.waitForFunction(() => performance.getEntriesByName(new URL('/imagens/autenticacao/elevador-lacerda.webp', location.href).href).length > 0);
     } else {
       assert(caixaLogo.width >= 180 && caixaLogo.width <= 220);
-      assert.equal(pedidos.some(pedido => pedido.endsWith('/salvador.svg')), false);
+      assert.equal(pedidos.some(pedido => pedido.startsWith('/imagens/autenticacao/')), false);
     }
     assert.equal(await pagina.locator('.auth-content').count(), 0);
     if (pasta) {
@@ -59,7 +59,7 @@ try {
     }
   }
   assert.equal(pedidos.some(pedido => pedido.includes('maptiler') || pedido.startsWith('/api/')), false);
-  console.log('OK desktop e mobile em cinco larguras, logos proporcionais e cartografia estática');
+  console.log('OK desktop e mobile em cinco larguras, logos proporcionais e carrossel no desktop');
 
   await pagina.setViewportSize({ width: 390, height: 430 });
   await pagina.keyboard.press('Tab');

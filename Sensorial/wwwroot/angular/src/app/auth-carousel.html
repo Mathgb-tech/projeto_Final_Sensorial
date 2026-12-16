@@ -1,0 +1,62 @@
+<div class="carrossel" (keydown)="navegarComTeclado($event)">
+  <div class="imagens" aria-hidden="true">
+    @for (slide of slides; track slide.imagem; let i = $index) {
+      <div class="imagem"
+           [class.ativa]="ativo() === i"
+           [class.elevador]="i === 0"
+           [class.caminho]="i === 1"
+           [class.biblioteca]="i === 2"
+           [class.mapa]="i === 3"
+           [class.fallback]="falhas().has(i)">
+        @if (falhas().has(i)) {
+          <small class="credito">Cartografia de Salvador · IBGE</small>
+        } @else if (requisitadas().has(i)) {
+          <img [src]="slide.imagem" alt="" [attr.fetchpriority]="i === 0 ? 'high' : null"
+               decoding="async" (load)="imagemCarregada(i)" (error)="imagemIndisponivel(i)">
+        }
+      </div>
+    }
+  </div>
+
+  <div class="conteudo">
+    <div class="legendas" [attr.aria-live]="reproduzindo() ? 'off' : 'polite'" aria-atomic="true">
+      @for (slide of slides; track slide.imagem; let i = $index) {
+        <div class="legenda" [class.ativa]="ativo() === i"
+             role="group" aria-roledescription="slide" [attr.aria-label]="(i + 1) + ' de ' + slides.length"
+             [attr.aria-hidden]="ativo() !== i">
+          <p class="titulo">{{ slide.titulo }}</p>
+          <p class="descricao">{{ slide.descricao }}</p>
+        </div>
+      }
+    </div>
+
+    <div class="controles" role="group" aria-label="Controles do carrossel">
+      <button type="button" class="seta" aria-label="Slide anterior" (click)="selecionar(ativo() - 1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </button>
+      <div class="indicadores" role="group" aria-label="Selecionar slide">
+        @for (slide of slides; track slide.imagem; let i = $index) {
+          <button type="button" [attr.aria-label]="(i + 1) + ' de ' + slides.length + ': ' + slide.titulo"
+                  [attr.aria-current]="ativo() === i ? 'true' : null" (click)="selecionar(i)">
+            <span aria-hidden="true"></span>
+          </button>
+        }
+      </div>
+      <button type="button" class="seta" aria-label="Próximo slide" (click)="selecionar(ativo() + 1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button type="button" class="reproducao"
+              [attr.aria-label]="reproduzindo() ? 'Pausar reprodução automática' : 'Iniciar reprodução automática'"
+              (click)="reproduzindo.set(!reproduzindo())">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          @if (reproduzindo()) {
+            <path d="M9 6v12m6-12v12"/>
+          } @else {
+            <path d="m9 5 10 7-10 7z"/>
+          }
+        </svg>
+        <span>{{ reproduzindo() ? 'Pausar' : 'Reproduzir' }}</span>
+      </button>
+    </div>
+  </div>
+</div>

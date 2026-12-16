@@ -57,7 +57,7 @@ test('login e cadastro só propagam intenções internas reconhecidas', () => {
   assert.deepEqual(intencaoDeAcesso('avaliar-local', '12'), { acao: 'avaliar-local', local: 12 });
   for (const [acao, local] of [['avaliar-local', '-1'], ['avaliar-local', null], ['https://example.com', '12'], [null, '12']])
     assert.equal(intencaoDeAcesso(acao, local), undefined);
-  assert.deepEqual(parametrosDeAcesso(null, null, 'inicio'), { retorno: 'inicio' });
+  assert.equal(parametrosDeAcesso(null, null, 'inicio'), undefined);
   assert.deepEqual(parametrosDeAcesso(null, null, 'perfil'), { retorno: 'perfil' });
   assert.deepEqual(parametrosDeAcesso('avaliar-local', '12', 'inicio'), { acao: 'avaliar-local', local: 12 });
   assert.equal(parametrosDeAcesso(null, null, 'https://example.com'), undefined);

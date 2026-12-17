@@ -88,7 +88,7 @@ try {
     };
   };
 
-  await page.route('**/*', async rota => {
+  const responder = async rota => {
     const req = rota.request();
     const url = new URL(req.url());
     const { pathname, searchParams } = url;
@@ -198,7 +198,8 @@ try {
     if (metodo === 'POST') item.totalAvaliacoes++;
     propria = { id: 32, localId: item.id, ...req.postDataJSON() };
     return json(propria, metodo === 'POST' ? 201 : 200);
-  });
+  };
+  await page.route('**/*', responder);
 
   const botao = nome => page.getByRole('button', { name: nome, exact: true });
   const link = nome => page.getByRole('link', { name: nome, exact: true });
@@ -913,6 +914,156 @@ try {
     await page.locator('#titulo-formulario-avaliacao').waitFor();
     assert.equal(await abaExperiencias.getAttribute('aria-selected'), 'true');
     await page.getByRole('heading', { name: 'Z café', exact: true }).waitFor();
+  });
+
+  await verificar('prévia desktop distingue marcadores, agrupamentos e seleção fixada', async () => {
+    const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const errosDesktop = [];
+    desktop.on('pageerror', erro => errosDesktop.push(erro.message));
+    await desktop.route('**/*', responder);
+    estado = 'normal';
+    // O cadastro colaborativo exercitado antes pode sobrepor os pontos desta cena.
+    locais.splice(4);
+    propria = null;
+    indice = 92.53;
+    await desktop.goto(origem + '/login');
+    await desktop.locator('#login-email').fill('teste@example.com');
+    await desktop.locator('#login-password').fill('senha-teste');
+    await desktop.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await desktop.getByRole('button', { name: 'Sua conta' }).waitFor();
+    await desktop.locator('#personalizar-mapa').click();
+    const lista = desktop.locator('#resultados-mapa');
+    await lista.locator('#resultado-13').waitFor();
+    await desktop.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-mapa-canvas'))?.pronto());
+
+    const mapa = (acao, args) => desktop.evaluate(([fn, argumentos]) => {
+      const sdk = window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa;
+      if (fn === 'camera') return [sdk.getCenter().toArray(), sdk.getZoom()];
+      if (fn === 'zoom') sdk.jumpTo({ center: [-38.468, -12.975], zoom: argumentos });
+    }, [acao, args]);
+    const estabilizarMapa = () => desktop.waitForFunction(() => {
+      const elemento = document.querySelector('app-mapa-canvas');
+      const sdk = window.ng.getComponent(elemento).mapa;
+      const pagina = window.ng.getOwningComponent(elemento);
+      return !sdk.isMoving() && sdk.loaded() && !pagina.carregando();
+    });
+    const ponto = async (camada, id) => {
+      const posicao = await desktop.waitForFunction(([camada, id]) => {
+        const sdk = window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa;
+        const feature = sdk.queryRenderedFeatures({ layers: [camada] })
+          .find(item => id === null || item.properties.id === id);
+        if (!feature) return false;
+        const { x, y } = sdk.project(feature.geometry.coordinates);
+        return { x, y };
+      }, [camada, id]);
+      return posicao.jsonValue();
+    };
+    const individuais = id => ponto('sensorial-pontos', id);
+    const apontar = ({ x, y }) => desktop.mouse.move(x, y);
+    const clicar = ({ x, y }) => desktop.mouse.click(x, y);
+    const fora = { x: 1050, y: 415 };
+    const previa = desktop.locator('[data-previa]');
+    const h = (nome, raiz = desktop) => raiz.getByRole('heading', { name: nome, exact: true });
+    const pedidosDetalhes = () => pedidos.filter(p => /^\/api\/locais\/\d+/.test(p.rota)).length;
+
+    await mapa('zoom', 12);
+    await estabilizarMapa();
+    const grupo = await ponto('sensorial-grupos', null);
+    const antesGrupo = pedidosDetalhes();
+    await apontar(grupo);
+    await desktop.waitForTimeout(420);
+    assert.equal(await previa.count(), 0);
+    assert.equal(pedidosDetalhes(), antesGrupo);
+    await clicar(grupo);
+    await desktop.waitForFunction(() =>
+      window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa.getZoom() > 12);
+
+    await estabilizarMapa();
+    await mapa('zoom', 16);
+    await estabilizarMapa();
+    const primeiro = await individuais(10);
+    const segundo = await individuais(11);
+    const vazio = await individuais(13);
+    await desktop.clock.install();
+    await desktop.clock.pauseAt(new Date(Date.now() + 1000));
+    const antesRapido = pedidosDetalhes();
+    await apontar(primeiro);
+    await apontar(segundo);
+    await apontar(fora);
+    await desktop.clock.runFor(420);
+    assert.equal(pedidosDetalhes(), antesRapido);
+    await desktop.clock.resume();
+
+    const camera = await mapa('camera');
+    const campoBusca = desktop.locator('#busca-local');
+    await campoBusca.focus();
+    await apontar(primeiro);
+    await h('Z café', previa).waitFor();
+    await previa.getByRole('heading', { name: 'Como é o ambiente?' }).waitFor();
+    assert.deepEqual(await mapa('camera'), camera);
+    assert.equal(await campoBusca.evaluate(el => el === document.activeElement), true);
+    assert.equal(await lista.isVisible(), false);
+    assert.equal(await previa.getByRole('tab', { name: 'Experiências' }).count(), 0);
+    await previa.getByRole('heading', { name: 'Compatibilidade com seu perfil' }).waitFor();
+    if (process.env.SCREENSHOT_DIR) {
+      await mkdir(process.env.SCREENSHOT_DIR, { recursive: true });
+      await desktop.evaluate(() => document.fonts.ready);
+      await desktop.screenshot({ path: join(process.env.SCREENSHOT_DIR, 'previa-marcador-desktop.png') });
+    }
+    await apontar(fora);
+    await previa.waitFor({ state: 'hidden' });
+    await lista.locator('#resultado-10').waitFor();
+
+    await apontar(primeiro);
+    await h('Z café', previa).waitFor();
+    await campoBusca.press('Escape');
+    await previa.waitFor({ state: 'hidden' });
+    await apontar(fora);
+    await apontar(primeiro);
+    await h('Z café', previa).waitFor();
+    await previa.getByRole('heading', { name: 'Como é o ambiente?' }).waitFor();
+    const antesFixar = pedidos.length;
+    await clicar(primeiro);
+    await previa.waitFor({ state: 'hidden' });
+    await desktop.getByRole('tab', { name: 'Experiências', exact: true }).waitFor();
+    await apontar(segundo);
+    await desktop.waitForTimeout(420);
+    assert.equal(await h('Z café').isVisible(), true);
+    if (process.env.SCREENSHOT_DIR) {
+      await desktop.screenshot({ path: join(process.env.SCREENSHOT_DIR, 'selecao-fixada-desktop.png') });
+    }
+    assert.equal(pedidos.slice(antesFixar).filter(p =>
+      [api + '/10', api + '/10/perfil-sensorial'].includes(p.rota)).length, 0);
+    await clicar(segundo);
+    await h('A café').waitFor();
+    await desktop.getByRole('button', { name: 'Fechar detalhes' }).click();
+    await apontar(vazio);
+    await previa.getByText('Este local ainda não possui avaliações sensoriais.').waitFor();
+
+    await mapa('zoom', 17);
+    await previa.waitFor({ state: 'hidden' });
+    await estabilizarMapa();
+    const liberar = Promise.withResolvers();
+    const segurar = async rota => {
+      await liberar.promise;
+      await responder(rota).catch(() => {});
+    };
+    await desktop.route(url => url.pathname === api + '/10', segurar);
+    const pedidoAtrasado = desktop.waitForRequest(req => new URL(req.url()).pathname === api + '/10');
+    await apontar(await individuais(10));
+    await pedidoAtrasado;
+    await apontar(await individuais(11));
+    await h('A café', previa).waitFor();
+    liberar.resolve();
+    await previa.getByRole('heading', { name: 'Como é o ambiente?' }).waitFor();
+    assert.equal(await h('Z café', previa).count(), 0);
+    await desktop.setViewportSize({ width: 390, height: 844 });
+    await previa.waitFor({ state: 'hidden' });
+    await apontar(await individuais(11));
+    await desktop.waitForTimeout(420);
+    assert.equal(await previa.count(), 0);
+    assert.deepEqual(errosDesktop, []);
+    await desktop.close();
   });
 
   assert.equal(pedidos.some(p => p.rota === api && p.metodo === 'GET' && p.jwt), false);

@@ -27,10 +27,11 @@
       [posicaoTemporaria]="cadastrando() ? rascunho.ponto() : null"
       (posicaoEscolhida)="rascunho.ponto.set($event)" (disponibilidade)="aoCarregarMapa($event)"
       (limitesAlterados)="atualizarLimites($event)" (movimentoIniciado)="moverMapa()"
-      (localSelecionado)="selecionar($event)" />
+      (localSelecionado)="selecionar($event)" (marcadorSobMouse)="apontarMarcador($event)"
+      (marcadoresAtualizados)="cancelarPrevia()" />
   </section>
 
-  @if (!mobile() && !cadastrando() && selecionado() === null && !listaAberta()) {
+  @if (!mobile() && !cadastrando() && idDetalhe() === null && !listaAberta()) {
     <button id="abrir-resultados" class="map-button map-list-trigger" type="button" (click)="abrirLista()">
       <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#list"/></svg>
       {{ pesquisa() ? 'Ver resultados da pesquisa' : 'Ver lista da região' }}
@@ -46,24 +47,30 @@
         (cancelado)="confirmarDescarteCadastro() && cancelarCadastro()" (existenteEscolhido)="usarLocalExistente($event)"
         (concluido)="cadastroConcluido($event)" />
     </section>
-  } @else if (selecionado() !== null) {
-    <section #painelDetalhe class="map-panel map-panel-detail" aria-labelledby="titulo-detalhe">
+  } @else if (idDetalhe() !== null) {
+    <section #painelDetalhe class="map-panel map-panel-detail" aria-labelledby="titulo-detalhe"
+      [attr.data-previa]="previa() ? '' : null" [class.map-panel-through]="previa() && marcadorSobMouse() !== null" (pointerenter)="manterPrevia()" (pointerleave)="sairDaPrevia()"
+      (focusin)="manterPrevia()" (focusout)="sairDaPrevia($event)">
       <header class="panel-header">
-        <div class="panel-actions">
-          @if (listaAberta() || pesquisa() || mobile()) {
-            <button class="map-button map-button-plain back-results" type="button"
-              [disabled]="salvandoAvaliacao()" (click)="fecharDetalhe(true)">
-              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
-              Voltar aos resultados
+        @if (previa()) {
+          <p class="local-address">Prévia · Clique no marcador para fixar</p>
+        } @else {
+          <div class="panel-actions">
+            @if (listaAberta() || pesquisa() || mobile()) {
+              <button class="map-button map-button-plain back-results" type="button"
+                [disabled]="salvandoAvaliacao()" (click)="fecharDetalhe(true)">
+                <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
+                Voltar aos resultados
+              </button>
+            }
+            <button class="map-button map-button-plain panel-close" type="button" aria-label="Fechar detalhes"
+              title="Fechar detalhes" [disabled]="salvandoAvaliacao()" (click)="fecharDetalhe()">
+              <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#x"/></svg>
             </button>
-          }
-          <button class="map-button map-button-plain panel-close" type="button" aria-label="Fechar detalhes"
-            title="Fechar detalhes" [disabled]="salvandoAvaliacao()" (click)="fecharDetalhe()">
-            <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#x"/></svg>
-          </button>
-        </div>
+          </div>
+        }
         <h2 id="titulo-detalhe" tabindex="-1">{{ nomeSelecionado() }}</h2>
-        @if (local(); as dados) {
+        @if (dadosDetalhe(); as dados) {
           <p class="local-category">{{ dados.categoria }}{{ dados.bairro ? ' · ' + dados.bairro : '' }}</p>
           @if (dados.endereco) {
             <p class="local-address">{{ dados.endereco }}{{ dados.numero ? ', ' + dados.numero : '' }}{{ dados.cep ? ' · CEP ' + dados.cep : '' }}</p>
@@ -73,20 +80,21 @@
           @if (dados.descricao) { <p class="local-description">{{ dados.descricao }}</p> }
         }
       </header>
-      <ng-container *ngTemplateOutlet="aviso" />
+      @if (!previa()) { <ng-container *ngTemplateOutlet="aviso" /> }
       @if (sucessoCadastro()) { <p class="notice" role="status">{{ sucessoCadastro() }}</p> }
-      @if (local(); as dados) {
+      @if (previa() && erroDetalhe()) { <p class="error-notice">{{ erroDetalhe() }}</p> }
+      @if (dadosDetalhe(); as dados) {
         @for (item of [dados]; track item.id) {
-          <app-avaliacoes #avaliacoes [localId]="item.id" [totalAvaliacoes]="item.totalAvaliacoes" [retomar]="retomarAvaliacao() === item.id"
+          <app-avaliacoes #avaliacoes [localId]="item.id" [totalAvaliacoes]="item.totalAvaliacoes" [retomar]="retomarAvaliacao() === item.id" [somentePerfil]="previa() !== null || !local()" [detalheReaproveitado]="selecionadoDaPrevia()"
             (contagem)="atualizarContagem($event)" (avaliacaoAlterada)="atualizarRecomendacoes()">
             <ng-container compatibilidade-local>
               @if (personalizado()) {
                 <section class="compatibilidade" aria-labelledby="titulo-compatibilidade">
                   <h3 id="titulo-compatibilidade">Compatibilidade com seu perfil</h3>
                   @let recomendado = recomendacoes()?.get(dados.id);
-                  <div class="indice" role="status">
+                  <div class="indice" [attr.role]="previa() ? null : 'status'">
                     <app-indicador-compatibilidade [indice]="indicadorCompatibilidade()"
-                      [ativo]="avaliacoes.abaAtiva() === 'perfil-sensorial'" />
+                      [ativo]="!previa() && avaliacoes.abaAtiva() === 'perfil-sensorial'" />
                     @if (!indicadorCompatibilidade()) {
                       @if (recomendado) {
                         Dados sensoriais insuficientes.
@@ -127,8 +135,9 @@
         <p class="results-state" role="status">Carregando detalhes…</p>
       }
     </section>
-  } @else if (listaAberta()) {
-    <section id="resultados-mapa" class="map-panel map-panel-results" aria-labelledby="titulo-resultados">
+  }
+  @if (listaAberta() && selecionado() === null && !cadastrando()) {
+    <section id="resultados-mapa" [hidden]="previa() !== null" class="map-panel map-panel-results" aria-labelledby="titulo-resultados">
       <header class="results-header">
         <h2 id="titulo-resultados" tabindex="-1">{{ pesquisa() ? 'Resultados da pesquisa' : 'Locais na região' }}</h2>
         <button class="map-button map-button-plain panel-close" type="button" aria-label="Fechar resultados"

@@ -47,7 +47,11 @@ const PAUSA_DIGITACAO = 300;
     IndicadorCompatibilidade, RouterLink, NgTemplateOutlet, KeyValuePipe],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css',
-  host: { '(window:beforeunload)': 'antesDeRecarregar($event)', '(keydown.escape)': 'fecharPainelComEscape($event)' },
+  host: {
+    '(window:beforeunload)': 'antesDeRecarregar($event)',
+    '(keydown.escape)': 'fecharPainelComEscape($event)',
+    '(document:keydown.escape)': 'fecharPreviaComEscape($event)',
+  },
 })
 export class MapaPage {
   protected readonly auth = inject(AuthService);
@@ -69,6 +73,14 @@ export class MapaPage {
   readonly salvandoAvaliacao = computed(() => !!this.avaliacoes()?.ocupacao());
   private readonly consultas = new Subject<Consulta | null>();
   private readonly detalhes = new Subject<number | null>();
+  private readonly consultaHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+  readonly marcadorSobMouse = signal<number | null>(null);
+  private temporizadorPrevia?: ReturnType<typeof setTimeout>;
+  readonly previa = signal<LocalResposta | null>(null);
+  readonly idDetalhe = computed(() => this.selecionado() ?? this.previa()?.id ?? null);
+  readonly selecionadoDaPrevia = signal(false);
+  private readonly resumoPromovido = signal<LocalResposta | null>(null);
+  readonly dadosDetalhe = computed(() => this.local() ?? this.previa() ?? this.resumoPromovido());
   private limites = REGIAO_INICIAL;
   private pagina = 1;
   private ultimaConsulta?: Consulta;
@@ -95,7 +107,7 @@ export class MapaPage {
   readonly selecionado = signal<number | null>(null);
   readonly resultadosAbertos = computed(() => this.listaAberta() && this.selecionado() === null && !this.cadastrando());
   readonly local = signal<LocalResposta | null>(null);
-  readonly nomeSelecionado = computed(() => this.local()?.nome ??
+  readonly nomeSelecionado = computed(() => this.dadosDetalhe()?.nome ??
     this.locais().find(item => item.id === this.selecionado())?.nome ?? 'Detalhes do local');
   readonly erroDetalhe = signal('');
   readonly cadastrando = signal(false);
@@ -134,7 +146,7 @@ export class MapaPage {
   });
   readonly recomendacoes = computed(() => this.personalizado() ? this.indices() : null);
   readonly indicadorCompatibilidade = computed(() => {
-    const id = this.selecionado();
+    const id = this.idDetalhe();
     const recomendado = id === null ? undefined : this.recomendacoes()?.get(id);
     return apresentarCompatibilidade(recomendado?.estado === 'CompatibilidadeCalculada' ? recomendado.compatibilidade : null);
   });
@@ -159,13 +171,18 @@ export class MapaPage {
       this.alturaVisivel.set(viewport?.height ?? window.innerHeight);
       this.deslocamentoVisivel.set(viewport?.offsetTop ?? 0);
       this.mobile.set(this.consultaMobile.matches);
+      if (this.mobile()) this.cancelarPrevia();
     };
     atualizarViewport();
     this.consultaMobile.addEventListener('change', atualizarViewport);
+    const cancelarPrevia = () => this.cancelarPrevia();
+    this.consultaHover.addEventListener('change', cancelarPrevia);
     viewport?.addEventListener('resize', atualizarViewport);
     viewport?.addEventListener('scroll', atualizarViewport);
     inject(DestroyRef).onDestroy(() => {
       this.consultaMobile.removeEventListener('change', atualizarViewport);
+      this.consultaHover.removeEventListener('change', cancelarPrevia);
+      clearTimeout(this.temporizadorPrevia);
       viewport?.removeEventListener('resize', atualizarViewport);
       viewport?.removeEventListener('scroll', atualizarViewport);
     });
@@ -259,7 +276,8 @@ export class MapaPage {
     ).subscribe(({ local, erro }) => {
       this.local.set(local);
       this.erroDetalhe.set(erro);
-      if (!this.mobile() && local && local.id !== this.alvoDaLista()?.id && !this.locais().some(item => item.id === local.id))
+      if (this.selecionado() !== null) this.resumoPromovido.set(null);
+      if (this.selecionado() !== null && !this.mobile() && local && local.id !== this.alvoDaLista()?.id && !this.locais().some(item => item.id === local.id))
         this.mapa()?.centralizar(local.latitude, local.longitude);
     });
 
@@ -276,6 +294,7 @@ export class MapaPage {
 
   iniciarCadastro(): void {
     if (!this.podeTrocarPainel()) return;
+    this.cancelarPrevia();
     if (!this.auth.token()) {
       void this.router.navigate(['/login'], { queryParams: { acao: INTENCAO_CADASTRO } });
       return;
@@ -361,6 +380,7 @@ export class MapaPage {
   }
 
   focarPrimeiroResultado(evento: Event): void {
+    this.cancelarPrevia();
     const primeiro = this.locais()[0];
     if (!this.resultadosAbertos() || !primeiro) return;
     evento.preventDefault();
@@ -476,6 +496,7 @@ export class MapaPage {
   }
 
   moverMapa(): void {
+    this.cancelarPrevia();
     if (this.pesquisa()) return;
     this.indices.set(new Map());
     this.consultas.next(null);
@@ -497,6 +518,56 @@ export class MapaPage {
     if (this.ultimaConsulta) this.consultar(this.ultimaConsulta);
   }
 
+  apontarMarcador(id: number | null): void {
+    if (id === this.marcadorSobMouse()) return;
+    this.marcadorSobMouse.set(id);
+    clearTimeout(this.temporizadorPrevia);
+    if (id === null) {
+      if (this.previa()) this.temporizadorPrevia = setTimeout(() => this.cancelarPrevia(), 250);
+      return;
+    }
+    if (!this.podeMostrarPrevia() || id === this.previa()?.id) return;
+    this.temporizadorPrevia = setTimeout(() => {
+      if (!this.podeMostrarPrevia()) return;
+      const local = this.locais().find(item => item.id === id);
+      if (!local) return;
+      this.local.set(null);
+      this.erroDetalhe.set('');
+      this.previa.set(local);
+      this.detalhes.next(id);
+    }, 350);
+  }
+
+  manterPrevia(): void {
+    if (this.previa()) clearTimeout(this.temporizadorPrevia);
+  }
+
+  sairDaPrevia(foco?: FocusEvent): void {
+    if (!this.previa()) return;
+    const painel = this.painelDetalhe()?.nativeElement;
+    const destino = foco ? foco.relatedTarget : document.activeElement;
+    if (destino instanceof Node && painel?.contains(destino)) return;
+    this.marcadorSobMouse.set(null);
+    clearTimeout(this.temporizadorPrevia);
+    this.temporizadorPrevia = setTimeout(() => this.cancelarPrevia(), 250);
+  }
+
+  cancelarPrevia(): void {
+    clearTimeout(this.temporizadorPrevia);
+    this.marcadorSobMouse.set(null);
+    if (!untracked(this.previa)) return;
+    this.previa.set(null);
+    this.detalhes.next(null);
+    this.local.set(null);
+    this.erroDetalhe.set('');
+  }
+
+  private podeMostrarPrevia(): boolean {
+    return !this.mobile() && this.consultaHover.matches && !this.cadastrando()
+      && this.selecionado() === null && !document.querySelector('#menu-conta, dialog[open]')
+      && !document.activeElement?.matches('.map-panel-results :is(button, a, input, select, textarea)');
+  }
+
   selecionar(id: number, resultado?: LocalResposta): void {
     if (this.salvandoAvaliacao()) return;
     if (this.selecionado() === id && this.local()) {
@@ -506,12 +577,23 @@ export class MapaPage {
       return;
     }
     if (!this.podeTrocarPainel()) return;
+    const promover = this.previa()?.id === id;
+    this.selecionadoDaPrevia.set(promover);
+    if (promover) {
+      this.resumoPromovido.set(this.previa());
+      clearTimeout(this.temporizadorPrevia);
+      this.marcadorSobMouse.set(null);
+      this.previa.set(null);
+    } else {
+      this.resumoPromovido.set(null);
+      this.cancelarPrevia();
+    }
     this.retomarAvaliacao.set(null);
     this.selecionado.set(id);
     this.posicaoPainel.set('intermediario');
     this.sheet()?.inicioConteudo();
     this.alvoDaLista.set(resultado ?? null);
-    this.carregarDetalhe();
+    if (!promover || this.erroDetalhe()) this.carregarDetalhe();
     requestAnimationFrame(() => document.getElementById('titulo-detalhe')?.focus());
   }
 
@@ -577,7 +659,15 @@ export class MapaPage {
       || this.salvandoAvaliacao() || !!this.avaliacoes()?.alterada());
   }
 
+  fecharPreviaComEscape(evento: Event): void {
+    if (!evento.defaultPrevented && this.previa()) {
+      evento.preventDefault();
+      this.cancelarPrevia();
+    }
+  }
+
   fecharPainelComEscape(evento: Event): void {
+    if (this.previa()) return;
     if (evento.defaultPrevented || !(evento.target instanceof Element)
       || evento.target instanceof HTMLSelectElement || !evento.target.closest('.map-panel')) return;
     if (this.cadastrando()) {
@@ -596,6 +686,9 @@ export class MapaPage {
   }
 
   private limparDetalhe(): void {
+    this.selecionadoDaPrevia.set(false);
+    this.cancelarPrevia();
+    this.resumoPromovido.set(null);
     this.alvoDaLista.set(null);
     this.retomarAvaliacao.set(null);
     this.detalhes.next(null);
@@ -632,6 +725,7 @@ export class MapaPage {
   }
 
   private consultar(consulta: Consulta): void {
+    this.cancelarPrevia();
     this.ultimaConsulta = consulta;
     this.carregando.set(true);
     this.erro.set('');

@@ -1,17 +1,25 @@
-import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { AuthService, PerfilUsuario, ProfileType, profiles, requestError, sensitiveProfile, sensoryFields } from './auth';
 import { ESCALA } from './avaliacoes/avaliacoes-dados';
+import { iniciais } from './perfil-iniciais';
 import { focusFirstError, protegerRecarga } from './forms';
+
+const SECOES = [
+  { id: 'conta', rotulo: 'Minha conta', icone: 'user' },
+  { id: 'sensorial', rotulo: 'Perfil sensorial', icone: 'sliders' },
+  { id: 'privacidade', rotulo: 'Privacidade', icone: 'shield' },
+] as const;
+type Secao = typeof SECOES[number]['id'];
 
 type Operacao = 'carregar' | 'conta' | 'sensibilidades' | 'consentimento';
 
 @Component({
-  imports: [DatePipe, ReactiveFormsModule, RouterLink],
+  imports: [DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)' },
@@ -30,6 +38,10 @@ export class ProfilePage {
   readonly campos = sensoryFields;
   readonly escala = ESCALA;
   readonly sensivel = sensitiveProfile;
+  protected readonly secoes = SECOES;
+  protected readonly secao = signal<Secao | null>(null);
+  protected readonly secaoAtual = computed(() => this.secao() ?? 'conta');
+  protected readonly iniciais = iniciais;
   readonly duplicado = signal(false);
 
   readonly conta = this.fb.group({
@@ -74,6 +86,22 @@ export class ProfilePage {
     if (!this.perfil()?.consentimentoPerfilEm) return;
     this.executar('sensibilidades', this.auth.atualizarSensibilidades(this.sensibilidades.getRawValue()),
       'Sensibilidades atualizadas.');
+  }
+
+  protected abrirSecao(secao: Secao | null): void {
+    if (secao === this.secao() || !this.podeSair()) return;
+    if (secao === null) window.scrollTo(0, 0);
+
+    const perfil = this.perfil();
+    if (perfil && this.alterado()) {
+      this.conta.reset(perfil);
+      this.sensibilidades.reset(perfil.sensibilidades ?? {});
+    }
+    this.confirmarRetirada.set(false);
+    this.erro.set(null);
+    this.aviso.set('');
+    this.secao.set(secao);
+    this.focar(secao === null ? 'titulo-perfil' : 'titulo-' + secao);
   }
 
   prepararRetirada(): void {

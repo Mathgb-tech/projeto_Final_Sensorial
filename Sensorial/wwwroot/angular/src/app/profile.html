@@ -1,26 +1,50 @@
-<div class="account-page">
-  <header class="account-top">
+<div class="account-page profile-page" [class.profile-subpage]="secao() !== null">
+  <header class="account-top profile-top">
     <a routerLink="/mapa">
       <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
       Voltar ao mapa
     </a>
-    <img src="sensorial-logo-mark-mineral.svg" alt="Sensorial" width="48" height="48">
-  </header>
-  <main id="conteudo" tabindex="-1" class="profile-content">
-    <header class="profile-heading">
-      <div>
-        <h1>Meu perfil</h1>
-        <p>Gerencie sua conta e escolha quais dados sensíveis deseja compartilhar com o Sensorial.</p>
+    <img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="156" height="49">
+    @if (perfil(); as dados) {
+      <div class="profile-identity">
+        <div><strong>{{ dados.nome }}</strong><small>{{ dados.email }}</small></div>
+        <span class="profile-avatar" aria-hidden="true">{{ iniciais(dados.nome) }}</span>
       </div>
-      <button class="secondary" type="button" (click)="logout()" [disabled]="!!pendente()">Sair da conta</button>
-    </header>
-    <p class="profile-status" role="status">{{ aviso() }}</p>
+    }
+  </header>
+
+  <main id="conteudo" tabindex="-1" class="profile-content" [class.overview]="secao() === null">
     @if (auth.token()) {
       @if (perfil(); as dados) {
-        <div class="profile-grid">
-          <section class="profile-section" aria-labelledby="titulo-conta">
-            <h2 id="titulo-conta">Dados da conta</h2>
-            <form [formGroup]="conta" (ngSubmit)="salvarConta()" novalidate>
+        <div class="profile-overview">
+          <span class="profile-avatar" aria-hidden="true">{{ iniciais(dados.nome) }}</span>
+          <h1 id="titulo-perfil" tabindex="-1">{{ dados.nome }}</h1>
+          <p>{{ dados.email }}</p>
+        </div>
+        <nav class="profile-nav" aria-label="Seções do perfil">
+          @for (item of secoes; track item.id) {
+            <button type="button" [attr.aria-current]="secaoAtual() === item.id ? 'true' : null"
+              (click)="abrirSecao(item.id)">
+              <svg aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + item.icone"/></svg>
+              {{ item.rotulo }}
+              <svg class="section-chevron" aria-hidden="true"><use href="sensorial-mapa-icones.svg#chevron-right"/></svg>
+            </button>
+          }
+          <button class="profile-exit" type="button" (click)="logout()" [disabled]="!!pendente()">
+            <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#log-out"/></svg>
+            Sair da conta
+          </button>
+        </nav>
+
+        <div class="profile-detail">
+          <button class="profile-back" type="button" (click)="abrirSecao(null)">
+            <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
+            Voltar ao perfil
+          </button>
+          @if (secaoAtual() === 'conta') {
+            <h1 id="titulo-conta" tabindex="-1">Minha conta</h1>
+            <p class="profile-lead">Gerencie seus dados básicos de identificação no Sensorial.</p>
+            <form class="profile-section" [formGroup]="conta" (ngSubmit)="salvarConta()" novalidate>
               <fieldset [disabled]="!!pendente()" class="field-stack">
                 <div class="field">
                   <label for="perfil-nome">Nome</label>
@@ -40,6 +64,16 @@
                     <p class="field-error" id="erro-perfil-email" role="alert">{{ duplicado() ? 'Esse e-mail já está cadastrado. Informe outro endereço.' : 'Informe um e-mail válido.' }}</p>
                   }
                 </div>
+              </fieldset>
+              <ng-container *ngTemplateOutlet="erroConta" />
+              <button class="primary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'conta' ? 'Salvando…' : 'Salvar alterações' }}</button>
+            </form>
+          } @else if (secaoAtual() === 'sensorial') {
+            <h1 id="titulo-sensorial" tabindex="-1">Perfil sensorial</h1>
+            <p class="profile-lead">Configure sua classificação e suas sensibilidades individuais.</p>
+            <form class="profile-section" [formGroup]="conta" (ngSubmit)="salvarConta()" novalidate>
+              <h2>Classificação</h2>
+              <fieldset [disabled]="!!pendente()" class="classification-grid">
                 <div class="field">
                   <label for="perfil-tipo">Tipo de perfil <span class="optional">· opcional</span></label>
                   <select id="perfil-tipo" formControlName="tipoPerfil" [attr.aria-describedby]="dados.consentimentoPerfilEm ? null : 'ajuda-perfil-tipo'">
@@ -61,18 +95,55 @@
                   </div>
                 }
               </fieldset>
-              @if (erro()?.operacao === 'conta') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
-              <button class="primary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'conta' ? 'Salvando…' : 'Salvar dados da conta' }}</button>
+              <ng-container *ngTemplateOutlet="erroConta" />
+              <button class="secondary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'conta' ? 'Salvando…' : 'Salvar dados do perfil' }}</button>
             </form>
-          </section>
+            <section class="profile-section" aria-labelledby="titulo-sensibilidades">
+              <h2 id="titulo-sensibilidades">Sensibilidades individuais</h2>
+              @if (dados.consentimentoPerfilEm) {
+                <form [formGroup]="sensibilidades" (ngSubmit)="salvarSensibilidades()">
+                  <p class="hint">As respostas são opcionais. Ao salvar, “Não informado” limpa a resposta anterior.</p>
+                  @for (campo of campos; track campo[0]) {
+                    @let valor = sensibilidades.controls[campo[0]].value;
+                    <fieldset class="sensitivity-field" [disabled]="!!pendente()">
+                      <legend>
+                        <svg aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + campo[0]"/></svg>
+                        {{ campo[1] }}
+                      </legend>
+                      <div class="sensitivity-value" aria-hidden="true">{{ valor === null ? 'Não informado' : valor + ' — ' + escala[valor - 1] }}</div>
+                      <div class="sensitivity-options">
+                        <div class="segments">
+                          @for (rotulo of escala; track rotulo) {
+                            <label [class.filled]="(valor ?? 0) > $index">
+                              <input type="radio" [name]="campo[0]" [attr.name]="campo[0]" [formControlName]="campo[0]" [value]="$index + 1"
+                                [attr.aria-label]="($index + 1) + ' — ' + rotulo">
+                              <span>{{ $index + 1 }}</span>
+                            </label>
+                          }
+                        </div>
+                        <label class="unset">
+                          <input type="radio" [name]="campo[0]" [attr.name]="campo[0]" [formControlName]="campo[0]" [value]="null">
+                          <span>Não informado</span>
+                        </label>
+                      </div>
+                    </fieldset>
+                  }
+                  @if (erro()?.operacao === 'sensibilidades') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
+                  <button class="primary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'sensibilidades' ? 'Salvando…' : 'Salvar sensibilidades' }}</button>
+                </form>
+              } @else {
+                <p>Registre o consentimento em Privacidade para preencher suas sensibilidades.</p>
+              }
+            </section>
+          } @else {
           <section class="profile-section profile-privacy" aria-labelledby="titulo-privacidade">
-            <h2 id="titulo-privacidade" tabindex="-1">Privacidade e consentimento</h2>
-            <p>Suas sensibilidades e o nível de suporte ficam no seu perfil privado. Nas avaliações públicas, aparecem seu nome e o relato da visita.</p>
+            <h1 id="titulo-privacidade" tabindex="-1">Privacidade e consentimento</h1>
+            <p>Suas sensibilidades e o nível de suporte ficam no seu perfil privado. O Sensorial usa suas sensibilidades para personalizar as recomendações do mapa. Nas avaliações públicas, aparecem seu nome e o relato da visita.</p>
             @if (dados.consentimentoPerfilEm) {
-              <p class="consent-state">Consentimento registrado em <time [attr.datetime]="dados.consentimentoPerfilEm">{{ dados.consentimentoPerfilEm | date:'dd/MM/yyyy' }}</time>.</p>
-              <p>Ao retirar o consentimento, as sensibilidades e o nível de suporte serão apagados. Se seu tipo de perfil informar uma condição ou sensibilidade, ele passará para “Prefiro não informar”. Sua conta e seu acesso ao mapa continuam disponíveis.</p>
+              <p class="consent-state"><svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#shield"/></svg><span>Consentimento registrado em <time [attr.datetime]="dados.consentimentoPerfilEm">{{ dados.consentimentoPerfilEm | date:'dd/MM/yyyy' }}</time>.</span></p>
               @if (confirmarRetirada()) {
                 <div class="withdrawal" role="group" aria-label="Confirmar retirada do consentimento">
+              <p>Ao retirar o consentimento, as sensibilidades e o nível de suporte serão apagados. Se seu tipo de perfil informar uma condição ou sensibilidade, ele passará para “Prefiro não informar”. Sua conta e seu acesso ao mapa continuam disponíveis.</p>
                   <p>Confirma a retirada do consentimento e a remoção desses dados?</p>
                   <div class="profile-actions">
                     <button id="cancelar-retirada" class="secondary" type="button" (click)="cancelarRetirada()" [disabled]="!!pendente()">Cancelar</button>
@@ -80,41 +151,18 @@
                   </div>
                 </div>
               } @else {
-                <button id="retirar-consentimento" class="secondary" type="button" (click)="prepararRetirada()" [disabled]="!!pendente()">Retirar consentimento</button>
+                <button id="retirar-consentimento" class="withdraw-button" type="button" (click)="prepararRetirada()" [disabled]="!!pendente()">Retirar consentimento</button>
               }
             } @else {
-              <p class="consent-state">Consentimento não registrado.</p>
+              <p class="consent-state"><svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#shield"/></svg> Consentimento não registrado.</p>
               <p>Autorize o tratamento desses dados se quiser incluí-los no seu perfil. Preencher os campos é opcional.</p>
               <button type="button" class="secondary" (click)="alterarConsentimento(true)" [disabled]="!!pendente()">Autorizar tratamento dos dados sensíveis</button>
             }
             @if (pendente() === 'consentimento') { <p role="status">Atualizando consentimento…</p> }
             @if (erro()?.operacao === 'consentimento') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
           </section>
-          <section class="profile-section profile-sensory" aria-labelledby="titulo-sensibilidades">
-            <h2 id="titulo-sensibilidades">Sensibilidades individuais</h2>
-            @if (dados.consentimentoPerfilEm) {
-              <form [formGroup]="sensibilidades" (ngSubmit)="salvarSensibilidades()">
-                <p class="hint">As respostas são opcionais. Ao salvar, “Não informado” limpa a resposta anterior.</p>
-                <fieldset [disabled]="!!pendente()" class="sensory-grid">
-                  @for (campo of campos; track campo[0]) {
-                    <div class="field">
-                      <label [for]="'perfil-' + campo[0]">{{ campo[1] }}</label>
-                      <select [id]="'perfil-' + campo[0]" [formControlName]="campo[0]">
-                        <option [ngValue]="null">Não informado</option>
-                        @for (rotulo of escala; track rotulo) {
-                          <option [ngValue]="$index + 1">{{ $index + 1 }} · {{ rotulo }}</option>
-                        }
-                      </select>
-                    </div>
-                  }
-                </fieldset>
-                @if (erro()?.operacao === 'sensibilidades') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
-                <button class="primary" type="submit" [disabled]="!!pendente()">{{ pendente() === 'sensibilidades' ? 'Salvando…' : 'Salvar sensibilidades' }}</button>
-              </form>
-            } @else {
-              <p>Não informado. Para preencher, use o controle de consentimento acima.</p>
-            }
-          </section>
+          }
+          <p class="profile-status" role="status">{{ aviso() }}</p>
         </div>
       } @else if (erro()?.operacao === 'carregar') {
         <p class="error-notice" role="alert">{{ erro()?.texto }}</p>
@@ -127,3 +175,7 @@
     }
   </main>
 </div>
+
+<ng-template #erroConta>
+  @if (erro()?.operacao === 'conta') { <p class="error-notice" role="alert">{{ erro()?.texto }}</p> }
+</ng-template>

@@ -652,7 +652,8 @@ try {
   await verificar('atualiza pelo perfil e ignora 401 atrasado da conta anterior', async () => {
     await botao('Sua conta').click();
     await link('Meu perfil').click();
-    await page.locator('#perfil-ruido').selectOption({ label: '5 · Muito alta' });
+    await botao('Perfil sensorial').click();
+    await page.getByRole('group', { name: 'Ruídos', exact: true }).getByRole('radio', { name: '5 — Muito alta' }).check();
     await botao('Salvar sensibilidades').click();
     await page.getByText('Sensibilidades atualizadas.').waitFor();
     await link('Voltar ao mapa').click();

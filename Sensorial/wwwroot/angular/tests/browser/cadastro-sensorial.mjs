@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 // Requer Angular e API locais com banco descartável. O teste cadastra contas no banco informado à API.
@@ -18,8 +18,22 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXE
 try {
   const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
   page.on('dialog', dialogo => dialogo.accept());
+  const mapaCapturas = process.env.SCREENSHOT_DIR && JSON.parse(await readFile(
+    new URL('../../../../Data/GeoJson/salvador_bairros.geojson', import.meta.url), 'utf8',
+  ));
   await page.route('**/*', rota => {
     const url = new URL(rota.request().url());
+    if (mapaCapturas && url.origin === 'https://api.maptiler.com' && url.pathname.endsWith('style.json')) {
+      return rota.fulfill({ json: {
+        version: 8,
+        sources: { bairros: { type: 'geojson', data: mapaCapturas, attribution: 'IBGE' } },
+        layers: [
+          { id: 'mar', type: 'background', paint: { 'background-color': '#d3e7eb' } },
+          { id: 'terra', type: 'fill', source: 'bairros', paint: { 'fill-color': '#e9efe0' } },
+          { id: 'bairros', type: 'line', source: 'bairros', paint: { 'line-color': '#bdcdb8' } },
+        ],
+      } });
+    }
     return url.origin === urlSite.origin || url.origin === api ? rota.continue() : rota.abort();
   });
   const putsConsentimento = [];
@@ -28,6 +42,7 @@ try {
   });
   const botao = nome => page.getByRole('button', { name: nome, exact: true });
   const link = nome => page.getByRole('link', { name: nome, exact: true });
+  const meuPerfil = page.locator('#menu-conta').getByRole('link', { name: 'Meu perfil', exact: true });
   const consentimento = page.locator('#consent');
   const campo = nome => page.locator('#' + nome);
 
@@ -206,7 +221,7 @@ try {
     assert.equal(await campo('reg-profile').inputValue(), 'Autista');
     assert.equal(await campo('ruido').locator('option:checked').textContent(), '5 · Muito alta');
     await cadastrar(email, true, sensibilidades, { tipoPerfil: 'Autista', nivelSuporte: 1 });
-    await page.locator('#menu-conta').getByText('Muito alta · 5 de 5', { exact: true }).first().waitFor();
+    await page.locator('#menu-conta').getByText('Muito alta', { exact: true }).first().waitFor();
     await botao('Fechar menu da conta').click();
     await recomendar(200);
     console.log('OK navegação entre etapas, JSON completo, perfil persistido e recomendações HTTP 200');
@@ -251,26 +266,95 @@ try {
     await consentimento.check();
     await preencher({ luzesPiscantes: 3 });
     await cadastrar(email, true, { ...semSensibilidades, luzesPiscantes: 3 });
-    await link('Meu perfil').click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await meuPerfil.click();
+    await campo('perfil-nome').waitFor();
+    await campo('perfil-nome').fill('Maria Clara Santos');
+    const emailAtualizado = 'maria.' + randomUUID().slice(0, 6) + '@example.test';
+    await campo('perfil-email').fill(emailAtualizado);
+    await botao('Salvar alterações').click();
+    await page.getByText('Dados da conta atualizados.').waitFor();
+    assert.equal(await campo('perfil-email').inputValue(), emailAtualizado);
+    await captura('conta-desktop');
+    await botao('Perfil sensorial').click();
+    await campo('perfil-tipo').selectOption('Autista');
+    await campo('perfil-suporte').selectOption({ label: 'Nível 2' });
+    await botao('Salvar dados do perfil').click();
+    await page.getByText('Dados da conta atualizados.').waitFor();
+
+    const estimulo = nome => page.getByRole('group', { name: nome, exact: true });
+    const luzes = estimulo('Luzes piscantes');
+    assert.equal(await luzes.getByRole('radio', { name: '3 — Moderada' }).isChecked(), true);
+    await luzes.getByRole('radio', { name: '3 — Moderada' }).press('ArrowRight');
+    assert.equal(await luzes.getByRole('radio', { name: '4 — Alta' }).isChecked(), true);
+    await luzes.getByRole('radio', { name: 'Não informado' }).check();
+    for (const [nome, nivel] of [['Ruídos', '2 — Baixa'], ['Iluminação', '3 — Moderada'],
+      ['Aglomerações', '1 — Muito baixa'], ['Odores', '4 — Alta']]) {
+      await estimulo(nome).getByRole('radio', { name: nivel, exact: true }).check();
+    }
+    const atualizacao = await resposta('PUT', '/api/usuarios/me/sensibilidades', () => botao('Salvar sensibilidades').click());
+    assert.equal(atualizacao.status(), 200);
+    assert.equal(atualizacao.request().postDataJSON().luzesPiscantes, null);
+    await page.getByText('Sensibilidades atualizadas.').waitFor();
+    await botao('Minha conta').click();
+    await campo('perfil-nome').fill('Rascunho');
+    await botao('Perfil sensorial').click();
+    await botao('Minha conta').click();
+    assert.equal(await campo('perfil-nome').inputValue(), 'Maria Clara Santos');
+    await botao('Perfil sensorial').click();
+    await captura('sensorial-desktop');
+    await botao('Privacidade').click();
     await page.getByText(/Consentimento registrado em/).waitFor();
-    assert.match(await campo('perfil-luzesPiscantes').locator('option:checked').textContent(), /3 · Moderada/);
+    await captura('privacidade-desktop');
     await link('Voltar ao mapa').click();
     await recomendar(200);
     await botao('Sua conta').click();
-    await link('Meu perfil').click();
+    await page.locator('app-mapa-conta app-barra-intensidade').first().waitFor();
+    assert.equal(await page.locator('app-mapa-conta app-barra-intensidade').count(), 4);
+    await captura('menu-desktop');
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (!await meuPerfil.isVisible()) await botao('Sua conta').click();
+    await page.locator('app-mapa-conta app-barra-intensidade').first().waitFor();
+    await captura('menu-mobile');
+    await meuPerfil.click();
+    await page.locator('#titulo-perfil').waitFor();
+    await captura('inicio-mobile');
+    for (const [nome, arquivo] of [['Minha conta', 'conta'], ['Perfil sensorial', 'sensorial'], ['Privacidade', 'privacidade']]) {
+      await botao(nome).click();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+      await captura(arquivo + '-mobile');
+      await page.setViewportSize({ width: 320, height: 740 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await botao('Voltar ao perfil').click();
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await botao('Privacidade').click();
+    assert.equal(await botao('Confirmar retirada').count(), 0);
     await botao('Retirar consentimento').click();
+    await captura('confirmacao-desktop');
     const retirada = await resposta('PUT', '/api/usuarios/me/consentimento', () => botao('Confirmar retirada').click());
     assert.equal(retirada.status(), 200);
     const perfil = await retirada.json();
     assert.equal(perfil.consentimentoPerfilEm, null);
     assert.deepEqual(perfil.sensibilidades, semSensibilidades);
     await page.getByText('Consentimento não registrado.').waitFor();
+    await captura('sem-consentimento-desktop');
     await link('Voltar ao mapa').click();
     await recomendar(403, 'consentimento_necessario');
     const publica = await resposta('GET', '/api/locais', () => campo('busca-local').fill('café'));
     assert.equal(publica.status(), 200);
     assert.equal(publica.request().headers().authorization, undefined);
-    console.log('OK uma sensibilidade, Meu perfil, retirada e pesquisa pública HTTP 200');
+    await botao('Sua conta').click();
+    await meuPerfil.click();
+    await botao('Privacidade').click();
+    const concessao = await resposta('PUT', '/api/usuarios/me/consentimento',
+      () => botao('Autorizar tratamento dos dados sensíveis').click());
+    assert.equal(concessao.status(), 200);
+    await botao('Sair da conta').click();
+    await page.waitForURL(url => url.pathname === '/mapa');
+    await link('Entrar').waitFor();
+    console.log('OK conta, perfil sensorial, consentimento, proteção de rascunho, logout e recomendações');
   }
 } finally {
   await browser.close();

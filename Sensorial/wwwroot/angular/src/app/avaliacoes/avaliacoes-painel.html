@@ -1,3 +1,4 @@
+@if (!somentePerfil()) {
 <div class="abas-detalhe" role="tablist" aria-label="Informações do estabelecimento" (keydown)="navegarAbas($event)">
   @for (aba of abas; track aba.id) {
     <button type="button" role="tab" [id]="'aba-' + aba.id" [attr.aria-controls]="'painel-' + aba.id"
@@ -7,16 +8,17 @@
     </button>
   }
 </div>
+}
 
-<div role="tabpanel" id="painel-perfil-sensorial" aria-labelledby="aba-perfil-sensorial" tabindex="0"
+<div [attr.role]="somentePerfil() ? null : 'tabpanel'" id="painel-perfil-sensorial" [attr.aria-labelledby]="somentePerfil() ? null : 'aba-perfil-sensorial'" [attr.tabindex]="somentePerfil() ? null : 0"
   [hidden]="abaAtiva() !== 'perfil-sensorial'">
   <ng-content select="[compatibilidade-local]" />
   <section class="bloco" aria-labelledby="titulo-perfil-sensorial">
     <h3 id="titulo-perfil-sensorial" class="sr-only">Perfil sensorial</h3>
     @if (carregandoPerfil()) {
-      <p class="estado" role="status">Carregando perfil sensorial…</p>
+      <p class="estado" [attr.role]="somentePerfil() ? null : 'status'">Carregando perfil sensorial…</p>
     } @else if (erroPerfil()) {
-      <p class="error-notice" role="alert">{{ erroPerfil() }}</p>
+      <p class="error-notice" [attr.role]="somentePerfil() ? null : 'alert'">{{ erroPerfil() }}</p>
       <button class="secondary" type="button" (click)="atualizarPerfil()">Tentar carregar o perfil</button>
     } @else if (perfil(); as dados) {
       <app-perfil-sensorial [perfil]="dados" />
@@ -24,6 +26,7 @@
   </section>
 </div>
 
+@if (!somentePerfil()) {
 <div role="tabpanel" id="painel-experiencias" aria-labelledby="aba-experiencias" tabindex="0"
   [hidden]="abaAtiva() !== 'experiencias'">
   <section class="bloco" aria-labelledby="titulo-experiencias">
@@ -105,3 +108,4 @@
     }
   </section>
 </div>
+}

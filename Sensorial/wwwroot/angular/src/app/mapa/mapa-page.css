@@ -32,6 +32,8 @@
 .map-panel h2 {
   font: 500 1.875rem/1.1 var(--font-display); letter-spacing: -.018em; overflow-wrap: anywhere;
 }
+.map-panel-results[hidden] { display: none; }
+.map-panel-through { pointer-events: none; }
 .map-panel-detail h2 { font-size: 2.1875rem; }
 .panel-header, .results-header, .panel-actions { position: relative; }
 .panel-actions { display: flex; align-items: center; min-height: 2.75rem; margin: -.6875rem -.5rem .5rem; }

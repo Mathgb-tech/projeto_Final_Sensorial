@@ -50,6 +50,8 @@ export class AvaliacoesPainel implements OnInit {
   readonly localId = input.required<number>();
   readonly totalAvaliacoes = input.required<number>();
   readonly retomar = input(false);
+  readonly somentePerfil = input(false);
+  readonly detalheReaproveitado = input(false);
   readonly abas = ABAS;
   readonly abaAtiva = signal<AbaDetalhe>('perfil-sensorial');
   readonly contagem = output<{ id: number; total: number }>();
@@ -91,7 +93,7 @@ export class AvaliacoesPainel implements OnInit {
       this.perfil.set(perfil);
       this.erroPerfil.set(erro);
       this.carregandoPerfil.set(false);
-      if (total !== null) this.contagem.emit({ id: this.localId(), total });
+      if (total !== null && !this.somentePerfil()) this.contagem.emit({ id: this.localId(), total });
     });
 
     this.pedidoPagina.pipe(
@@ -124,7 +126,13 @@ export class AvaliacoesPainel implements OnInit {
         this.sessaoExpirada.set(false);
         this.confirmandoExclusao.set(false);
         this.sucesso.set('');
-        if (this.auth.token()) this.consultarPropria();
+        if (!this.somentePerfil() && this.auth.token()) this.consultarPropria();
+      });
+    });
+    effect(() => {
+      if (!this.somentePerfil()) untracked(() => {
+        this.carregarExperiencias(1);
+        if (this.auth.token()) this.consultarPropria(this.retomar(), false, this.detalheReaproveitado());
       });
     });
   }
@@ -132,8 +140,6 @@ export class AvaliacoesPainel implements OnInit {
   ngOnInit(): void {
     if (this.retomar()) this.abaAtiva.set('experiencias');
     this.atualizarPerfil();
-    this.carregarExperiencias(1);
-    if (this.auth.token()) this.consultarPropria(this.retomar());
   }
 
   selecionarAba(aba: AbaDetalhe): void {
@@ -261,13 +267,13 @@ export class AvaliacoesPainel implements OnInit {
     });
   }
 
-  private consultarPropria(abrir = false, manterErro = false): void {
+  private consultarPropria(abrir = false, manterErro = false, detalheReaproveitado = false): void {
     if (this.estadoPropria() === 'carregando') return;
     this.estadoPropria.set('carregando');
     if (!manterErro) this.errar('');
     this.api.propria(this.localId()).pipe(
       catchError((erro: HttpErrorResponse) => erro.status === 404
-        ? this.locais.detalhes(this.localId()).pipe(map(() => null))
+        ? (detalheReaproveitado ? of(null) : this.locais.detalhes(this.localId()).pipe(map(() => null)))
         : throwError(() => erro)),
       takeUntil(this.pararPrivado),
       takeUntilDestroyed(this.destroy),

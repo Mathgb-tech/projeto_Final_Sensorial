@@ -106,6 +106,8 @@ export class MapaCanvas implements AfterViewInit {
   readonly limitesAlterados = output<Limites>();
   readonly movimentoIniciado = output<void>();
   readonly localSelecionado = output<number>();
+  readonly marcadorSobMouse = output<number | null>();
+  readonly marcadoresAtualizados = output<void>();
   readonly temChave = !!environment.maptilerApiKey;
   readonly pronto = signal(false);
   readonly erro = signal('');
@@ -121,7 +123,11 @@ export class MapaCanvas implements AfterViewInit {
     });
     effect(() => {
       const dados = geoJson(this.locais());
-      if (this.pronto()) this.mapa?.getSource<GeoJSONSource>(FONTE)?.setData(dados);
+      const fonte = this.pronto() ? this.mapa?.getSource<GeoJSONSource>(FONTE) : undefined;
+      if (fonte) {
+        this.marcadoresAtualizados.emit();
+        fonte.setData(dados);
+      }
     });
     effect(() => {
       const id = this.selecionado();
@@ -360,6 +366,14 @@ export class MapaCanvas implements AfterViewInit {
         .then(zoom => { if (this.mapa === mapa) this.centralizar(latitude, longitude, zoom); })
         .catch(() => { if (this.mapa === mapa) this.zoom(1); });
     });
+    mapa.on('mousemove', PONTO, evento => {
+      if (this.mobile() || this.cadastrando() || this.selecionado() !== null || mapa.isMoving()) return;
+      const propriedades = evento.features?.[0]?.properties;
+      const id = propriedades?.['id'];
+      if (Number.isSafeInteger(id) && id > 0 && propriedades?.['point_count'] === undefined
+        && propriedades?.['cluster_id'] === undefined) this.marcadorSobMouse.emit(id);
+    });
+    mapa.on('mouseleave', PONTO, () => this.marcadorSobMouse.emit(null));
     for (const camada of [PONTO, GRUPO]) {
       mapa.on('mouseenter', camada, () => { mapa.getCanvas().style.cursor = 'pointer'; });
       mapa.on('mouseleave', camada, () => { mapa.getCanvas().style.cursor = ''; });

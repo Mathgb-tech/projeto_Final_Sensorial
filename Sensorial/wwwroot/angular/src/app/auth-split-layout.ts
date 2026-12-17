@@ -1,3 +1,4 @@
+import { PainelAcessibilidade } from './painel-acessibilidade';
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -5,7 +6,7 @@ import { AuthCarousel } from './auth-carousel';
 
 @Component({
   selector: 'app-auth-split-layout',
-  imports: [RouterLink, AuthCarousel],
+  imports: [PainelAcessibilidade, RouterLink, AuthCarousel],
   templateUrl: './auth-split-layout.html',
   styleUrl: './auth-split-layout.css',
 })

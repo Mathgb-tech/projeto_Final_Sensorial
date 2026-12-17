@@ -167,3 +167,27 @@ figcaption { margin-block-start: .65rem; max-inline-size: 70%; color: var(--mute
 :host-context([data-tema='escuro']) { --papel: var(--canvas); --papel-suave: var(--surface); --linha: var(--divider); --tracado: var(--divider); }
 
 :host-context([data-tema='escuro']) :is(h1, h2, h3) { color: var(--ink); }
+
+/* Mantém as ações juntas quando a marca e a navegação disputam espaço no cabeçalho. */
+@media (min-width: 50.001rem) and (max-width: 72rem) {
+  :host-context([data-texto='extragrande']) .cabecalho-interno {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .25rem 1rem;
+  }
+  :host-context([data-texto='extragrande']) .secoes { grid-area: 2 / 1 / auto / -1; }
+}
+
+@media (max-width: 28rem) {
+  .cabecalho-interno { column-gap: .5rem; }
+  .links-conta { gap: .25rem .45rem; }
+}
+@media (max-width: 23rem) {
+  .cabecalho-interno { grid-template-columns: minmax(0, 1fr); }
+  .links-conta { justify-content: start; }
+  .secoes { grid-area: 3 / 1; }
+}
+@media (max-width: 28rem) {
+  :host-context([data-texto='extragrande']) .cabecalho-interno { grid-template-columns: minmax(0, 1fr); }
+  :host-context([data-texto='extragrande']) .links-conta { justify-content: start; }
+  :host-context([data-texto='extragrande']) .secoes { grid-area: 3 / 1; }
+}

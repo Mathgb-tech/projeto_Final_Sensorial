@@ -50,3 +50,18 @@
   }
   .marca img { inline-size: clamp(11.25rem, 53vw, 13.125rem); }
 }
+
+.autenticacao { container-type: inline-size; }
+.marca { position: relative; }
+.marca app-painel-acessibilidade { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
+
+@media (min-width: 52.001rem) {
+  @container (max-width: calc(15rem + 104px)) {
+    .marca { padding-block-start: 48px; }
+  }
+}
+@media (max-width: 52rem) {
+  @container (max-width: calc(11.25rem + 104px)) {
+    .marca { padding-block-start: 48px; }
+  }
+}

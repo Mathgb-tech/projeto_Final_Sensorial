@@ -16,16 +16,16 @@ import { RegistrationPage } from './app/registration';
   template: `
     <a class="skip-link" href="#conteudo" (click)="skip($event)">Ir para o conteúdo</a>
     <router-outlet />
-    @if (!mapa()) { <div class="acessibilidade-rodape"><app-painel-acessibilidade /></div> }
+    @if (exibirAcessibilidadeNoPerfil()) { <div class="acessibilidade-rodape"><app-painel-acessibilidade /></div> }
   `,
 })
 class App {
-  protected readonly mapa = signal(location.pathname.replace(/\/$/, '') === '/mapa');
+  protected readonly exibirAcessibilidadeNoPerfil = signal(location.pathname.replace(/\/$/, '') === '/meu-perfil');
 
   constructor() {
     inject(Acessibilidade);
     inject(Router).events.subscribe(evento => {
-      if (evento instanceof NavigationEnd) this.mapa.set(evento.urlAfterRedirects.split('?')[0] === '/mapa');
+      if (evento instanceof NavigationEnd) this.exibirAcessibilidadeNoPerfil.set(new URL(evento.urlAfterRedirects, document.baseURI).pathname === '/meu-perfil');
     });
   }
 

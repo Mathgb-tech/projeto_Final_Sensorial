@@ -3,11 +3,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService, PerfilUsuario, profiles, sensoryFields } from '../auth';
+import { BarraIntensidade } from '../avaliacoes/barra-intensidade';
+import { iniciais } from '../perfil-iniciais';
 import { ESCALA } from '../avaliacoes/avaliacoes-dados';
 
 @Component({
   selector: 'app-mapa-conta',
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [RouterLink, NgTemplateOutlet, BarraIntensidade],
   templateUrl: './mapa-conta.html',
   styleUrl: './mapa-conta.css',
   host: { '(document:click)': 'fecharFora($event)', '(keydown.escape)': 'esc($event)' },
@@ -23,6 +25,7 @@ export class MapaConta {
   readonly carregando = signal(false);
   readonly falha = signal(false);
   readonly sair = output<void>();
+  protected readonly iniciais = iniciais;
   readonly campos = sensoryFields;
   private sessaoAberta: string | null = null;
 
@@ -101,6 +104,6 @@ export class MapaConta {
   }
 
   intensidade(valor?: number | null): string {
-    return valor != null && ESCALA[valor - 1] ? `${ESCALA[valor - 1]} · ${valor} de 5` : 'Não informado';
+    return valor != null && ESCALA[valor - 1] ? ESCALA[valor - 1] : 'Não informado';
   }
 }

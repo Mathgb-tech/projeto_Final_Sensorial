@@ -46,9 +46,7 @@
       <button type="button" class="map-button" (click)="carregar()">Tentar novamente</button>
     } @else if (perfil(); as dados) {
       <div class="account-summary">
-        @if (mobile()) {
-          <span class="account-initial" aria-hidden="true">{{ dados.nome.trim().charAt(0).toLocaleUpperCase('pt-BR') }}</span>
-        }
+        <span class="account-initial" aria-hidden="true">{{ iniciais(dados.nome) }}</span>
         <div class="account-identity">
           <p class="account-name">{{ dados.nome || 'Não informado' }}</p>
           <p class="account-email">{{ dados.email || 'Não informado' }}</p>
@@ -65,15 +63,11 @@
         <dl class="account-fields">
           @for (campo of campos; track campo[0]) {
             @let valor = dados.sensibilidades?.[campo[0]];
-            @if (mobile()) {
-              <div class="account-sensitivity">
-                <dt>{{ campo[1] }}</dt>
-                <dd>{{ valor != null ? valor + '/5' : 'Não informado' }}</dd>
-                @if (valor != null) { <span aria-hidden="true"><i [style.inline-size.%]="valor * 20"></i></span> }
-              </div>
-            } @else {
-              <dt>{{ campo[1] }}</dt><dd>{{ intensidade(valor) }}</dd>
-            }
+            <div class="account-sensitivity">
+              <dt><svg class="map-icon" aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + campo[0]"/></svg>{{ campo[1] }}</dt>
+              <dd>{{ intensidade(valor) }}</dd>
+              @if (valor != null) { <app-barra-intensidade [valor]="valor" /> }
+            </div>
           }
         </dl>
       </section>

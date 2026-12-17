@@ -1,4 +1,5 @@
-<nav class="account-controls" aria-label="Conta">
+<nav class="account-controls" aria-label="Conta e acessibilidade">
+  <app-painel-acessibilidade [icone]="true" />
   @if (auth.token()) {
     <button id="abrir-conta" type="button" class="map-button" aria-label="Sua conta"
       [class.map-button-tinted]="aberto()" [attr.aria-expanded]="aberto()"

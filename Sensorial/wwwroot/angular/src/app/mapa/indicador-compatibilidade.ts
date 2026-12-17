@@ -1,4 +1,5 @@
-import { afterRenderEffect, Component, computed, ElementRef, input, viewChild } from '@angular/core';
+import { Acessibilidade } from '../acessibilidade';
+import { afterRenderEffect, Component, computed, inject, ElementRef, input, viewChild } from '@angular/core';
 import type { CompatibilidadeVisual } from './compatibilidade-visual';
 
 @Component({
@@ -7,6 +8,7 @@ import type { CompatibilidadeVisual } from './compatibilidade-visual';
   styleUrl: './indicador-compatibilidade.css',
 })
 export class IndicadorCompatibilidade {
+  private readonly acessibilidade = inject(Acessibilidade);
   readonly indice = input.required<CompatibilidadeVisual | null>();
   readonly ativo = input.required<boolean>();
   private readonly valor = computed(() => this.indice()?.valor ?? null);
@@ -27,7 +29,7 @@ export class IndicadorCompatibilidade {
       this.animarAoReabrir = false;
 
       const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)');
-      if (valor === 0 || movimentoReduzido.matches) return;
+      if (valor === 0 || this.acessibilidade.reduzirMovimento()) return;
       const animacao = arco.animate({ strokeDashoffset: [100, 100 - valor] }, {
         duration: 800, easing: 'cubic-bezier(.22, .7, .32, 1)',
       });

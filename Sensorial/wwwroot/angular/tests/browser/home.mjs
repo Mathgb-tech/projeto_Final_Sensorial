@@ -79,7 +79,7 @@ try {
   assert.deepEqual(pedidos, []);
   assert.equal(await pagina.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   await pagina.emulateMedia({ reducedMotion: 'no-preference' });
-  assert.equal(await pagina.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'smooth');
+  await pagina.waitForFunction(() => getComputedStyle(document.documentElement).scrollBehavior === 'smooth');
   await pagina.emulateMedia({ reducedMotion: 'reduce' });
   for (const [rotulo, ancora] of [['Sobre o projeto', 'sobre'], ['Funcionalidades', 'funcionalidades'], ['Como funciona', 'como-funciona']]) {
     await link(rotulo).first().press('Enter');

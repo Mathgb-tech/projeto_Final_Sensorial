@@ -23,7 +23,7 @@
 }
 .map-status {
   position: absolute; inset: 0; display: grid; place-items: center; overflow: auto;
-  padding: 10rem var(--map-gutter) 5.25rem; background: #dcebe8;
+  padding: 10rem var(--map-gutter) 5.25rem; background: var(--map-water);
 }
 .map-status-card {
   width: min(100%, 22rem); padding: var(--space-5); text-align: center;

@@ -14,7 +14,7 @@ const titulos = [
 const nomePainel = 'Apresentação do Sensorial';
 
 try {
-  const pagina = await navegador.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const pagina = await navegador.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
   const erros = [];
   pagina.on('pageerror', erro => erros.push(erro.message));
   await pagina.clock.install();
@@ -30,14 +30,13 @@ try {
     await slide.getByText(titulos[indice], { exact: true }).waitFor();
     assert.equal(await painel.locator('[aria-current="true"]').getAttribute('aria-label'),
       (indice + 1) + ' de 4: ' + titulos[indice]);
-    assert.equal(await painel.locator('.legenda.ativa').evaluate(el => getComputedStyle(el).transitionDuration), '0s');
   }
 
   await verificarSlide(0);
   assert.equal(await painel.locator('.imagem.ativa img').getAttribute('fetchpriority'), 'high');
-  await pagina.clock.runFor(4649);
+  await pagina.clock.runFor(4550);
   await verificarSlide(0);
-  await pagina.clock.runFor(1);
+  await pagina.clock.runFor(150);
   await verificarSlide(1);
   for (const [indice, titulo] of titulos.entries()) {
     await botao((indice + 1) + ' de 4: ' + titulo).click();

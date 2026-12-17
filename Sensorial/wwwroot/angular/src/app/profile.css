@@ -1,5 +1,5 @@
-.profile-page { background: #f2f3eb; }
-.profile-top { justify-content: start; background: #fcfdfb; }
+.profile-page { background: var(--ivory); }
+.profile-top { justify-content: start; background: var(--surface); }
 .profile-top a { text-decoration: none; }
 .profile-top a:hover { text-decoration: underline; }
 .profile-top img { width: 9.75rem; height: auto; }
@@ -8,7 +8,7 @@
 .profile-identity small { display: block; color: var(--muted); }
 .profile-avatar {
   display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
-  border-radius: 50%; background: var(--mineral); color: var(--white); font-weight: 700;
+  border-radius: 50%; background: var(--mineral); color: var(--on-mineral); font-weight: 700;
 }
 .profile-content {
   display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: start; gap: clamp(1.5rem, 3vw, 3.5rem);
@@ -20,7 +20,7 @@
   padding: .625rem .875rem; border: 0; border-radius: .375rem; color: var(--mineral-deep); background: transparent;
 }
 .profile-nav button:hover, .profile-back:hover { background: var(--panel); }
-.profile-nav button[aria-current="true"] { background: var(--mineral); color: var(--white); font-weight: 700; }
+.profile-nav button[aria-current="true"] { background: var(--mineral); color: var(--on-mineral); font-weight: 700; }
 .profile-nav .profile-exit { margin-block-start: .75rem; border-block-start: 1px solid var(--divider); }
 .profile-nav svg, .profile-back svg, .consent-state svg, .sensitivity-field svg { width: 1.125rem; height: 1.125rem; flex: none; }
 .profile-detail { min-width: 0; }
@@ -30,7 +30,7 @@
 .profile-lead { margin-block: .5rem 1.5rem; color: var(--muted); }
 .profile-section {
   display: grid; gap: 1rem; padding: clamp(1rem, 2.5vw, 1.75rem);
-  border: 1px solid var(--divider); border-radius: var(--radius); background: #fcfdfb;
+  border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface);
 }
 .profile-section + .profile-section { margin-block-start: 1.25rem; }
 .profile-section h2 { font: 400 1.5rem/1.2 var(--font-display); }
@@ -65,7 +65,7 @@
 .segments label:first-child span { border-radius: .375rem 0 0 .375rem; }
 .segments label:last-child span { border-radius: 0 .375rem .375rem 0; }
 .sensitivity-options .unset span { padding-inline: .75rem; border-radius: .375rem; }
-.sensitivity-options .filled span, .unset input:checked + span { background: var(--mineral); color: var(--white); }
+.sensitivity-options .filled span, .unset input:checked + span { background: var(--mineral); color: var(--on-mineral); }
 .sensitivity-options input:checked + span { box-shadow: inset 0 -3px currentColor; }
 .sensitivity-options input:focus-visible + span { position: relative; z-index: 1; outline: 3px solid var(--mineral); outline-offset: 2px; pointer-events: none; }
 .sensitivity-options input:disabled + span { opacity: .6; }
@@ -78,7 +78,7 @@
   .overview .profile-overview { display: grid; justify-items: center; gap: .5rem; margin-block: .5rem 1.75rem; text-align: center; overflow-wrap: anywhere; }
   .profile-overview .profile-avatar { width: 3.75rem; height: 3.75rem; font-size: 1.375rem; }
   .profile-overview p { color: var(--muted); }
-  .profile-nav { background: #fcfdfb; border: 1px solid var(--divider); border-radius: var(--radius); gap: 0; }
+  .profile-nav { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius); gap: 0; }
   .profile-nav button { padding: .875rem 1rem; }
   .profile-nav button + button { border-block-start: 1px solid var(--divider); }
   .profile-nav button[aria-current="true"] { background: none; color: var(--mineral-deep); font-weight: normal; }

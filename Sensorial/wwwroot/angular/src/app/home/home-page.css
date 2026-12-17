@@ -37,7 +37,7 @@ h3 + p, h2 + p { margin-block-start: .55rem; }
   border: 1px solid var(--mineral-deep); border-radius: .25rem; -webkit-tap-highlight-color: transparent;
 }
 .acao:hover { text-decoration: none; }
-.principal { background: var(--mineral); color: var(--white); }
+.principal { background: var(--mineral); color: var(--on-mineral); }
 .principal:hover { background: var(--mineral-deep); }
 .secundaria { background: var(--white); color: var(--mineral-deep); border-color: #849b92; }
 .secundaria:hover { background: var(--panel); }
@@ -118,11 +118,11 @@ figcaption { margin-block-start: .65rem; max-inline-size: 70%; color: var(--mute
 }
 .passos p { max-inline-size: 40ch; }
 
-.convite { background: var(--floresta); padding-block: clamp(2.75rem, 5.5vw, 5rem); color: var(--white); }
+.convite { background: var(--floresta); padding-block: clamp(2.75rem, 5.5vw, 5rem); color: var(--on-forest); }
 .convite-interno { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.25rem 3rem; }
-.convite h2 { color: var(--white); }
+.convite h2 { color: var(--on-forest); }
 .convite p { color: #e0eee7; max-inline-size: 55ch; }
-.convite a:focus-visible { outline-color: var(--white); }
+.convite a:focus-visible { outline-color: var(--on-forest); }
 .rodape { border-block-start: 1px solid var(--linha); }
 .rodape-interno { min-block-size: 6.5rem; }
 .rodape nav { gap: .25rem 1rem; }
@@ -163,3 +163,7 @@ figcaption { margin-block-start: .65rem; max-inline-size: 70%; color: var(--mute
   .telefone { inline-size: 28%; }
   .com-meridiano::before { opacity: .55; }
 }
+
+:host-context([data-tema='escuro']) { --papel: var(--canvas); --papel-suave: var(--surface); --linha: var(--divider); --tracado: var(--divider); }
+
+:host-context([data-tema='escuro']) :is(h1, h2, h3) { color: var(--ink); }

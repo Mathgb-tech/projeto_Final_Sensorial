@@ -1,0 +1,31 @@
+<button #gatilho type="button" class="gatilho" [class.circular]="icone()" aria-label="Acessibilidade"
+  aria-haspopup="dialog" (click)="painel.showModal(); fechar.focus()">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+    <circle cx="12" cy="4.5" r="1.5"/><path d="m4 8 8 2 8-2m-8 2v5m0 0-4 6m4-6 4 6"/>
+  </svg>
+  @if (!icone()) { Acessibilidade }
+</button>
+<dialog #painel aria-label="Acessibilidade" (close)="gatilho.focus()">
+  <header>
+    <h2>Acessibilidade</h2>
+    <button #fechar type="button" aria-label="Fechar acessibilidade" (click)="painel.close()">
+      <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#x"/></svg>
+    </button>
+  </header>
+  @let atual = acessibilidade.preferencias();
+  <label>Aparência
+    <select #tema [value]="atual.tema" (change)="acessibilidade.alterar('tema', $any(tema.value))">
+      <option value="claro">Claro</option><option value="escuro">Escuro</option><option value="sistema">Sistema</option>
+    </select>
+  </label>
+  <label>Tamanho do texto
+    <select #texto [value]="atual.texto" (change)="acessibilidade.alterar('texto', $any(texto.value))">
+      <option value="padrao">Padrão (100%)</option><option value="grande">Grande (112,5%)</option><option value="extragrande">Extragrande (125%)</option>
+    </select>
+  </label>
+  <label class="alternativa"><input #contraste type="checkbox" [checked]="atual.contraste"
+    (change)="acessibilidade.alterar('contraste', contraste.checked)"> Alto contraste</label>
+  <label class="alternativa"><input #movimento type="checkbox" [checked]="atual.movimento"
+    (change)="acessibilidade.alterar('movimento', movimento.checked)"> Reduzir movimento</label>
+  <button class="restaurar" type="button" (click)="acessibilidade.restaurar()">Restaurar configurações padrão</button>
+</dialog>

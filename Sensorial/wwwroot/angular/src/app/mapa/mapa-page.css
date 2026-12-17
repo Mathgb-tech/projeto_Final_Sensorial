@@ -4,11 +4,11 @@
   --map-top: 1.5rem;
   --map-search-top: var(--map-top);
   --map-panel-top: 10.1875rem;
-  --map-surface: #fcfdfb;
-  --map-border: #697f75;
+  --map-surface: var(--surface);
+  --map-border: var(--outline);
   --map-bottom: 2.5625rem;
   position: relative; isolation: isolate; width: 100%; height: 100dvh; overflow: hidden;
-  overflow: clip; background: #dcebe8;
+  overflow: clip; background: var(--map-water);
   font: 1rem/1.4 var(--font-body);
 }
 .map-stage { position: absolute; inset: 0; }

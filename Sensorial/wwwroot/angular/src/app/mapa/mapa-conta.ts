@@ -1,4 +1,5 @@
 import { afterRenderEffect, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { PainelAcessibilidade } from '../painel-acessibilidade';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -9,7 +10,7 @@ import { ESCALA } from '../avaliacoes/avaliacoes-dados';
 
 @Component({
   selector: 'app-mapa-conta',
-  imports: [RouterLink, NgTemplateOutlet, BarraIntensidade],
+  imports: [RouterLink, NgTemplateOutlet, BarraIntensidade, PainelAcessibilidade],
   templateUrl: './mapa-conta.html',
   styleUrl: './mapa-conta.css',
   host: { '(document:click)': 'fecharFora($event)', '(keydown.escape)': 'esc($event)' },

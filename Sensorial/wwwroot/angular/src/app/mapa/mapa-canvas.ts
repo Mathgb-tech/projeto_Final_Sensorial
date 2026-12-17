@@ -1,3 +1,4 @@
+import { Acessibilidade } from '../acessibilidade';
 import { AfterViewInit, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import type { GeoJSONSource, Map as MapaSdk } from '@maptiler/sdk';
 import { environment } from '../../environments/environment';
@@ -85,8 +86,13 @@ const ZOOM_MAX_AGRUPAMENTO = 15;
   styleUrl: './mapa-canvas.css',
 })
 export class MapaCanvas implements AfterViewInit {
+  private readonly acessibilidade = inject(Acessibilidade);
   private readonly canvas = viewChild.required<ElementRef<HTMLDivElement>>('canvas');
   private mapa?: MapaSdk;
+  private estiloClaro?: ReturnType<MapaSdk['getStyle']>;
+  private estiloEscuroUrl = '';
+  private temaCartografico: 'claro' | 'escuro' = 'claro';
+  private readonly revisaoEstilo = signal(0);
   private tentativa = 0;
   private temporizador?: ReturnType<typeof setTimeout>;
   private readonly destroy = inject(DestroyRef);
@@ -121,7 +127,29 @@ export class MapaCanvas implements AfterViewInit {
       if (mobile) canvas?.setAttribute('aria-describedby', 'ajuda-zoom-mapa');
       else canvas?.removeAttribute('aria-describedby');
     });
+    effect(limpar => {
+      const escuro = this.acessibilidade.aparencia() === 'escuro';
+      if (!this.pronto()) return;
+      const mapa = this.mapa;
+      if (!mapa || this.temaCartografico === (escuro ? 'escuro' : 'claro')) return;
+      if (!escuro && this.estiloClaro) {
+        this.temaCartografico = 'claro';
+        this.trocarEstilo(mapa, this.estiloClaro);
+        return;
+      }
+      const pedido = new AbortController();
+      limpar(() => pedido.abort());
+      void fetch(this.estiloEscuroUrl, { signal: pedido.signal }).then(async resposta => {
+        if (!resposta.ok || pedido.signal.aborted || this.mapa !== mapa) return;
+        const estilo = await resposta.json();
+        if (!pedido.signal.aborted && this.mapa === mapa && estilo?.version === 8 && Array.isArray(estilo.layers)) {
+          this.trocarEstilo(mapa, estilo);
+          this.temaCartografico = 'escuro';
+        }
+      }).catch(() => { /* Conserva a cartografia disponível quando a variante escura falha. */ });
+    });
     effect(() => {
+      this.revisaoEstilo();
       const dados = geoJson(this.locais());
       const fonte = this.pronto() ? this.mapa?.getSource<GeoJSONSource>(FONTE) : undefined;
       if (fonte) {
@@ -131,12 +159,20 @@ export class MapaCanvas implements AfterViewInit {
     });
     effect(() => {
       const id = this.selecionado();
-      if (this.pronto()) {
+      this.revisaoEstilo();
+      const contraste = this.acessibilidade.preferencias().contraste;
+      if (this.pronto() && this.mapa?.getLayer(PONTO)) {
+        this.mapa.setPaintProperty(GRUPO, 'circle-stroke-width', contraste ? 4 : 2);
+        this.mapa.setPaintProperty(GRUPO, 'circle-color', contraste ? '#103932' : '#286660');
+        this.mapa.setPaintProperty(PONTO, 'circle-color', [
+          'case', ['>', ['number', ['get', 'totalAvaliacoes'], 0], 0], contraste ? '#103932' : '#286660', '#f4f7f5',
+        ]);
+
         this.mapa?.setPaintProperty(PONTO, 'circle-radius', [
           'case', ['==', ['get', 'id'], id ?? -1], 11, 8,
         ]);
         this.mapa?.setPaintProperty(PONTO, 'circle-stroke-width', [
-          'case', ['==', ['get', 'id'], id ?? -1], 3, 2,
+          'case', ['==', ['get', 'id'], id ?? -1], contraste ? 5 : 3, contraste ? 4 : 2,
         ]);
         this.mapa?.setPaintProperty(PONTO, 'circle-stroke-color', [
           'case', ['==', ['get', 'id'], id ?? -1], '#1b2928',
@@ -145,6 +181,7 @@ export class MapaCanvas implements AfterViewInit {
       }
     });
     effect(() => {
+      this.revisaoEstilo();
       const ponto = this.posicaoTemporaria();
       if (this.pronto()) this.mapa?.getSource<GeoJSONSource>(RASCUNHO)?.setData({
         type: 'FeatureCollection',
@@ -202,6 +239,10 @@ export class MapaCanvas implements AfterViewInit {
         touchPitch: false,
         attributionControl: { compact: false },
       });
+      const estiloEscuro = new URL(sdk.MapStyle.STREETS.DARK.getExpandedStyleURL());
+      estiloEscuro.searchParams.set('key', environment.maptilerApiKey);
+      this.estiloEscuroUrl = estiloEscuro.href;
+      this.temaCartografico = 'claro';
       this.mapa = mapa;
       mapa.touchZoomRotate.disableRotation();
       mapa.getCanvas().setAttribute('aria-label', 'Mapa de Salvador. Os locais também estão disponíveis na lista.');
@@ -220,7 +261,9 @@ export class MapaCanvas implements AfterViewInit {
       mapa.once('load', () => {
         if (tentativa !== this.tentativa) return;
         try {
+          this.estiloClaro = mapa.getStyle();
           this.instalarCamadas(mapa);
+          mapa.on('style.load', () => this.revisaoEstilo.update(valor => valor + 1));
           clearTimeout(this.temporizador);
           this.pronto.set(true);
           this.disponibilidade.emit(true);
@@ -262,7 +305,7 @@ export class MapaCanvas implements AfterViewInit {
       center: [longitude, latitude],
       zoom: ajustePainel ? mapa.getZoom() : Math.max(ZOOM_MAX_AGRUPAMENTO + 1, mapa.getZoom()),
       offset,
-      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+      duration: this.acessibilidade.reduzirMovimento() ? 0 : 300,
     }, ajustePainel ? { ajustePainel } : undefined);
     return true;
   }
@@ -307,7 +350,7 @@ export class MapaCanvas implements AfterViewInit {
 
   private mover(opcoes: { center?: [number, number]; zoom: number }): void {
     if (!this.pronto() || !this.mapa) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.mapa.jumpTo(opcoes);
+    if (this.acessibilidade.reduzirMovimento()) this.mapa.jumpTo(opcoes);
     else this.mapa.easeTo({ ...opcoes, duration: 300 });
   }
 
@@ -378,6 +421,23 @@ export class MapaCanvas implements AfterViewInit {
       mapa.on('mouseenter', camada, () => { mapa.getCanvas().style.cursor = 'pointer'; });
       mapa.on('mouseleave', camada, () => { mapa.getCanvas().style.cursor = ''; });
     }
+  }
+
+  private trocarEstilo(mapa: MapaSdk, estilo: ReturnType<MapaSdk['getStyle']>): void {
+    const anterior = mapa.getStyle();
+    const fontes = Object.fromEntries(Object.entries(anterior.sources)
+      .filter(([id]) => id === FONTE || id === RASCUNHO));
+    const camadas = anterior.layers.filter(camada => 'source' in camada
+      && (camada.source === FONTE || camada.source === RASCUNHO)
+      && (camada.id !== CONTAGEM || !!estilo.glyphs));
+    if (estilo.glyphs && !camadas.some(camada => camada.id === CONTAGEM)) {
+      camadas.push({
+        id: CONTAGEM, type: 'symbol', source: FONTE, filter: ['has', 'point_count'],
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-allow-overlap': true },
+        paint: { 'text-color': '#ffffff' },
+      });
+    }
+    mapa.setStyle({ ...estilo, sources: { ...estilo.sources, ...fontes }, layers: [...estilo.layers, ...camadas] });
   }
 
   private emitirLimites(mapa: MapaSdk): void {

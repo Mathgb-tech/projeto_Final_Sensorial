@@ -1,22 +1,34 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { CanActivateFn, CanDeactivateFn, provideRouter, Router, RouterOutlet, withInMemoryScrolling } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, NavigationEnd, provideRouter, Router, RouterOutlet, withInMemoryScrolling } from '@angular/router';
 import { authGuard, jwtInterceptor } from './app/auth';
 import { intencaoDeAcesso } from './app/auth-destino';
+import { Acessibilidade } from './app/acessibilidade';
+import { PainelAcessibilidade } from './app/painel-acessibilidade';
 import { LoginPage } from './app/login';
 import { ProfilePage } from './app/profile';
 import { RegistrationPage } from './app/registration';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, PainelAcessibilidade],
   template: `
     <a class="skip-link" href="#conteudo" (click)="skip($event)">Ir para o conteúdo</a>
     <router-outlet />
+    @if (!mapa()) { <div class="acessibilidade-rodape"><app-painel-acessibilidade /></div> }
   `,
 })
 class App {
+  protected readonly mapa = signal(location.pathname.replace(/\/$/, '') === '/mapa');
+
+  constructor() {
+    inject(Acessibilidade);
+    inject(Router).events.subscribe(evento => {
+      if (evento instanceof NavigationEnd) this.mapa.set(evento.urlAfterRedirects.split('?')[0] === '/mapa');
+    });
+  }
+
   skip(event: MouseEvent): void {
     event.preventDefault();
     document.getElementById('conteudo')?.focus();

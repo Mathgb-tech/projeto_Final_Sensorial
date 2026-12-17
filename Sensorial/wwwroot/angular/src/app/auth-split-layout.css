@@ -1,6 +1,6 @@
 :host {
   display: block;
-  --marfim: #f2f3eb;
+  --marfim: var(--ivory);
 }
 
 .layout {

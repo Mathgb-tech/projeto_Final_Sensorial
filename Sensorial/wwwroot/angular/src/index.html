@@ -7,6 +7,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#f4f7f5">
     <link rel="icon" type="image/svg+xml" href="sensorial-logo-mark-mineral.svg">
+    <script>
+      try {
+        const p = JSON.parse(localStorage.getItem('sensorial.acessibilidade') || 'null');
+        const raiz = document.documentElement;
+        raiz.dataset.tema = p?.tema === 'escuro' || (p?.tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuro' : 'claro';
+        if (p?.texto === 'grande' || p?.texto === 'extragrande') raiz.dataset.texto = p.texto;
+        raiz.toggleAttribute('data-contraste', p?.contraste === true);
+        raiz.toggleAttribute('data-movimento-reduzido', p?.movimento === true || matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch {}
+    </script>
   </head>
   <body><app-root></app-root></body>
 </html>

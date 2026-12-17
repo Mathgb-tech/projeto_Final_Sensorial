@@ -1,3 +1,4 @@
+import { Acessibilidade } from './acessibilidade';
 import { DOCUMENT } from '@angular/common';
 import { Component, effect, inject, input, signal } from '@angular/core';
 
@@ -14,6 +15,7 @@ const FOTOS = 'imagens/autenticacao/';
   },
 })
 export class AuthCarousel {
+  private readonly acessibilidade = inject(Acessibilidade);
   private readonly documento = inject(DOCUMENT);
   private readonly abaVisivel = signal(!this.documento.hidden);
 
@@ -50,7 +52,7 @@ export class AuthCarousel {
     effect((limpar) => {
       const atual = this.ativo();
       this.selecaoManual();
-      if (!this.abaVisivel() || this.formularioEmUso()) return;
+      if (this.acessibilidade.reduzirMovimento() || !this.abaVisivel() || this.formularioEmUso()) return;
       const intervalo = INTERVALO_MS + (this.aguardarAposSelecao ? PAUSA_MANUAL_MS : 0);
 
       const temporizador = setTimeout(() => {

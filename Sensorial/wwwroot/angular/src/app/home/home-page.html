@@ -7,6 +7,7 @@
       }
     </nav>
     <div class="links-conta">
+      <app-painel-acessibilidade [icone]="true" />
       @if (auth.token()) {
         <a class="entrar" routerLink="/meu-perfil">Meu perfil</a>
       } @else {

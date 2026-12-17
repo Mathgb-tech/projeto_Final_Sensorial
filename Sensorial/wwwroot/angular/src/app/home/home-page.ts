@@ -1,10 +1,11 @@
+import { PainelAcessibilidade } from '../painel-acessibilidade';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../auth';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [PainelAcessibilidade, RouterLink],
   templateUrl: './home-page.html',
   styleUrl: './home-page.css',
 })

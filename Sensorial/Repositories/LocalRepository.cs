@@ -15,26 +15,48 @@ public class LocalRepository(AppDbContext db)
     private static readonly Expression<Func<Local, LocalResposta>> Projecao = local =>
         new LocalResposta(local.Id, local.Nome, local.Tipo, local.Categoria, local.Endereco,
             local.Latitude, local.Longitude, local.DataCadastro, local.Origem, local.OsmId, local.OsmTipo,
-            local.CodigoBairro, local.Bairro, local.Cep, local.Numero, local.Cidade, local.Uf, local.Descricao, local.DataAtualizacao, local.Avaliacoes.Count);
+            local.CodigoBairro, local.Bairro, local.Cep, local.Numero, local.Cidade, local.Uf, local.Descricao, local.DataAtualizacao, local.Avaliacoes.Count, null);
 
     internal static readonly Func<Local, LocalResposta> Mapear = Projecao.Compile();
 
     public Task<LocalResposta?> BuscarAsync(int id, CancellationToken ct) =>
         Ativos.Where(local => local.Id == id).Select(Projecao).SingleOrDefaultAsync(ct);
 
-    public Task<List<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct) =>
-        Filtrar(filtro).OrderBy(local => local.Nome).ThenBy(local => local.Id)
-            .Skip((filtro.Pagina - 1) * filtro.Limite).Take(filtro.Limite).Select(Projecao).ToListAsync(ct);
+    public async Task<List<LocalResposta>> ListarAsync(FiltroLocais filtro, CancellationToken ct)
+    {
+        var consulta = Filtrar(filtro);
+        var deslocamento = (filtro.Pagina - 1) * filtro.Limite;
+        if (filtro.RaioMetros is null)
+            return await consulta.OrderBy(local => local.Nome).ThenBy(local => local.Id)
+                .Skip(deslocamento).Take(filtro.Limite).Select(Projecao).ToListAsync(ct);
+
+        var pagina = await FiltrarProximidade(consulta, filtro)
+            .OrderBy(item => item.Fator).ThenBy(item => item.Local.Nome).ThenBy(item => item.Local.Id)
+            .Skip(deslocamento).Take(filtro.Limite)
+            .Select(item => new { item.Local, item.Fator, Total = item.Local.Avaliacoes.Count })
+            .ToListAsync(ct);
+
+        return pagina.Select(item => Mapear(item.Local) with
+        {
+            TotalAvaliacoes = item.Total,
+            DistanciaMetros = DistanciaGeografica.ParaMetros(item.Fator!.Value)
+        }).ToList();
+    }
 
     public Task<List<LocalClassificado>> ClassificarAsync(FiltroLocais filtro, Sensibilidades perfil, CancellationToken ct)
     {
-        var dados = from local in Filtrar(filtro)
-            join avaliacao in db.Avaliacoes.AsNoTracking() on local.Id equals avaliacao.LocalId into avaliacoes
+        var consulta = Filtrar(filtro);
+        var candidatos = filtro.RaioMetros is null
+            ? consulta.Select(local => new LocalComFator { Local = local, Fator = null })
+            : FiltrarProximidade(consulta, filtro);
+        var agregados = from item in candidatos
+            join avaliacao in db.Avaliacoes.AsNoTracking() on item.Local.Id equals avaliacao.LocalId into avaliacoes
             from avaliacao in avaliacoes.DefaultIfEmpty()
-            group avaliacao by local into grupo
-            select new DadosSensoriaisLocal
+            group avaliacao by new { item.Local.Id, item.Fator } into grupo
+            select new
             {
-                Local = grupo.Key,
+                grupo.Key.Id,
+                grupo.Key.Fator,
                 Total = grupo.Count(a => a != null),
                 MediaRuido = grupo.Average(a => (decimal?)a!.NivelRuido),
                 QuantidadeRuido = grupo.Count(a => a!.NivelRuido != null),
@@ -47,7 +69,26 @@ public class LocalRepository(AppDbContext db)
                 LuzesSim = grupo.Count(a => a!.LuzesPiscantes == true),
                 QuantidadeLuzes = grupo.Count(a => a!.LuzesPiscantes != null)
             };
-        return CompatibilidadeSensorial.Ordenar(dados, perfil)
+
+        var dados = from agregado in agregados
+            join local in db.Locais.AsNoTracking() on agregado.Id equals local.Id
+            select new DadosSensoriaisLocal
+            {
+                Local = local,
+                FatorHaversine = agregado.Fator,
+                Total = agregado.Total,
+                MediaRuido = agregado.MediaRuido,
+                QuantidadeRuido = agregado.QuantidadeRuido,
+                MediaIluminacao = agregado.MediaIluminacao,
+                QuantidadeIluminacao = agregado.QuantidadeIluminacao,
+                MediaAglomeracao = agregado.MediaAglomeracao,
+                QuantidadeAglomeracao = agregado.QuantidadeAglomeracao,
+                MediaOdores = agregado.MediaOdores,
+                QuantidadeOdores = agregado.QuantidadeOdores,
+                LuzesSim = agregado.LuzesSim,
+                QuantidadeLuzes = agregado.QuantidadeLuzes
+            };
+        return CompatibilidadeSensorial.Ordenar(dados, perfil, filtro.RaioMetros.HasValue)
             .Skip((filtro.Pagina - 1) * filtro.Limite).Take(filtro.Limite).ToListAsync(ct);
     }
 
@@ -100,18 +141,50 @@ public class LocalRepository(AppDbContext db)
         return consulta;
     }
 
+    private static IQueryable<LocalComFator> FiltrarProximidade(IQueryable<Local> consulta, FiltroLocais filtro)
+    {
+        var latitude = filtro.Latitude!.Value;
+        var longitude = filtro.Longitude!.Value;
+        // Margem submicrométrica para a comparação inclusiva na borda do raio.
+        var raio = filtro.RaioMetros!.Value + 0.0000001;
+        var (minLat, maxLat, minLng, maxLng) = DistanciaGeografica.Limites(latitude, longitude, raio);
+        var cosLatitude = Math.Cos((double)latitude * DistanciaGeografica.RadianosPorGrau);
+        var fatorMaximo = DistanciaGeografica.FatorMaximo(raio);
+        var vizinhos = DentroDosLimites(consulta.Where(local => local.Cidade == "Salvador" && local.Uf == "BA"),
+            minLat, maxLat, minLng, maxLng);
+
+        // O fator de Haversine cresce com a distância. A conversão para metros só é
+        // necessária para os itens da página selecionada.
+        return from local in vizinhos
+            let senoLat = Math.Sin((double)(local.Latitude - latitude) * (DistanciaGeografica.RadianosPorGrau / 2))
+            let senoLng = Math.Sin((double)(local.Longitude - longitude) * (DistanciaGeografica.RadianosPorGrau / 2))
+            let fator = senoLat * senoLat +
+                cosLatitude * Math.Cos((double)local.Latitude * DistanciaGeografica.RadianosPorGrau) * senoLng * senoLng
+            where fator <= fatorMaximo
+            select new LocalComFator { Local = local, Fator = fator };
+    }
+
+    private sealed class LocalComFator
+    {
+        public required Local Local { get; init; }
+        public double? Fator { get; init; }
+    }
+
     public record Vizinho(int Id, string Nome, string Categoria, string? Endereco, string? Bairro, decimal Latitude, decimal Longitude);
 
     public Task<List<Vizinho>> BuscarProximosAsync(
-        decimal minLat, decimal maxLat, decimal minLng, decimal maxLng, CancellationToken ct)
-    {
-        var consulta = Ativos.Where(l => l.Latitude >= minLat && l.Latitude <= maxLat);
+        decimal minLat, decimal maxLat, decimal minLng, decimal maxLng, CancellationToken ct) =>
+        DentroDosLimites(Ativos, minLat, maxLat, minLng, maxLng)
+            .Select(l => new Vizinho(l.Id, l.Nome, l.Categoria, l.Endereco, l.Bairro, l.Latitude, l.Longitude)).ToListAsync(ct);
 
+    private static IQueryable<Local> DentroDosLimites(IQueryable<Local> locais,
+        decimal minLat, decimal maxLat, decimal minLng, decimal maxLng)
+    {
+        var consulta = locais.Where(l => l.Latitude >= minLat && l.Latitude <= maxLat);
         // Um intervalo invertido aqui representa a passagem interna pelo antimeridiano.
-        consulta = minLng <= maxLng
+        return minLng <= maxLng
             ? consulta.Where(l => l.Longitude >= minLng && l.Longitude <= maxLng)
             : consulta.Where(l => l.Longitude >= minLng || l.Longitude <= maxLng);
-        return consulta.Select(l => new Vizinho(l.Id, l.Nome, l.Categoria, l.Endereco, l.Bairro, l.Latitude, l.Longitude)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<PossivelDuplicado>> CadastrarAsync(Local local,

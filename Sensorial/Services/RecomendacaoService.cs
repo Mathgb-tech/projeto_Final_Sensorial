@@ -33,7 +33,11 @@ public class RecomendacaoService(LocalRepository locais, IUsuarioRepository usua
         if (sensibilidades.LuzesPiscantes.HasValue) respostas["luzesPiscantes"] = dados.QuantidadeLuzes;
 
         return new LocalRecomendado(
-            LocalRepository.Mapear(dados.Local) with { TotalAvaliacoes = dados.Total },
+            LocalRepository.Mapear(dados.Local) with
+            {
+                TotalAvaliacoes = dados.Total,
+                DistanciaMetros = dados.FatorHaversine is double fator ? DistanciaGeografica.ParaMetros(fator) : null
+            },
             item.Indice is decimal indice ? Arredondar(indice) : null,
             item.Indice.HasValue ? "CompatibilidadeCalculada" : "DadosInsuficientes",
             necessarias, item.Comparaveis, Arredondar(100m * item.Comparaveis / necessarias),

@@ -28,6 +28,53 @@ GET /api/locais?minLat=-13.1&maxLat=-12.9&minLng=-38.6&maxLng=-38.3&limite=100&p
 
 Os limites de região servem ao futuro carregamento do mapa. A API verifica os intervalos numéricos. A identificação de bairros durante o cadastro usa polígonos e a validação do município completo segue pendente.
 
+### Pesquisa por proximidade
+
+Envie `latitude` e `longitude` em graus decimais e `raioMetros` em conjunto. A latitude vai de −90 a 90, a longitude de −180 a 180, e os raios disponíveis são 50, 100, 250 e 500 metros. Um conjunto incompleto, vazio ou inválido retorna HTTP 400. Sem locais elegíveis no raio, a API responde com `200` e `[]`.
+
+O filtro usa as coordenadas cadastradas dos locais ativos de Salvador, BA. A consulta aplica a caixa envolvente e a distância de Haversine, em linha reta, antes da paginação. A borda do raio é inclusiva. Os filtros de texto, CEP, categoria, tipo e região podem ser combinados. Ao enviar limites de região, o resultado contém a interseção do retângulo com o raio.
+
+```http
+GET /api/locais?latitude=-12.9714&longitude=-38.5014&raioMetros=50
+GET /api/locais?latitude=-12.9714&longitude=-38.5014&raioMetros=250&categoria=Alimenta%C3%A7%C3%A3o&pagina=1&limite=20
+GET /api/locais/recomendacoes?latitude=-12.9714&longitude=-38.5014&raioMetros=500&pagina=1&limite=20
+```
+
+A consulta comum é pública e ordena por distância, nome e ID. A consulta personalizada exige JWT e mantém a prioridade por cobertura e compatibilidade. Em empate de índice, aplica distância, menor contagem comparável em ordem decrescente, nome e ID. A resposta inclui `distanciaMetros` em cada local, inclusive no objeto `local` das recomendações. A propriedade é omitida em consultas sem proximidade.
+
+Exemplo abreviado de um resultado da consulta comum para um local a aproximadamente 29,58 metros da origem informada.
+
+```json
+[
+  {
+    "id": 42,
+    "nome": "Café da Praça",
+    "latitude": -12.9714,
+    "longitude": -38.501127,
+    "distanciaMetros": 29.58163294924
+  }
+]
+```
+
+Exemplo abreviado da consulta personalizada para o mesmo local, com média de ruído 2 e somente a sensibilidade a ruído 5 informada no perfil.
+
+```json
+[
+  {
+    "local": { "id": 42, "nome": "Café da Praça", "distanciaMetros": 29.58163294924 },
+    "compatibilidade": 75,
+    "estado": "CompatibilidadeCalculada",
+    "caracteristicasNecessarias": 1,
+    "caracteristicasComparaveis": 1,
+    "cobertura": 100,
+    "caracteristicasSemDados": [],
+    "respostasPorCaracteristica": { "ruido": 2 }
+  }
+]
+```
+
+As coordenadas da origem são usadas durante a consulta e as respostas por proximidade usam `Cache-Control: no-store`. Na futura integração Angular, use a mesma origem, raio e filtros na lista e na fonte dos marcadores e agrupamentos. Envie as três chaves ao aplicar a proximidade e remova as três ao desativá-la. Para a busca em toda a área atendida, omita os limites do mapa. Para limitar à área visível, envie os quatro limites em ambas as consultas. [Contrato das recomendações](recomendacoes.md)
+
 ### Duplicidades
 
 A API filtra os locais ativos em um retângulo que contém o raio em torno da coordenada, diretamente no banco. Em seguida, mede a distância com Haversine em metros, usando raio terrestre de 6.371.008,8 m. Só considera candidatos a até 50 m inclusive, após arredondar a entrada à precisão do banco (seis casas decimais).

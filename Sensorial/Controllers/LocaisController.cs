@@ -14,17 +14,23 @@ public class LocaisController(LocalService locais) : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     [EndpointSummary("Lista locais com filtros opcionais.")]
-    [EndpointDescription("Combine os filtros e use pagina e limite para paginar. Para consultar uma região, informe minLat, maxLat, minLng e maxLng.")]
+    [EndpointDescription("Combine os filtros e use pagina e limite para paginar. Para proximidade, envie latitude, longitude e raioMetros (50, 100, 250 ou 500). Opcionalmente combine com os quatro limites da região.")]
     [ProducesResponseType<IReadOnlyList<LocalResposta>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<IReadOnlyList<LocalResposta>>> Listar([FromQuery] FiltroLocais filtro, CancellationToken ct) =>
-        Ok(await locais.ListarAsync(filtro, ct));
+    public async Task<ActionResult<IReadOnlyList<LocalResposta>>> Listar([FromQuery] FiltroLocais filtro, CancellationToken ct)
+    {
+        if (ProximidadeVazia(filtro))
+            return ValidationProblem(ModelState);
+        if (filtro.RaioMetros.HasValue)
+            Response.Headers.CacheControl = "no-store";
+        return Ok(await locais.ListarAsync(filtro, ct));
+    }
 
     [HttpGet("recomendacoes")]
     [Authorize]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None, Order = -3000)]
     [EndpointSummary("Lista locais ordenados pela compatibilidade estimada com o perfil autenticado.")]
-    [EndpointDescription("Use os mesmos filtros da listagem pública. Requer consentimento e pelo menos uma sensibilidade. Locais com cobertura incompleta aparecem após os locais com índice.")]
+    [EndpointDescription("Use os mesmos filtros da listagem pública. Requer consentimento e pelo menos uma sensibilidade. Com latitude, longitude e raioMetros, a distância desempata índices iguais. Locais com cobertura incompleta aparecem após os locais com índice.")]
     [ProducesResponseType<IReadOnlyList<LocalRecomendado>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -33,6 +39,8 @@ public class LocaisController(LocalService locais) : ControllerBase
         [FromQuery] FiltroLocais filtro, [FromServices] RecomendacaoService recomendacoes, CancellationToken ct)
     {
         var usuarioId = int.Parse(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value, CultureInfo.InvariantCulture);
+        if (ProximidadeVazia(filtro))
+            return ValidationProblem(ModelState);
         return Ok(await recomendacoes.ListarAsync(usuarioId, filtro, ct));
     }
 
@@ -93,6 +101,16 @@ public class LocaisController(LocalService locais) : ControllerBase
         {
             return ForaDaArea();
         }
+    }
+
+    private bool ProximidadeVazia(FiltroLocais filtro)
+    {
+        if (filtro.RaioMetros.HasValue ||
+            !(Request.Query.ContainsKey("latitude") || Request.Query.ContainsKey("longitude") || Request.Query.ContainsKey("raioMetros")))
+            return false;
+
+        ModelState.AddModelError("proximidade", "Informe latitude, longitude e raioMetros em conjunto.");
+        return true;
     }
 
     private ActionResult ForaDaArea()

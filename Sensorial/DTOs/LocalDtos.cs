@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 
 namespace Sensorial.DTOs;
 
@@ -69,6 +70,12 @@ public class FiltroLocais : IValidatableObject
     [Range(typeof(decimal), "-180", "180", ParseLimitsInInvariantCulture = true)]
     public decimal? LongitudeMax { get; init; }
 
+    [Range(typeof(decimal), "-90", "90", ParseLimitsInInvariantCulture = true)]
+    public decimal? Latitude { get; init; }
+    [Range(typeof(decimal), "-180", "180", ParseLimitsInInvariantCulture = true)]
+    public decimal? Longitude { get; init; }
+    public int? RaioMetros { get; init; }
+
     public (decimal? MinLat, decimal? MaxLat, decimal? MinLng, decimal? MaxLng) Limites() =>
         (MinLat ?? LatitudeMin, MaxLat ?? LatitudeMax, MinLng ?? LongitudeMin, MaxLng ?? LongitudeMax);
 
@@ -76,6 +83,13 @@ public class FiltroLocais : IValidatableObject
     {
         if (Tipo is not (null or TiposLocal.Estabelecimento or TiposLocal.PontoSensorial))
             yield return new ValidationResult("Tipo deve ser Estabelecimento ou PontoSensorial.", [nameof(Tipo)]);
+
+        if ((Latitude.HasValue || Longitude.HasValue || RaioMetros.HasValue) &&
+            !(Latitude.HasValue && Longitude.HasValue && RaioMetros.HasValue))
+            yield return new ValidationResult("Informe latitude, longitude e raioMetros em conjunto.");
+
+        if (RaioMetros is not (null or 50 or 100 or 250 or 500))
+            yield return new ValidationResult("O raio deve ser 50, 100, 250 ou 500 metros.", [nameof(RaioMetros)]);
 
         var pares = new[] { (MinLat, LatitudeMin), (MaxLat, LatitudeMax), (MinLng, LongitudeMin), (MaxLng, LongitudeMax) };
         if (pares.Any(par => par.Item1.HasValue && par.Item2.HasValue && par.Item1 != par.Item2))
@@ -97,7 +111,8 @@ public record LocalResposta(
     int Id, string Nome, string Tipo, string Categoria, string? Endereco,
     decimal Latitude, decimal Longitude, DateTime DataCadastro,
     string Origem, long? OsmId, string? OsmTipo, string? CodigoBairro, string? Bairro,
-    string? Cep, string? Numero, string Cidade, string Uf, string? Descricao, DateTime DataAtualizacao, int TotalAvaliacoes = 0);
+    string? Cep, string? Numero, string Cidade, string Uf, string? Descricao, DateTime DataAtualizacao, int TotalAvaliacoes = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? DistanciaMetros = null);
 
 public record PossivelDuplicado(int Id, string Nome, string Categoria, string? Endereco, string? Bairro, double DistanciaMetros);
 public record ConflitoLocal(string Titulo, IReadOnlyList<PossivelDuplicado> Candidatos);

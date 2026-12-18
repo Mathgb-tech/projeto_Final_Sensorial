@@ -10,7 +10,7 @@ public static class CompatibilidadeSensorial
             .Count(valor => valor.HasValue);
 
     // Mantém agregações, cálculo e critérios de ordenação traduzíveis em uma só consulta.
-    public static IQueryable<LocalClassificado> Ordenar(IQueryable<DadosSensoriaisLocal> dados, Sensibilidades perfil)
+    public static IQueryable<LocalClassificado> Ordenar(IQueryable<DadosSensoriaisLocal> dados, Sensibilidades perfil, bool porProximidade = false)
     {
         var necessarias = QuantidadeNecessaria(perfil);
         var ruido = perfil.Ruido / 5m ?? 0m;
@@ -19,7 +19,7 @@ public static class CompatibilidadeSensorial
         var odores = perfil.Odores / 5m ?? 0m;
         var luzes = perfil.LuzesPiscantes / 5m ?? 0m;
 
-        return from item in dados
+        var classificados = from item in dados
             let nRuido = ruido > 0 ? item.QuantidadeRuido : 0
             let nIluminacao = iluminacao > 0 ? item.QuantidadeIluminacao : 0
             let nAglomeracao = aglomeracao > 0 ? item.QuantidadeAglomeracao : 0
@@ -39,14 +39,21 @@ public static class CompatibilidadeSensorial
                 Math.Min(nRuido > 0 ? nRuido : int.MaxValue, nIluminacao > 0 ? nIluminacao : int.MaxValue),
                 Math.Min(nAglomeracao > 0 ? nAglomeracao : int.MaxValue,
                     Math.Min(nOdores > 0 ? nOdores : int.MaxValue, nLuzes > 0 ? nLuzes : int.MaxValue)))
-            orderby completo descending, indice descending, minimo descending, item.Local.Nome, item.Local.Id
-            select new LocalClassificado(item, indice, comparaveis);
+            select new { item, completo, indice, minimo, comparaveis };
+
+        var ordenados = classificados.OrderByDescending(x => x.completo).ThenByDescending(x => x.indice);
+        if (porProximidade)
+            ordenados = ordenados.ThenBy(x => x.item.FatorHaversine);
+
+        return ordenados.ThenByDescending(x => x.minimo).ThenBy(x => x.item.Local.Nome).ThenBy(x => x.item.Local.Id)
+            .Select(x => new LocalClassificado(x.item, x.indice, x.comparaveis));
     }
 }
 
 public class DadosSensoriaisLocal
 {
     public required Local Local { get; init; }
+    public double? FatorHaversine { get; init; }
     public int Total { get; init; }
     public decimal? MediaRuido { get; init; }
     public int QuantidadeRuido { get; init; }

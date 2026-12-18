@@ -162,13 +162,16 @@ export class MapaPage {
   protected readonly raio = signal<RaioProximidade>(50);
   protected readonly origemProximidade = signal<OrigemProximidade | null>(null);
   protected readonly descricaoDistancia = (metros?: number | null) => metros == null ? '' :
-    `${metros < 1 ? 'Menos de 1' : Math.round(metros)} m em linha reta`;
+    `${metros < 1 ? 'Menos de 1' : Math.round(metros)} m em linha reta${this.precisaoInsuficiente() ? ' (estimativa)' : ''}`;
   protected readonly distanciaDetalhe = computed(() =>
     this.descricaoDistancia(this.locais().find(item => item.id === this.idDetalhe())?.distanciaMetros));
   private ultimaOrigemEm = 0;
   private consultarAposDeslocamento?: ReturnType<typeof setTimeout>;
+  private readonly precisaoDaOrigem = signal(0);
   protected readonly precisaoInsuficiente = computed(() =>
-    (this.mapa()?.posicaoGps()?.precisao ?? 0) > this.raio());
+    this.perto() && Math.max(this.precisaoDaOrigem(), this.mapa()?.posicaoGps()?.precisao ?? 0) > this.raio());
+  protected readonly avisoLocalizacaoAproximada =
+    'Localização aproximada. Os resultados podem não corresponder à sua posição real.';
 
   readonly pontosMapa = computed(() => {
     const locais = this.locais();
@@ -542,7 +545,6 @@ export class MapaPage {
       if (origem) this.aplicarOrigem(null);
       return;
     }
-    if (posicao.precisao > this.raio()) return;
     if (origem) {
       if (distanciaEmMetros(origem, posicao) < Math.max(15, origem.raioMetros / 4, posicao.precisao)) return;
       const espera = 10_000 - (Date.now() - this.ultimaOrigemEm);
@@ -559,7 +561,8 @@ export class MapaPage {
   private aplicarOrigem(posicao: PosicaoGps | null): void {
     clearTimeout(this.consultarAposDeslocamento);
     const raioMetros = this.raio();
-    this.origemProximidade.set(posicao && posicao.precisao <= raioMetros
+    this.precisaoDaOrigem.set(posicao?.precisao ?? 0);
+    this.origemProximidade.set(posicao
       ? { latitude: posicao.latitude, longitude: posicao.longitude, raioMetros } : null);
     this.ultimaOrigemEm = Date.now();
     this.reiniciarResultados();

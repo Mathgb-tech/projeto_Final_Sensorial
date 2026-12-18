@@ -419,8 +419,8 @@ export class MapaCanvas implements AfterViewInit {
 
     mapa.addSource(GPS, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     for (const { tipo, cor, opacidade } of [
-      { tipo: 'raio', cor: '#286660', opacidade: .20 },
       { tipo: 'precisao', cor: '#1763ad', opacidade: .13 },
+      { tipo: 'raio', cor: '#286660', opacidade: .20 },
     ]) {
       mapa.addLayer({ id: GPS + '-' + tipo, source: GPS, type: 'fill', filter: ['==', ['get', 'tipo'], tipo],
         paint: { 'fill-color': cor, 'fill-opacity': opacidade } });

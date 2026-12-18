@@ -168,11 +168,52 @@ try {
   assert.equal(await page.evaluate(() => window.gps.encerrados), 1);
   assert.equal(await page.evaluate(() => window.gps.iniciados), 1);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  vazio = false;
+  await botao('Minha localização').click();
+  const aviso = page.getByText('Localização aproximada. Os resultados podem não corresponder à sua posição real.', { exact: true });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const precisao of [5, 100, 500, 2000]) {
+      const longitude = -38.469 + precisao / 1_000_000;
+      await gps(longitude, precisao);
+      await filtro.click();
+      // A opção atual já dispara uma consulta ao ativar o filtro.
+      const raioInicial = Number(await distancia.inputValue());
+      for (const raio of [raioInicial, ...[50, 100, 250, 500].filter(item => item !== raioInicial)]) {
+        if (raio !== raioInicial) {
+          const consulta = pedidoRaio(raio, url => Number(url.searchParams.get('longitude')) === longitude);
+          await distancia.selectOption(String(raio));
+          await consulta;
+        }
+        const esperado = '24 m em linha reta' + (precisao > raio ? ' (estimativa)' : '');
+        await page.locator('#resultado-17').getByText(esperado, { exact: true }).waitFor();
+        assert.equal(await aviso.isVisible(), precisao > raio);
+        assert(pedidos.some(url => Number(url.searchParams.get('raioMetros')) === raio
+          && Number(url.searchParams.get('longitude')) === longitude
+          && Number(url.searchParams.get('latitude')) === -12.975));
+        await page.waitForFunction(({ longitude, raio, precisao }) => {
+          const sdk = window.ng.getComponent(document.querySelector('app-mapa-canvas')).mapa;
+          const estilo = sdk.getStyle();
+          const camadas = estilo.layers.map(camada => camada.id);
+          const dados = estilo.sources['sensorial-localizacao'].data;
+          const circulo = tipo => dados.features.find(item => item.properties.tipo === tipo)?.geometry.coordinates[0][0];
+          const confereCirculo = (ponto, metros) => ponto && Math.abs(ponto[0] - longitude) < 1e-7
+            && Math.abs((ponto[1] + 12.975) * 111195 - metros) < 1;
+          return confereCirculo(circulo('raio'), raio) && confereCirculo(circulo('precisao'), precisao)
+            && camadas.indexOf('sensorial-localizacao-raio-contorno') > camadas.indexOf('sensorial-localizacao-precisao-contorno');
+        }, { longitude, raio, precisao });
+      }
+      if (precisao === 2000) {
+        await page.locator('#resultado-17').click();
+        const detalhes = page.locator('.map-panel-detail');
+        await detalhes.getByText('24 m em linha reta (estimativa)', { exact: true }).waitFor();
+        await detalhes.getByText('Localização aproximada. Os resultados podem não corresponder à sua posição real.').waitFor();
+        await botao('Voltar aos resultados').click();
+      }
+      await filtro.click();
+    }
+  }
   await filtro.click();
-  assert.equal(await distancia.inputValue(), '250');
-  await gps(-38.469, 900);
-  await page.getByText(/baixa precisão/i).first().waitFor();
   await page.evaluate(() => window.gps.falhar({ code: 1 }));
   await page.getByText(/Permissão de localização negada/).waitFor();
   await filtro.click();

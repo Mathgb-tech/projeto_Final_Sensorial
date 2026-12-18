@@ -1,6 +1,8 @@
 import { Acessibilidade } from '../acessibilidade';
 import { AfterViewInit, Component, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import type { GeoJSONSource, Map as MapaSdk } from '@maptiler/sdk';
+import type { FeatureCollection } from 'geojson';
+import { circuloGeografico, OrigemProximidade, PosicaoGps } from './proximidade';
 import { environment } from '../../environments/environment';
 import { Coordenada, estaNaArea, geoJson, Limites, LocalResposta, NAVEGACAO, SALVADOR } from './locais-dados';
 
@@ -9,6 +11,7 @@ const GRUPO = 'sensorial-grupos';
 const CONTAGEM = 'sensorial-contagem';
 const PONTO = 'sensorial-pontos';
 const CENTRO_PONTO = 'sensorial-pontos-centro';
+const GPS = 'sensorial-localizacao';
 const RASCUNHO = 'sensorial-ponto-cadastro';
 const ZOOM_MAX_AGRUPAMENTO = 15;
 
@@ -21,8 +24,9 @@ const ZOOM_MAX_AGRUPAMENTO = 15;
     }
     @if (pronto() || (mobile() && !cadastrando())) {
       <div class="map-tools">
-        <button type="button" class="map-button" aria-label="Minha localização" title="Minha localização"
-          (click)="localizar()" [disabled]="!pronto() || localizando()">
+        <button type="button" class="map-button" aria-label="Minha localização"
+          (click)="localizar()" [disabled]="!pronto()" [attr.aria-pressed]="rastreando()" [class.map-button-primary]="rastreando()"
+          [attr.title]="rastreando() ? 'Parar acompanhamento da localização' : 'Minha localização'">
           <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#locate-fixed"/></svg>
         </button>
         @if (mobile()) {
@@ -107,6 +111,13 @@ export class MapaCanvas implements AfterViewInit {
   readonly selecionado = input<number | null>(null);
   readonly selecionandoPosicao = input(false);
   readonly posicaoTemporaria = input<Coordenada | null>(null);
+  readonly origemProximidade = input<OrigemProximidade | null>(null);
+  readonly posicaoAtualizada = output<PosicaoGps | null>();
+  readonly acompanhamentoDesativado = output<void>();
+  readonly posicaoGps = signal<PosicaoGps | null>(null);
+  readonly rastreando = signal(false);
+  private idGps?: number;
+  private geracaoGps = 0;
   readonly posicaoEscolhida = output<Coordenada>();
   readonly disponibilidade = output<boolean>();
   readonly limitesAlterados = output<Limites>();
@@ -191,7 +202,22 @@ export class MapaCanvas implements AfterViewInit {
         }] : [],
       });
     });
+    effect(() => {
+      this.revisaoEstilo();
+      const posicao = this.posicaoGps();
+      const origem = this.origemProximidade();
+      const dados: FeatureCollection = { type: 'FeatureCollection', features: [] };
+      if (origem) dados.features.push(circuloGeografico(origem, origem.raioMetros, 'raio'));
+      if (posicao) {
+        dados.features.push(circuloGeografico(posicao, posicao.precisao, 'precisao'), {
+          type: 'Feature', properties: { tipo: 'usuario' },
+          geometry: { type: 'Point', coordinates: [posicao.longitude, posicao.latitude] },
+        });
+      }
+      if (this.pronto()) this.mapa?.getSource<GeoJSONSource>(GPS)?.setData(dados);
+    });
     this.destroy.onDestroy(() => {
+      this.encerrarLocalizacao();
       this.tentativa++;
       this.liberar();
     });
@@ -210,8 +236,6 @@ export class MapaCanvas implements AfterViewInit {
     this.pronto.set(false);
     this.disponibilidade.emit(false);
     this.erro.set('');
-    this.localizando.set(false);
-    this.mensagemLocalizacao.set('');
     if (!this.temChave) {
       this.erro.set('A chave do MapTiler ainda não foi configurada. Você pode pesquisar e consultar locais na lista.');
       return;
@@ -321,31 +345,62 @@ export class MapaCanvas implements AfterViewInit {
   }
 
   localizar(): void {
-    this.mensagemLocalizacao.set('');
+    if (this.rastreando()) {
+      this.encerrarLocalizacao();
+      this.acompanhamentoDesativado.emit();
+      this.mensagemLocalizacao.set('Acompanhamento da localização desativado.');
+    } else this.acompanhar(true);
+  }
+
+  acompanhar(centralizar = false): void {
+    if (this.idGps !== undefined) return;
     if (!navigator.geolocation) {
       this.mensagemLocalizacao.set('Este navegador não oferece acesso à localização.');
       return;
     }
 
-    const tentativa = this.tentativa;
+    const geracao = ++this.geracaoGps;
+    this.rastreando.set(true);
     this.localizando.set(true);
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      if (tentativa !== this.tentativa) return;
+    this.mensagemLocalizacao.set('');
+    this.idGps = navigator.geolocation.watchPosition(({ coords }) => {
+      if (geracao !== this.geracaoGps) return;
       this.localizando.set(false);
       if (!estaNaArea(coords.latitude, coords.longitude)) {
-        this.centralizar(SALVADOR.latitude, SALVADOR.longitude, SALVADOR.zoom);
+        this.posicaoGps.set(null);
+        this.posicaoAtualizada.emit(null);
         this.mensagemLocalizacao.set('Sua localização está fora da área de navegação do mapa de Salvador.');
         return;
       }
-      this.centralizar(coords.latitude, coords.longitude);
-      this.mensagemLocalizacao.set('Mapa centralizado na sua localização.');
+      const posicao = { latitude: coords.latitude, longitude: coords.longitude, precisao: Math.max(1, coords.accuracy) };
+      this.posicaoGps.set(posicao);
+      this.posicaoAtualizada.emit(posicao);
+      if (centralizar) {
+        centralizar = false;
+        this.centralizar(posicao.latitude, posicao.longitude);
+        this.mensagemLocalizacao.set('Mapa centralizado na sua localização.');
+      } else if (posicao.precisao > 100) {
+        this.mensagemLocalizacao.set('Localização com baixa precisão.');
+      } else if (this.mensagemLocalizacao() !== 'Mapa centralizado na sua localização.') {
+        this.mensagemLocalizacao.set('');
+      }
     }, erro => {
-      if (tentativa !== this.tentativa) return;
-      this.localizando.set(false);
+      if (geracao !== this.geracaoGps) return;
+      this.encerrarLocalizacao();
+      this.posicaoAtualizada.emit(null);
       this.mensagemLocalizacao.set(erro.code === 1 ? 'Permissão de localização negada. O mapa continua disponível.'
         : erro.code === 3 ? 'A localização demorou para responder. Tente novamente.'
         : 'Sua localização está indisponível no momento.');
-    }, { timeout: 10_000, maximumAge: 0 });
+    }, { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 });
+  }
+
+  private encerrarLocalizacao(): void {
+    this.geracaoGps++;
+    if (this.idGps !== undefined) navigator.geolocation.clearWatch(this.idGps);
+    this.idGps = undefined;
+    this.localizando.set(false);
+    this.rastreando.set(false);
+    this.posicaoGps.set(null);
   }
 
   private mover(opcoes: { center?: [number, number]; zoom: number }): void {
@@ -362,6 +417,18 @@ export class MapaCanvas implements AfterViewInit {
       }
     }
 
+    mapa.addSource(GPS, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    for (const { tipo, cor, opacidade } of [
+      { tipo: 'raio', cor: '#286660', opacidade: .20 },
+      { tipo: 'precisao', cor: '#1763ad', opacidade: .13 },
+    ]) {
+      mapa.addLayer({ id: GPS + '-' + tipo, source: GPS, type: 'fill', filter: ['==', ['get', 'tipo'], tipo],
+        paint: { 'fill-color': cor, 'fill-opacity': opacidade } });
+      mapa.addLayer({ id: GPS + '-' + tipo + '-contorno', source: GPS, type: 'line', filter: ['==', ['get', 'tipo'], tipo],
+        paint: { 'line-color': cor, 'line-width': tipo === 'raio' ? 2 : 1, 'line-opacity': tipo === 'raio' ? 1 : .45 } });
+    }
+    mapa.addLayer({ id: GPS + '-usuario', source: GPS, type: 'circle', filter: ['==', ['get', 'tipo'], 'usuario'],
+      paint: { 'circle-radius': 7, 'circle-color': '#1763ad', 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
     mapa.addSource(FONTE, { type: 'geojson', data: geoJson(this.locais()), cluster: true,
       clusterRadius: 42, clusterMaxZoom: ZOOM_MAX_AGRUPAMENTO });
     mapa.addLayer({
@@ -426,9 +493,9 @@ export class MapaCanvas implements AfterViewInit {
   private trocarEstilo(mapa: MapaSdk, estilo: ReturnType<MapaSdk['getStyle']>): void {
     const anterior = mapa.getStyle();
     const fontes = Object.fromEntries(Object.entries(anterior.sources)
-      .filter(([id]) => id === FONTE || id === RASCUNHO));
+      .filter(([id]) => id === FONTE || id === RASCUNHO || id === GPS));
     const camadas = anterior.layers.filter(camada => 'source' in camada
-      && (camada.source === FONTE || camada.source === RASCUNHO)
+      && (camada.source === FONTE || camada.source === RASCUNHO || camada.source === GPS)
       && (camada.id !== CONTAGEM || !!estilo.glyphs));
     if (estilo.glyphs && !camadas.some(camada => camada.id === CONTAGEM)) {
       camadas.push({

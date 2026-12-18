@@ -82,6 +82,9 @@
           }
           @if (distanciaDetalhe(); as distancia) {
             <p class="local-address">{{ distancia }}</p>
+            @if (precisaoInsuficiente()) {
+              <p class="local-address">{{ avisoLocalizacaoAproximada }}</p>
+            }
           }
           @if (dados.descricao) { <p class="local-description">{{ dados.descricao }}</p> }
         }
@@ -170,15 +173,13 @@
         <p class="search-term">Categoria: {{ categoria() }}</p>
       }
 
-      @if (perto() && precisaoInsuficiente()) {
-        <p class="results-state" role="status">Localização com baixa precisão para este raio. Tente aumentar a distância.</p>
+      @if (precisaoInsuficiente()) {
+        <p class="results-state" role="status">{{ avisoLocalizacaoAproximada }}</p>
       }
       @if (aguardandoCep()) {
         <p class="results-state" role="status">Digite os oito dígitos do CEP para buscar.</p>
       } @else if (perto() && !origemProximidade()) {
-        @if (!precisaoInsuficiente()) {
-          <p class="results-state" role="status">Aguardando localização. Confira a permissão do navegador.</p>
-        }
+        <p class="results-state" role="status">Aguardando localização. Confira a permissão do navegador.</p>
       } @else if (carregando()) {
         <p class="results-state" role="status">{{ personalizado() ? 'Atualizando compatibilidade…' : 'Carregando locais…' }}</p>
       } @else if (erro()) {

@@ -229,6 +229,8 @@ try {
     segurarRecomendacao = new Promise(resolve => { responder = resolve; });
     return () => responder();
   };
+  const segmento = (campo, nome) => page.locator('app-avaliacao-formulario')
+    .getByRole('group', { name: campo, exact: true }).getByRole('radio', { name: nome, exact: true });
   const verificar = async (nome, teste) => { await teste(); console.log('OK', nome); };
   const login = async () => {
     await page.locator('#login-email').fill('teste@example.com');
@@ -558,22 +560,44 @@ try {
     assert.equal(await abaPerfil.getAttribute('aria-selected'), 'true');
     await abaExperiencias.click();
     await botao('Avaliar este local').click();
-    const [ruido] = await page.locator('#nivelRuido').selectOption({ label: '2 · Baixa' });
+    const ruido = segmento('Ruído', '2 — Baixa');
+    await segmento('Ruído', '1 — Muito baixa').check();
+    await segmento('Ruído', '1 — Muito baixa').press('ArrowRight');
+    assert(await ruido.isChecked());
+    await segmento('Iluminação', '3 — Moderada').check();
+    await segmento('Aglomeração', '4 — Alta').check();
+    await segmento('Odores', '5 — Muito alta').check();
+    await segmento('Odores', 'Não sei informar').check();
+    await segmento('O local possui luzes piscantes?', 'Não').check();
+    await segmento('O local possui um espaço tranquilo?', 'Sim').check();
     page.once('dialog', dialogo => dialogo.dismiss());
     await modo.click();
     assert.equal(await modo.getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#nivelRuido').inputValue(), ruido);
+    assert(await ruido.isChecked());
     await abaPerfil.click();
-    await page.locator('#nivelRuido').waitFor({ state: 'hidden' });
+    await ruido.waitFor({ state: 'hidden' });
     await abaExperiencias.click();
-    assert.equal(await page.locator('#nivelRuido').inputValue(), ruido);
+    assert(await ruido.isChecked());
     let total = 2;
     for (const [acao, novo] of [['Publicar avaliação', 64], ['Salvar alterações', 43], ['Confirmar exclusão', 52]]) {
       await abaExperiencias.click();
       if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
       if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
       else await page.locator('textarea').fill(acao === 'Publicar avaliação' ? 'Meu relato público' : 'Meu relato público editado');
-      await botao(acao).click();
+      if (acao === 'Confirmar exclusão') await botao(acao).click();
+      else {
+        const metodo = acao === 'Publicar avaliação' ? 'POST' : 'PUT';
+        const pedido = page.waitForRequest(req => req.method() === metodo
+          && new URL(req.url()).pathname.startsWith('/api/locais/10/avaliacoes'));
+        await botao(acao).click();
+        const { dataVisita, comentario, ...caracteristicas } = (await pedido).postDataJSON();
+        assert.deepEqual(caracteristicas, {
+          nivelRuido: 2, nivelIluminacao: 3, nivelAglomeracao: 4, nivelOdores: null,
+          luzesPiscantes: false, espacoTranquilo: true,
+        });
+        assert(!Number.isNaN(Date.parse(dataVisita)));
+        assert.equal(comentario, acao === 'Publicar avaliação' ? 'Meu relato público' : 'Meu relato público editado');
+      }
       total += acao === 'Publicar avaliação' ? 1 : acao === 'Confirmar exclusão' ? -1 : 0;
       await page.getByText(`${total} avaliações publicadas`, { exact: true }).waitFor();
       const publicado = page.getByText(acao === 'Publicar avaliação' ? 'Meu relato público' : 'Meu relato público editado', { exact: true });
@@ -602,7 +626,7 @@ try {
       await abaExperiencias.click();
       if (acao === 'Publicar avaliação') {
         await botao('Avaliar este local').click();
-        await page.locator('#nivelRuido').selectOption({ label: '2 · Baixa' });
+        await segmento('Ruído', '2 — Baixa').check();
       }
       if (acao === 'Salvar alterações') await botao('Editar minha avaliação').click();
       if (acao === 'Confirmar exclusão') await botao('Excluir minha avaliação').click();
@@ -756,6 +780,12 @@ try {
     await esperarPosicao('expandido');
     await captura('mobile-aba-experiencias');
     await botao('Avaliar este local').click();
+    const luzes = segmento('O local possui luzes piscantes?', 'Sim');
+    await luzes.tap();
+    assert(await luzes.isChecked());
+    const semResposta = segmento('O local possui luzes piscantes?', 'Não sei informar');
+    await semResposta.tap();
+    assert(await semResposta.isChecked());
     const comentario = page.locator('textarea').first();
     await comentario.fill('Rascunho no painel móvel');
     assert(await page.locator('#conteudo-painel').evaluate(el => el.scrollTop > 0));

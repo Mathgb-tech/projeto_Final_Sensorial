@@ -1,9 +1,13 @@
 <div class="account-page profile-page" [class.profile-subpage]="secao() !== null">
   <header class="account-top profile-top">
-    <a routerLink="/mapa">
+    <a class="profile-map" routerLink="/mapa">
       <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
       Voltar ao mapa
     </a>
+    <button class="profile-back" type="button" (click)="abrirSecao(null)">
+      <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
+      Voltar ao perfil
+    </button>
     <img src="sensorial-logo-horizontal-mineral.svg" alt="Sensorial" width="156" height="49">
     @if (perfil(); as dados) {
       <div class="profile-identity">
@@ -11,6 +15,7 @@
         <span class="profile-avatar" aria-hidden="true">{{ iniciais(dados.nome) }}</span>
       </div>
     }
+    <app-painel-acessibilidade [icone]="true" />
   </header>
 
   <main id="conteudo" tabindex="-1" class="profile-content" [class.overview]="secao() === null">
@@ -37,10 +42,6 @@
         </nav>
 
         <div class="profile-detail">
-          <button class="profile-back" type="button" (click)="abrirSecao(null)">
-            <svg aria-hidden="true"><use href="sensorial-mapa-icones.svg#arrow-left"/></svg>
-            Voltar ao perfil
-          </button>
           @if (secaoAtual() === 'conta') {
             <h1 id="titulo-conta" tabindex="-1">Minha conta</h1>
             <p class="profile-lead">Gerencie seus dados básicos de identificação no Sensorial.</p>

@@ -14,7 +14,7 @@ Por exemplo, uma pessoa informa ruído 5 e luzes piscantes 5. Para um local com 
 
 `GET /api/locais/recomendacoes` exige JWT. O servidor lê o identificador do token e carrega apenas o consentimento e as cinco sensibilidades atuais em cada consulta. Campos como `usuarioId` enviados no query string não influenciam o resultado. Alterações de perfil e retirada de consentimento valem a partir da próxima consulta. As respostas personalizadas usam `Cache-Control: no-store`, e a pesquisa pública permanece em `GET /api/locais`.
 
-A rota aceita os filtros `nome`, `cep`, `bairro`, `endereco`, `categoria`, `tipo`, `minLat`, `maxLat`, `minLng`, `maxLng`, `pagina` e `limite`. Os aliases `latitudeMin`, `latitudeMax`, `longitudeMin` e `longitudeMax` continuam aceitos. A página começa em 1, e o limite padrão é 100, até 200. Limites de região são opcionais e devem ser informados em conjunto.
+A rota aceita os filtros `nome`, `cep`, `bairro`, `endereco`, `categoria`, `tipo`, `minLat`, `maxLat`, `minLng`, `maxLng`, `pagina` e `limite`. Os aliases `latitudeMin`, `latitudeMax`, `longitudeMin` e `longitudeMax` continuam aceitos. Consulte também os parâmetros opcionais `latitude`, `longitude` e `raioMetros` no [guia de proximidade](locais.md#pesquisa-por-proximidade). A página começa em 1, e o limite padrão é 100, até 200. Limites de região são opcionais e devem ser informados em conjunto.
 
 | HTTP | Condição | Campo `codigo` |
 |---|---|---|
@@ -27,7 +27,7 @@ A rota aceita os filtros `nome`, `cep`, `bairro`, `endereco`, `categoria`, `tipo
 
 ## Ordenação e resposta
 
-O PostgreSQL filtra locais ativos, agrega as avaliações em conjunto e ordena por cobertura completa primeiro, índice decrescente sem arredondar, menor contagem entre as características comparáveis em ordem decrescente, nome e ID. O mínimo é zero quando nenhuma característica é comparável. A paginação é aplicada após a ordenação. O servidor mapeia apenas a página retornada para o contrato e não carrega comentários ou avaliações individuais.
+O PostgreSQL filtra locais ativos, agrega as avaliações em conjunto e ordena por cobertura completa primeiro, índice decrescente sem arredondar, distância crescente quando há proximidade, menor contagem entre as características comparáveis em ordem decrescente, nome e ID. O mínimo é zero quando nenhuma característica é comparável. A paginação é aplicada após a ordenação. O servidor mapeia apenas a página retornada para o contrato e não carrega comentários ou avaliações individuais.
 
 A resposta é um array. Cada item inclui o objeto `local` com o contrato público completo `LocalResposta`. O estado é `CompatibilidadeCalculada` quando todos os estímulos necessários têm respostas e `DadosInsuficientes` nos demais casos. A cobertura vai de 0 a 100. A contagem inclui somente os estímulos informados no perfil, com zero para os que ainda não têm dados. Exemplo com o objeto `local` abreviado para mostrar a forma do item.
 

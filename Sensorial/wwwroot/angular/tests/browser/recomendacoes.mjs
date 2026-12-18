@@ -436,7 +436,7 @@ try {
       if (width <= 390) {
         await botao('Outros').focus();
         await page.waitForFunction(() => document.querySelector('.category-buttons').scrollLeft > 0);
-        await botao('Alimentação').focus();
+        await botao('Perto de mim').focus();
         await page.waitForFunction(() => document.querySelector('.category-buttons').scrollLeft < 8);
       }
       await captura(`resultados-${width}x${height}`);

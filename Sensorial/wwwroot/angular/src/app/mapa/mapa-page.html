@@ -14,6 +14,7 @@
       [erro]="erroBusca()" [bloqueada]="salvandoAvaliacao()" (buscar)="buscar()"
       [resultadosAbertos]="resultadosAbertos()" (focarResultados)="focarPrimeiroResultado($event)"
       (cadastrar)="iniciarCadastro()" (filtrar)="filtrar($event)"
+      [perto]="perto()" [raio]="raio()" (alternarProximidade)="alternarProximidade()" (alterarRaio)="alterarRaio($event)"
       [personalizado]="personalizado()" (alternarPersonalizacao)="alternarPersonalizacao()" />
   }
 
@@ -25,6 +26,8 @@
       [bloqueado]="salvandoAvaliacao()" (cadastrar)="iniciarCadastro()" (personalizar)="alternarPersonalizacao()"
       [selecionandoPosicao]="cadastrando() && rascunho.etapa() === 1"
       [posicaoTemporaria]="cadastrando() ? rascunho.ponto() : null"
+      [origemProximidade]="origemProximidade()" (posicaoAtualizada)="atualizarProximidade($event)"
+      (acompanhamentoDesativado)="desativarProximidade()"
       (posicaoEscolhida)="rascunho.ponto.set($event)" (disponibilidade)="aoCarregarMapa($event)"
       (limitesAlterados)="atualizarLimites($event)" (movimentoIniciado)="moverMapa()"
       (localSelecionado)="selecionar($event)" (marcadorSobMouse)="apontarMarcador($event)"
@@ -76,6 +79,9 @@
             <p class="local-address">{{ dados.endereco }}{{ dados.numero ? ', ' + dados.numero : '' }}{{ dados.cep ? ' · CEP ' + dados.cep : '' }}</p>
           } @else {
             <p class="local-address">{{ dados.cep ? 'CEP ' + dados.cep : 'Endereço não informado' }}</p>
+          }
+          @if (distanciaDetalhe(); as distancia) {
+            <p class="local-address">{{ distancia }}</p>
           }
           @if (dados.descricao) { <p class="local-description">{{ dados.descricao }}</p> }
         }
@@ -139,17 +145,17 @@
   @if (listaAberta() && selecionado() === null && !cadastrando()) {
     <section id="resultados-mapa" [hidden]="previa() !== null" class="map-panel map-panel-results" aria-labelledby="titulo-resultados">
       <header class="results-header">
-        <h2 id="titulo-resultados" tabindex="-1">{{ pesquisa() ? 'Resultados da pesquisa' : 'Locais na região' }}</h2>
+        <h2 id="titulo-resultados" tabindex="-1">{{ perto() ? 'Locais perto de mim' : pesquisa() ? 'Resultados da pesquisa' : 'Locais na região' }}</h2>
         <button class="map-button map-button-plain panel-close" type="button" aria-label="Fechar resultados"
           title="Fechar resultados" (click)="fecharLista()">
           <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#x"/></svg>
         </button>
       </header>
       <p class="result-total" aria-live="polite">
-        @if (!carregando() && !aguardandoCep() && !erro()) {
+        @if (!carregando() && !aguardandoCep() && !erro() && (!perto() || origemProximidade())) {
           {{ locais().length }} {{ locais().length === 1 ? 'local carregado' : 'locais carregados' }} ·
         }
-        {{ pesquisa() ? 'Busca em Salvador' : 'Região visível do mapa' }}
+        {{ perto() ? 'Até ' + raio() + ' m da origem da busca' : pesquisa() ? 'Busca em Salvador' : 'Região visível do mapa' }}
       </p>
       @if (personalizado()) {
         <p class="ordenacao">Ordenados pelo seu perfil sensorial.</p>
@@ -164,15 +170,22 @@
         <p class="search-term">Categoria: {{ categoria() }}</p>
       }
 
+      @if (perto() && precisaoInsuficiente()) {
+        <p class="results-state" role="status">Localização com baixa precisão para este raio. Tente aumentar a distância.</p>
+      }
       @if (aguardandoCep()) {
         <p class="results-state" role="status">Digite os oito dígitos do CEP para buscar.</p>
+      } @else if (perto() && !origemProximidade()) {
+        @if (!precisaoInsuficiente()) {
+          <p class="results-state" role="status">Aguardando localização. Confira a permissão do navegador.</p>
+        }
       } @else if (carregando()) {
         <p class="results-state" role="status">{{ personalizado() ? 'Atualizando compatibilidade…' : 'Carregando locais…' }}</p>
       } @else if (erro()) {
         <p class="error-notice" role="alert">{{ erro() }}</p>
         <button class="map-button" type="button" (click)="tentarNovamente()">Tentar novamente</button>
       } @else if (!locais().length) {
-        <p class="results-state" role="status">{{ pesquisa() ? 'Nenhum local encontrado. Tente outro termo ou categoria.' : 'Nenhum local nesta região. Afaste o mapa ou ajuste o filtro.' }}</p>
+        <p class="results-state" role="status">{{ perto() ? 'Nenhum local dentro do raio. Aumente a distância ou desative Perto de mim.' : pesquisa() ? 'Nenhum local encontrado. Tente outro termo ou categoria.' : 'Nenhum local nesta região. Afaste o mapa ou ajuste o filtro.' }}</p>
       } @else if (incompleto()) {
         <p class="map-limit" role="status">Há mais locais nesta área. Aproxime o mapa para refinar os resultados.</p>
       }
@@ -189,6 +202,7 @@
                   <strong>{{ item.nome }}</strong>
                   <span>{{ item.categoria }}{{ item.bairro ? ' · ' + item.bairro : '' }}</span>
                   @if (item.endereco) { <span>{{ item.endereco }}{{ item.numero ? ', ' + item.numero : '' }}</span> }
+                  @if (descricaoDistancia(item.distanciaMetros); as distancia) { <span>{{ distancia }}</span> }
                   <span class="result-reviews">{{ item.totalAvaliacoes === 0 ? 'Sem avaliações' : item.totalAvaliacoes + (item.totalAvaliacoes === 1 ? ' avaliação' : ' avaliações') }}</span>
                   @if (recomendacoes()?.get(item.id); as recomendado) {
                     <span class="result-compatibilidade">
@@ -211,7 +225,7 @@
           [attr.aria-disabled]="carregando() || !maisDisponivel() || !!erro()">
           {{ !maisDisponivel() && !erro() ? 'Todos os resultados carregados' : 'Carregar mais locais' }}
         </button>
-      } @else if (pesquisa() && locais().length && !carregando() && !erro()) {
+      } @else if ((pesquisa() || perto()) && locais().length && !carregando() && !erro()) {
         <p class="results-state">Todos os resultados carregados</p>
       }
     </section>

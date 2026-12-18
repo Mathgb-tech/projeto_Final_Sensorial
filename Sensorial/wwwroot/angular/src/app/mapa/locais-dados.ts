@@ -1,3 +1,4 @@
+import type { OrigemProximidade } from './proximidade';
 import type { FeatureCollection, Point } from 'geojson';
 import { EMPTY, expand, map, Observable, reduce } from 'rxjs';
 
@@ -22,6 +23,7 @@ export interface LocalResposta {
   descricao: string | null;
   dataAtualizacao: string;
   totalAvaliacoes: number;
+  distanciaMetros?: number | null;
 }
 
 export interface Limites {
@@ -32,7 +34,7 @@ export interface Limites {
 }
 
 export type CampoPesquisa = 'nome' | 'cep' | 'bairro' | 'endereco';
-export type FiltroLocais = Partial<Record<CampoPesquisa | 'categoria' | 'tipo', string>> & Partial<Limites>;
+export type FiltroLocais = Partial<Record<CampoPesquisa | 'categoria' | 'tipo', string>> & Partial<Limites> & Partial<OrigemProximidade>;
 export type ResultadoLocais<T = LocalResposta> = { locais: T[]; incompleto: boolean };
 export type PontosLocais = FeatureCollection<Point, { id: number; totalAvaliacoes: number }>;
 

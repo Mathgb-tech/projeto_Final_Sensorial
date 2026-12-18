@@ -1,3 +1,4 @@
+import { distanciaEmMetros, OrigemProximidade, PosicaoGps, RaioProximidade } from './proximidade';
 import { HttpErrorResponse } from '@angular/common/http';
 import { KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import { afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
@@ -116,7 +117,7 @@ export class MapaPage {
   readonly escolhendoPosicao = computed(() => this.cadastrando() && this.rascunho.etapa() === 1);
   readonly tituloPainel = computed(() => this.cadastrando() ? 'Cadastrar local' :
     this.selecionado() !== null ? this.nomeSelecionado() :
-      this.pesquisa() ? 'Resultados da pesquisa' : 'Explorar locais da região');
+      this.perto() ? 'Locais perto de mim' : this.pesquisa() ? 'Resultados da pesquisa' : 'Explorar locais da região');
   readonly resumoPainel = computed(() => {
     if (this.cadastrando()) return this.escolhendoPosicao() ? 'Selecione a posição no mapa' : 'Continue o cadastro';
     if (this.selecionado() !== null) {
@@ -157,8 +158,21 @@ export class MapaPage {
   readonly rotulosSensoriais = caracteristicas;
   readonly indiceEstimado = indiceEstimado;
 
+  protected readonly perto = signal(false);
+  protected readonly raio = signal<RaioProximidade>(50);
+  protected readonly origemProximidade = signal<OrigemProximidade | null>(null);
+  protected readonly descricaoDistancia = (metros?: number | null) => metros == null ? '' :
+    `${metros < 1 ? 'Menos de 1' : Math.round(metros)} m em linha reta`;
+  protected readonly distanciaDetalhe = computed(() =>
+    this.descricaoDistancia(this.locais().find(item => item.id === this.idDetalhe())?.distanciaMetros));
+  private ultimaOrigemEm = 0;
+  private consultarAposDeslocamento?: ReturnType<typeof setTimeout>;
+  protected readonly precisaoInsuficiente = computed(() =>
+    (this.mapa()?.posicaoGps()?.precisao ?? 0) > this.raio());
+
   readonly pontosMapa = computed(() => {
     const locais = this.locais();
+    if (this.perto()) return locais;
     const alvo = this.alvoDaLista();
     const fixado = alvo ? this.local() ?? alvo : this.recemCadastrado() ?? (this.personalizado() ? this.local() : null);
     if (!fixado || fixado.id !== this.selecionado() || locais.some(local => local.id === fixado.id)) return locais;
@@ -181,6 +195,7 @@ export class MapaPage {
     viewport?.addEventListener('scroll', atualizarViewport);
     inject(DestroyRef).onDestroy(() => {
       this.consultaMobile.removeEventListener('change', atualizarViewport);
+      clearTimeout(this.consultarAposDeslocamento);
       this.consultaHover.removeEventListener('change', cancelarPrevia);
       clearTimeout(this.temporizadorPrevia);
       viewport?.removeEventListener('resize', atualizarViewport);
@@ -495,9 +510,64 @@ export class MapaPage {
     else if (!this.cadastrando() && this.selecionado() === null) this.listaAberta.set(true);
   }
 
+  alternarProximidade(): void {
+    if (this.perto()) {
+      this.desativarProximidade();
+      return;
+    }
+    this.perto.set(true);
+    this.listaAberta.set(true);
+    if (this.posicaoPainel() === 'recolhido') this.posicaoPainel.set('intermediario');
+    const mapa = this.mapa();
+    const posicao = mapa?.posicaoGps() ?? null;
+    this.aplicarOrigem(posicao);
+    if (!posicao) mapa?.acompanhar(this.selecionado() === null);
+  }
+
+  desativarProximidade(): void {
+    if (!this.perto()) return;
+    this.perto.set(false);
+    this.aplicarOrigem(null);
+  }
+
+  alterarRaio(raio: RaioProximidade): void {
+    this.raio.set(raio);
+    this.aplicarOrigem(this.mapa()?.posicaoGps() ?? null);
+  }
+
+  atualizarProximidade(posicao: PosicaoGps | null): void {
+    if (!this.perto()) return;
+    const origem = this.origemProximidade();
+    if (!posicao) {
+      if (origem) this.aplicarOrigem(null);
+      return;
+    }
+    if (posicao.precisao > this.raio()) return;
+    if (origem) {
+      if (distanciaEmMetros(origem, posicao) < Math.max(15, origem.raioMetros / 4, posicao.precisao)) return;
+      const espera = 10_000 - (Date.now() - this.ultimaOrigemEm);
+      if (espera > 0) {
+        clearTimeout(this.consultarAposDeslocamento);
+        this.consultarAposDeslocamento = setTimeout(
+          () => this.atualizarProximidade(this.mapa()?.posicaoGps() ?? null), espera);
+        return;
+      }
+    }
+    this.aplicarOrigem(posicao);
+  }
+
+  private aplicarOrigem(posicao: PosicaoGps | null): void {
+    clearTimeout(this.consultarAposDeslocamento);
+    const raioMetros = this.raio();
+    this.origemProximidade.set(posicao && posicao.precisao <= raioMetros
+      ? { latitude: posicao.latitude, longitude: posicao.longitude, raioMetros } : null);
+    this.ultimaOrigemEm = Date.now();
+    this.reiniciarResultados();
+  }
+
   moverMapa(): void {
     this.cancelarPrevia();
-    if (this.pesquisa()) return;
+    if (this.pesquisa() || this.perto()) return;
     this.indices.set(new Map());
     this.consultas.next(null);
     this.carregando.set(true);
@@ -505,7 +575,7 @@ export class MapaPage {
 
   atualizarLimites(limites: Limites): void {
     this.limites = limites;
-    if (!this.pesquisa()) this.atualizar();
+    if (!this.pesquisa() && !this.perto()) this.atualizar();
   }
 
   mais(): void {
@@ -708,19 +778,23 @@ export class MapaPage {
 
   private atualizar(pagina = 1, aoDigitar = false): void {
     if (pagina === 1) this.paginou.set(false);
-    if (this.aguardandoCep()) {
+    if (this.aguardandoCep() || (this.perto() && !this.origemProximidade())) {
       this.consultas.next(null);
       this.ultimaConsulta = undefined;
       this.carregando.set(false);
       this.erro.set('');
       this.maisDisponivel.set(false);
+      this.indices.set(new Map());
+      this.cancelarPrevia();
       return;
     }
     const pesquisa = this.pesquisa();
     const categoria = this.categoria();
-    const filtro: FiltroLocais = pesquisa ? { [pesquisa.campo]: pesquisa.texto } : { ...this.limites };
+    const origem = this.origemProximidade();
+    const filtro: FiltroLocais = origem ? { ...origem } : pesquisa ? {} : { ...this.limites };
+    if (pesquisa) filtro[pesquisa.campo] = pesquisa.texto;
     if (categoria) filtro.categoria = categoria;
-    this.consultar({ filtro, pagina, geografica: !pesquisa, aoDigitar,
+    this.consultar({ filtro, pagina, geografica: !pesquisa && !origem, aoDigitar,
       sessao: this.personalizado() ? this.sessaoRecomendacao() : null });
   }
 

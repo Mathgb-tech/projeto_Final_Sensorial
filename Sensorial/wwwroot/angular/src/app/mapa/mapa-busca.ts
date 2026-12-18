@@ -1,3 +1,4 @@
+import { RaioProximidade, RAIOS_PROXIMIDADE } from './proximidade';
 import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
 import { CampoPesquisa, CATEGORIAS } from './locais-dados';
 
@@ -30,6 +31,18 @@ export class MapaBusca {
   readonly personalizado = input(false);
   readonly erro = input('');
   readonly bloqueada = input(false);
+  readonly perto = input(false);
+  readonly raio = input<RaioProximidade>(50);
+  readonly raios = RAIOS_PROXIMIDADE;
+  readonly alternarProximidade = output<void>();
+  readonly alterarRaio = output<RaioProximidade>();
+
+  escolherRaio(evento: Event): void {
+    const valor = Number((evento.target as HTMLSelectElement).value);
+    const raio = this.raios.find(item => item === valor);
+    if (raio !== undefined) this.alterarRaio.emit(raio);
+  }
+
   readonly resultadosAbertos = input(false);
   readonly focarResultados = output<Event>();
   readonly buscar = output<void>();

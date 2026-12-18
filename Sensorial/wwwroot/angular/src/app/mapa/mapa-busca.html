@@ -48,6 +48,17 @@
     <span id="descricao-personalizacao" class="sr-only">Priorizar locais compatíveis com minhas sensibilidades.</span>
   }
   <div class="category-buttons" role="group" aria-label="Filtrar por categoria">
+    <button class="map-button category-button" type="button" [attr.aria-pressed]="perto()"
+      [disabled]="bloqueada()" (click)="alternarProximidade.emit()">
+      <svg class="map-icon" aria-hidden="true"><use href="sensorial-mapa-icones.svg#locate-fixed"/></svg>
+      Perto de mim
+    </button>
+    @if (perto()) {
+      <select class="map-button raio-proximidade" aria-label="Raio de proximidade"
+        [disabled]="bloqueada()" (change)="escolherRaio($event)">
+        @for (distancia of raios; track distancia) { <option [value]="distancia" [selected]="distancia === raio()">{{ distancia }} m</option> }
+      </select>
+    }
     @for (item of categorias; track item[0]) {
       <button class="map-button category-button" type="button" [attr.aria-pressed]="categoria() === item[0]"
         [disabled]="bloqueada()" (click)="filtrar.emit(item[0])">

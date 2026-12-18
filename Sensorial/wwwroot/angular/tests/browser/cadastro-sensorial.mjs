@@ -318,18 +318,36 @@ try {
     await captura('menu-mobile');
     await meuPerfil.click();
     await page.locator('#titulo-perfil').waitFor();
+    const acessibilidade = botao('Acessibilidade');
+    async function verificarAcessibilidadePerfil() {
+      assert.equal(await acessibilidade.count(), 1);
+      assert.equal(await page.locator('.profile-top').getByRole('button', { name: 'Acessibilidade' }).count(), 1);
+      assert.equal(await page.locator('footer app-painel-acessibilidade, .acessibilidade-rodape').count(), 0);
+      const caixa = await acessibilidade.boundingBox();
+      assert(caixa && caixa.y >= 0 && caixa.y + caixa.height <= page.viewportSize().height && caixa.width >= 44);
+    }
+    await verificarAcessibilidadePerfil();
     await captura('inicio-mobile');
     for (const [nome, arquivo] of [['Minha conta', 'conta'], ['Perfil sensorial', 'sensorial'], ['Privacidade', 'privacidade']]) {
       await botao(nome).click();
+      await verificarAcessibilidadePerfil();
+      await acessibilidade.press('Enter');
+      const painel = page.getByRole('dialog', { name: 'Acessibilidade' });
+      await painel.waitFor();
+      await page.keyboard.press('Escape');
+      await painel.waitFor({ state: 'hidden' });
+      assert(await acessibilidade.evaluate(el => el === document.activeElement));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await captura(arquivo + '-mobile');
       await page.setViewportSize({ width: 320, height: 740 });
+      await verificarAcessibilidadePerfil();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
       await page.setViewportSize({ width: 390, height: 844 });
       await botao('Voltar ao perfil').click();
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await botao('Privacidade').click();
+    await verificarAcessibilidadePerfil();
     assert.equal(await botao('Confirmar retirada').count(), 0);
     await botao('Retirar consentimento').click();
     await captura('confirmacao-desktop');

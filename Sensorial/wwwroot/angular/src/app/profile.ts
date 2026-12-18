@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { AuthService, PerfilUsuario, ProfileType, profiles, requestError, sensitiveProfile, sensoryFields } from './auth';
 import { ESCALA } from './avaliacoes/avaliacoes-dados';
+import { PainelAcessibilidade } from './painel-acessibilidade';
 import { iniciais } from './perfil-iniciais';
 import { focusFirstError, protegerRecarga } from './forms';
 
@@ -19,9 +20,9 @@ type Secao = typeof SECOES[number]['id'];
 type Operacao = 'carregar' | 'conta' | 'sensibilidades' | 'consentimento';
 
 @Component({
-  imports: [DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink],
+  imports: [DatePipe, NgTemplateOutlet, ReactiveFormsModule, RouterLink, PainelAcessibilidade],
   templateUrl: './profile.html',
-  styleUrl: './profile.css',
+  styleUrls: ['./profile.css', './seletores-sensoriais.css'],
   host: { '(window:beforeunload)': 'antesDeRecarregar($event)' },
 })
 export class ProfilePage {

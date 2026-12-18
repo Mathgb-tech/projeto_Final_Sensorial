@@ -5,40 +5,61 @@
     @if (tentou() && form.hasError('semCaracteristica')) {
       <p id="erro-caracteristicas" class="field-error" role="alert">Informe ao menos uma das seis características.</p>
     }
-    <div class="caracteristicas">
-      @for (item of intensidades; track item.campo) {
-        @let semResposta = $first && form.hasError('semCaracteristica');
-        @let invalido = form.controls[item.campo].invalid;
-        <div class="field">
-          <label [for]="item.campo">{{ item.titulo }}</label>
-          <select [id]="item.campo" [formControlName]="item.campo"
-            [attr.aria-invalid]="tentou() && (invalido || semResposta)"
-            [attr.aria-describedby]="tentou() && invalido ? 'erro-' + item.campo : tentou() && semResposta ? 'erro-caracteristicas' : null">
-            <option [ngValue]="null">Não sei informar</option>
+    @for (item of intensidades; track item.campo) {
+      @let valor = form.controls[item.campo].value;
+      @let invalido = tentou() && form.controls[item.campo].invalid;
+      @let semResposta = tentou() && $first && form.hasError('semCaracteristica');
+      <fieldset class="caracteristica">
+        <legend>
+          <svg aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + item.perfil"/></svg>
+          {{ item.titulo }}
+        </legend>
+        <div class="sensitivity-options">
+          <div class="segments">
             @for (nome of escala; track nome) {
-              <option [ngValue]="$index + 1">{{ $index + 1 }} · {{ nome }}</option>
+              <label [class.filled]="(valor ?? 0) > $index">
+                <input type="radio" [name]="item.campo" [attr.name]="item.campo" [formControlName]="item.campo"
+                  [value]="$index + 1" [attr.aria-label]="($index + 1) + ' — ' + nome">
+                <span>{{ $index + 1 }}</span>
+              </label>
             }
-          </select>
-          @if (tentou() && invalido) {
-            <p [id]="'erro-' + item.campo" class="field-error">Escolha uma intensidade de 1 a 5.</p>
+          </div>
+          <div class="estado-intensidade">
+            @if (valor !== null) { <span class="nivel" aria-hidden="true">{{ escala[valor - 1] }}</span> }
+            <label class="unset">
+              <input type="radio" [name]="item.campo" [attr.name]="item.campo" [formControlName]="item.campo" [value]="null"
+                [attr.aria-invalid]="invalido || semResposta ? 'true' : null"
+                [attr.aria-describedby]="invalido ? 'erro-' + item.campo : semResposta ? 'erro-caracteristicas' : null">
+              <span>Não sei informar</span>
+            </label>
+          </div>
+        </div>
+        @if (invalido) {
+          <p [id]="'erro-' + item.campo" class="field-error">Escolha uma intensidade de 1 a 5.</p>
+        }
+      </fieldset>
+    }
+    @for (item of frequencias; track item.campo) {
+      @let invalido = tentou() && form.controls[item.campo].invalid;
+      <fieldset class="caracteristica">
+        <legend>
+          <svg aria-hidden="true"><use [attr.href]="'sensorial-mapa-icones.svg#' + item.campo"/></svg>
+          {{ item.pergunta }}
+        </legend>
+        <div class="sensitivity-options segments segments-binarios">
+          @for (opcao of respostas; track opcao.valor) {
+            <label [class.filled]="form.controls[item.campo].value === opcao.valor">
+              <input type="radio" [name]="item.campo" [attr.name]="item.campo" [formControlName]="item.campo" [value]="opcao.valor"
+                [attr.aria-invalid]="invalido && opcao.valor === null ? 'true' : null"
+                [attr.aria-describedby]="invalido && opcao.valor === null ? 'erro-' + item.campo : null">
+              <span>{{ opcao.rotulo }}</span>
+            </label>
           }
         </div>
-      }
-    </div>
-    @for (item of frequencias; track item.campo) {
-      <div class="field">
-        <label [for]="item.campo">{{ item.pergunta }}</label>
-        <select [id]="item.campo" [formControlName]="item.campo"
-          [attr.aria-invalid]="tentou() && form.controls[item.campo].invalid"
-          [attr.aria-describedby]="tentou() && form.controls[item.campo].invalid ? 'erro-' + item.campo : null">
-          <option [ngValue]="null">Não sei informar</option>
-          <option [ngValue]="true">Sim</option>
-          <option [ngValue]="false">Não</option>
-        </select>
-        @if (tentou() && form.controls[item.campo].invalid) {
+        @if (invalido) {
           <p [id]="'erro-' + item.campo" class="field-error">Escolha uma das opções disponíveis.</p>
         }
-      </div>
+      </fieldset>
     }
     <div class="field">
       <label for="avaliacao-visita">Data e hora da visita</label>

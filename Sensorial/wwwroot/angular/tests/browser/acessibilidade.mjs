@@ -82,7 +82,10 @@ try {
   await pagina.waitForTimeout(4800);
   assert.equal(await ativo.getAttribute('src'), foto);
   await pagina.getByRole('button', { name: 'Próximo slide' }).click();
-  assert.notEqual(await ativo.getAttribute('src'), foto);
+  await pagina.waitForFunction(anterior => {
+    const imagem = document.querySelector('.imagem.ativa img');
+    return imagem && imagem.getAttribute('src') !== anterior;
+  }, foto);
 
   await pagina.setViewportSize({ width: 390, height: 844 });
   for (const rota of ['/', '/login', '/cadastro', '/mapa']) {
@@ -153,15 +156,18 @@ try {
     }
   }
   await pagina.setViewportSize({ width: 320, height: 844 });
-  const posicaoAntes = await disparador.boundingBox();
+  const posicaoBotao = () => disparador.evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x: x + scrollX, y: y + scrollY, width, height };
+  });
+  const posicaoAntes = await posicaoBotao();
   for (const [seletor, valor] of [
     ['#reg-name', 'Pessoa de teste'], ['#reg-email', 'pessoa@example.test'],
     ['#reg-password', 'Senha-para-teste'], ['#reg-confirmation', 'Senha-para-teste'],
   ]) await pagina.locator(seletor).fill(valor);
   await pagina.getByRole('button', { name: 'Continuar', exact: true }).click();
   await pagina.getByRole('heading', { name: 'Personalize sua experiência.', exact: true }).waitFor();
-  await pagina.evaluate(() => window.scrollTo(0, 0));
-  assert.deepEqual(await disparador.boundingBox(), posicaoAntes);
+  assert.deepEqual(await posicaoBotao(), posicaoAntes);
   console.log('OK botão no cabeçalho em seis larguras, tamanho extragrande e ambas as etapas do cadastro');
   console.log('OK temas, persistência, foco, movimento, mobile, camadas e fallback cartográfico');
 } finally {

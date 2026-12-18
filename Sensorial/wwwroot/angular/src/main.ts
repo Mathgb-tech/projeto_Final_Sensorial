@@ -1,32 +1,25 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { CanActivateFn, CanDeactivateFn, NavigationEnd, provideRouter, Router, RouterOutlet, withInMemoryScrolling } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, provideRouter, Router, RouterOutlet, withInMemoryScrolling } from '@angular/router';
 import { authGuard, jwtInterceptor } from './app/auth';
 import { intencaoDeAcesso } from './app/auth-destino';
 import { Acessibilidade } from './app/acessibilidade';
-import { PainelAcessibilidade } from './app/painel-acessibilidade';
 import { LoginPage } from './app/login';
 import { ProfilePage } from './app/profile';
 import { RegistrationPage } from './app/registration';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, PainelAcessibilidade],
+  imports: [RouterOutlet],
   template: `
     <a class="skip-link" href="#conteudo" (click)="skip($event)">Ir para o conteúdo</a>
     <router-outlet />
-    @if (exibirAcessibilidadeNoPerfil()) { <div class="acessibilidade-rodape"><app-painel-acessibilidade /></div> }
   `,
 })
 class App {
-  protected readonly exibirAcessibilidadeNoPerfil = signal(location.pathname.replace(/\/$/, '') === '/meu-perfil');
-
   constructor() {
     inject(Acessibilidade);
-    inject(Router).events.subscribe(evento => {
-      if (evento instanceof NavigationEnd) this.exibirAcessibilidadeNoPerfil.set(new URL(evento.urlAfterRedirects, document.baseURI).pathname === '/meu-perfil');
-    });
   }
 
   skip(event: MouseEvent): void {

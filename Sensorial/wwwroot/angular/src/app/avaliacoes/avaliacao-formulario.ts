@@ -9,7 +9,7 @@ import {
   selector: 'app-avaliacao-formulario',
   imports: [ReactiveFormsModule],
   templateUrl: './avaliacao-formulario.html',
-  styleUrl: './avaliacao-formulario.css',
+  styleUrls: ['./avaliacao-formulario.css', '../seletores-sensoriais.css'],
 })
 export class AvaliacaoFormulario implements OnInit {
   private readonly elemento: ElementRef<HTMLElement> = inject(ElementRef);
@@ -22,6 +22,11 @@ export class AvaliacaoFormulario implements OnInit {
   readonly intensidades = INTENSIDADES;
   readonly frequencias = FREQUENCIAS;
   readonly escala = ESCALA;
+  readonly respostas = [
+    { valor: true, rotulo: 'Sim' },
+    { valor: false, rotulo: 'Não' },
+    { valor: null, rotulo: 'Não sei informar' },
+  ];
   readonly fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
   readonly dataMaxima = signal('');
   private readonly destroy = inject(DestroyRef);

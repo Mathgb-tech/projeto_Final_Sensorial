@@ -1,0 +1,16 @@
+.segments { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.segments-binarios { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.9fr); }
+.sensitivity-options label { position: relative; min-width: 0; cursor: pointer; }
+.sensitivity-options input { position: absolute; inset: 0; margin: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: inherit; }
+.sensitivity-options label > span {
+  display: grid; place-items: center; min-height: 2.75rem; padding: .25rem;
+  border: 1px solid var(--outline); background: var(--white); font-size: .875rem; font-weight: 650; text-align: center;
+}
+.segments label + label span { border-inline-start: 0; }
+.segments label:first-child span { border-radius: .375rem 0 0 .375rem; }
+.segments label:last-child span { border-radius: 0 .375rem .375rem 0; }
+.sensitivity-options .unset span { padding-inline: .75rem; border-radius: .375rem; }
+.sensitivity-options .filled span, .unset input:checked + span { background: var(--mineral); color: var(--on-mineral); }
+.sensitivity-options input:checked + span { box-shadow: inset 0 -3px currentColor; }
+.sensitivity-options input:focus-visible + span { position: relative; z-index: 1; outline: 3px solid var(--mineral); outline-offset: 2px; pointer-events: none; }
+.sensitivity-options input:disabled + span { opacity: .6; }

@@ -210,7 +210,6 @@ form, .field-stack { display: grid; gap: var(--space-4); }
 :root[data-contraste] :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 :root[data-contraste] [aria-pressed='true'],
 :root[data-contraste] [aria-selected='true'] { text-decoration: underline; text-underline-offset: .2em; }
-.acessibilidade-rodape { display: flex; justify-content: center; padding: .75rem; background: var(--canvas); }
 :root[data-movimento-reduzido] { scroll-behavior: auto; }
 :root[data-movimento-reduzido] *, :root[data-movimento-reduzido] *::before, :root[data-movimento-reduzido] *::after {
   scroll-behavior: auto !important;

@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sensorial.DTOs;
+using Sensorial.Data;
 using Sensorial.Services;
 
 namespace Sensorial.Controllers;
@@ -17,8 +18,8 @@ public class UsuariosController(UsuarioService usuarios) : ControllerBase
         User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value, CultureInfo.InvariantCulture);
 
     [HttpGet]
-    public Task<PerfilUsuario> Consultar(CancellationToken ct) =>
-        usuarios.ConsultarAsync(UsuarioId, ct);
+    public async Task<PerfilUsuario> Consultar([FromServices] AppDbContext db, CancellationToken ct) =>
+        (await usuarios.ConsultarAsync(UsuarioId, ct)) with { ModoDemonstracao = db.ModoDemonstracao };
 
     [HttpPut]
     public Task<PerfilUsuario> Atualizar(DadosConta entrada, CancellationToken ct) =>

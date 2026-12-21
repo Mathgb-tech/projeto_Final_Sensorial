@@ -13,6 +13,7 @@ public class LocaisController(LocalService locais) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EndpointSummary("Lista locais com filtros opcionais.")]
     [EndpointDescription("Combine os filtros e use pagina e limite para paginar. Para proximidade, envie latitude, longitude e raioMetros (50, 100, 250 ou 500). Opcionalmente combine com os quatro limites da região.")]
     [ProducesResponseType<IReadOnlyList<LocalResposta>>(StatusCodes.Status200OK)]
@@ -21,8 +22,6 @@ public class LocaisController(LocalService locais) : ControllerBase
     {
         if (ProximidadeVazia(filtro))
             return ValidationProblem(ModelState);
-        if (filtro.RaioMetros.HasValue)
-            Response.Headers.CacheControl = "no-store";
         return Ok(await locais.ListarAsync(filtro, ct));
     }
 
@@ -46,6 +45,7 @@ public class LocaisController(LocalService locais) : ControllerBase
 
     [HttpGet("{id:int}")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EndpointSummary("Consulta um local pelo ID.")]
     [ProducesResponseType<LocalResposta>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -82,7 +82,8 @@ public class RecomendacoesPostgresTests(ITestOutputHelper saida)
         Assert.Contains("avg(", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ORDER BY", sql);
         Assert.Contains("LIMIT", sql);
-        Assert.DoesNotContain("comentario", sql);
+        Assert.Contains("comentario", sql);
+        Assert.DoesNotContain("senha_hash", sql);
         Assert.DoesNotContain("senha_hash", captura.Comandos[0]);
         await using (var banco = new NpgsqlConnection(conexao.ConnectionString))
         {

@@ -4,7 +4,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, tap, throwError } from 'rxjs';
 import { environment } from '../environments/environment';
-import { destinoProtegido, INTENCAO_CADASTRO, sujeitoJwt } from './auth-destino';
+import { destinoProtegido, indicaDemonstracao, INTENCAO_CADASTRO, sujeitoJwt } from './auth-destino';
 
 export const profiles = [
   ['NaoInformado', 'Prefiro não informar'],
@@ -34,6 +34,7 @@ export interface DadosConta {
 export interface PerfilUsuario extends DadosConta {
   sensibilidades: Sensitivities | null;
   consentimentoPerfilEm: string | null;
+  modoDemonstracao: boolean;
 }
 
 export interface Registration {
@@ -99,6 +100,11 @@ export class AuthService {
     return session && Date.parse(session.expiresAt) > Date.now() ? session.accessToken : null;
   }
 
+  tokenDemonstracao(): string | null {
+    const token = this.token();
+    return indicaDemonstracao(token) ? token : null;
+  }
+
   expirarSessao(token: string | null): boolean {
     const atual = this.token();
     if (atual !== null && atual !== token) return false;
@@ -119,6 +125,10 @@ export const jwtInterceptor: HttpInterceptorFn = (request, next) => {
   const destino = destinoProtegido(request.url, request.method, environment.apiUrl, inject(DOCUMENT).baseURI);
   if (!destino) return next(request);
   const auth = inject(AuthService);
+  if (destino === 'consulta-locais') {
+    const token = auth.tokenDemonstracao();
+    return next(token ? request.clone({ setHeaders: { Authorization: 'Bearer ' + token } }) : request);
+  }
   const router = inject(Router);
   const token = auth.token();
   const authorized = token ? request.clone({ setHeaders: { Authorization: 'Bearer ' + token } }) : request;

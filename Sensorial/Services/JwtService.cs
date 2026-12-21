@@ -4,19 +4,24 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using Sensorial.DTOs;
+using Sensorial.Data;
 
 namespace Sensorial.Services;
 
 public class JwtService(JwtConfiguracao configuracao, TimeProvider relogio)
 {
-    public TokenAcesso Gerar(int usuarioId)
+    public TokenAcesso Gerar(int usuarioId, bool demonstracao = false)
     {
         var agora = relogio.GetUtcNow().UtcDateTime;
         var expiracao = agora.AddMinutes(configuracao.Minutos);
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, usuarioId.ToString(CultureInfo.InvariantCulture)) };
+        if (demonstracao)
+            claims.Add(new Claim(DadosDemonstracao.Claim, "1"));
+
         var token = new JwtSecurityToken(
             configuracao.Emissor,
             configuracao.Audiencia,
-            [new Claim(JwtRegisteredClaimNames.Sub, usuarioId.ToString(CultureInfo.InvariantCulture))],
+            claims,
             notBefore: agora,
             expires: expiracao,
             signingCredentials: new SigningCredentials(configuracao.Chave, SecurityAlgorithms.HmacSha256));

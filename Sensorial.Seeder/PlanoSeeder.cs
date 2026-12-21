@@ -1,3 +1,4 @@
+using Sensorial.Data;
 using Sensorial.Models;
 
 namespace Sensorial.Seeder;
@@ -22,14 +23,14 @@ internal record ContaSeeder(string Nome, string Email, short? Ruido = null, shor
 
 internal static class PlanoSeeder
 {
-    public const string Comentario = "[Sensorial.Seeder v1] Avaliação simulada para homologação.";
-    public const int QuantidadeAvaliadores = 7;
+    public const string Comentario = DadosDemonstracao.MarcadorAvaliacao;
+    public const int QuantidadeAvaliadores = DadosDemonstracao.QuantidadeAvaliadores;
 
     public static readonly ContaSeeder[] Contas = [
         .. Enumerable.Range(1, QuantidadeAvaliadores).Select(n =>
-            new ContaSeeder($"[TESTE Sensorial.Seeder] Avaliador {n}", $"seeder-avaliador-{n}@sensorial.invalid")),
-        new("[TESTE Sensorial.Seeder] Perfil Ruído", "seeder-perfil-ruido@sensorial.invalid", Ruido: 5),
-        new("[TESTE Sensorial.Seeder] Perfil Iluminação", "seeder-perfil-iluminacao@sensorial.invalid", Iluminacao: 5)
+            new ContaSeeder(DadosDemonstracao.NomeAvaliador(n), DadosDemonstracao.EmailAvaliador(n))),
+        new(DadosDemonstracao.NomeRuido, DadosDemonstracao.EmailRuido, Ruido: 5),
+        new(DadosDemonstracao.NomeIluminacao, DadosDemonstracao.EmailIluminacao, Iluminacao: 5)
     ];
 
     private static readonly Cenario[] Cenarios = [

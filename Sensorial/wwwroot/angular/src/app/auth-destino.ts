@@ -1,4 +1,4 @@
-export function destinoProtegido(url: string, metodo: string, apiUrl: string, base: string): 'usuarios' | 'cadastro' | 'avaliacao' | 'recomendacao' | null {
+export function destinoProtegido(url: string, metodo: string, apiUrl: string, base: string): 'usuarios' | 'cadastro' | 'avaliacao' | 'recomendacao' | 'consulta-locais' | null {
   let api: URL;
   let destino: URL;
   try {
@@ -13,6 +13,7 @@ export function destinoProtegido(url: string, metodo: string, apiUrl: string, ba
   const caminho = destino.pathname;
   if (metodo === 'GET' && caminho === raiz + '/locais/recomendacoes')
     return 'recomendacao';
+  if (metodo === 'GET' && caminho === raiz + '/locais') return 'consulta-locais';
   if (metodo === 'POST' && (caminho === raiz + '/locais' || caminho === raiz + '/locais/possiveis-duplicados'))
     return 'cadastro';
   if ((metodo === 'GET' || metodo === 'PUT') && caminho === raiz + '/usuarios/me')
@@ -21,6 +22,7 @@ export function destinoProtegido(url: string, metodo: string, apiUrl: string, ba
     return 'usuarios';
   if (caminho.startsWith(raiz + '/locais/')) {
     const sufixo = caminho.slice((raiz + '/locais/').length);
+    if (metodo === 'GET' && /^[1-9]\d*(\/(avaliacoes|perfil-sensorial))?$/.test(sufixo)) return 'consulta-locais';
     if (metodo === 'POST' && /^[1-9]\d*\/avaliacoes$/.test(sufixo)) return 'avaliacao';
     if (['GET', 'PUT', 'DELETE'].includes(metodo) && /^[1-9]\d*\/avaliacoes\/minha$/.test(sufixo)) return 'avaliacao';
   }
@@ -58,5 +60,16 @@ export function sujeitoJwt(token: string): string | null {
     return typeof corpo.sub === 'string' && /^[1-9]\d*$/.test(corpo.sub) ? corpo.sub : null;
   } catch {
     return null;
+  }
+}
+
+export function indicaDemonstracao(token: string | null): boolean {
+  if (!token) return false;
+  try {
+    // O Angular usa o indicador só para encaminhar o token e invalidar consultas.
+    const corpo = JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')));
+    return corpo.sensorial_demo === '1';
+  } catch {
+    return false;
   }
 }

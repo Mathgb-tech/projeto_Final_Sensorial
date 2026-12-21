@@ -21,10 +21,10 @@ public class AuthController(UsuarioService usuarios, JwtService jwt) : Controlle
     [HttpPost("login")]
     public async Task<ActionResult<TokenAcesso>> Login(LoginUsuario entrada, CancellationToken ct)
     {
-        var id = await usuarios.AutenticarAsync(entrada, ct);
-        if (id is null)
+        var sessao = await usuarios.AutenticarAsync(entrada, ct);
+        if (sessao is null)
             return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "E-mail ou senha inválidos.");
 
-        return Ok(jwt.Gerar(id.Value));
+        return Ok(jwt.Gerar(sessao.Value.Id, sessao.Value.Demonstracao));
     }
 }

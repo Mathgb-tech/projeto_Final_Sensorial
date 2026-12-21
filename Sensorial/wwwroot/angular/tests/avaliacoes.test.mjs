@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { destinoProtegido, intencaoDeAcesso, intencaoAvaliar, localDaIntencao, parametrosDeAcesso, sujeitoJwt } from '../src/app/auth-destino.ts';
+import { destinoProtegido, indicaDemonstracao, intencaoDeAcesso, intencaoAvaliar, localDaIntencao, parametrosDeAcesso, sujeitoJwt } from '../src/app/auth-destino.ts';
 import {
   carregarMaisAvaliacoes, dataVisitaLocal, faixaDaIntensidade, formularioDaAvaliacao, intensidadeValida, mensagemAvaliacao,
   resumoFrequencia, temCaracteristica, textoFrequencia, textoMedia, visitaEmUtc,
@@ -26,8 +26,6 @@ test('o JWT é enviado somente aos métodos privados de avaliações na origem e
   for (const [recurso, metodo] of [['/avaliacoes', 'POST'], ...['GET', 'PUT', 'DELETE'].map(m => ['/avaliacoes/minha', m])])
     assert.equal(destinoProtegido(url + recurso, metodo, api + '/', site), 'avaliacao');
   for (const [destino, metodo] of [
-    [url + '/avaliacoes?pagina=1&limite=20', 'GET'],
-    [url + '/perfil-sensorial', 'GET'],
     [url + '/avaliacoes/minha', 'POST'],
     [url + '/avaliacoes/minha-extra', 'PUT'],
     [url + '/avaliacoes/minha/1', 'DELETE'],
@@ -154,4 +152,15 @@ test('erros 400, 401, 404, 409 e 500 têm estados orientados à ação', () => {
   assert.match(mensagemAvaliacao(409), /editá-la/);
   assert.match(mensagemAvaliacao(500), /Tente novamente/);
   assert.equal(mensagemAvaliacao(0), mensagemAvaliacao(500));
+});
+
+test('consultas exatas dos locais aceitam token de demonstração somente na origem da API', () => {
+  for (const destino of [api + '/locais?raioMetros=100', url, url + '/avaliacoes?pagina=1', url + '/perfil-sensorial'])
+    assert.equal(destinoProtegido(destino, 'GET', api, site), 'consulta-locais');
+  for (const destino of [url + '/avaliacoes/12', url.replace('https:', 'http:'), url.replace('example/', 'example@externo.test/')])
+    assert.equal(destinoProtegido(destino, 'GET', api, site), null);
+  const token = corpo => 'e30.' + Buffer.from(JSON.stringify(corpo)).toString('base64url') + '.assinatura';
+  assert.equal(indicaDemonstracao(token({ sensorial_demo: '1' })), true);
+  assert.equal(indicaDemonstracao(token({ sub: '12' })), false);
+  assert.equal(indicaDemonstracao(null), false);
 });

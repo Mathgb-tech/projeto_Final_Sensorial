@@ -13,7 +13,8 @@ test('somente GET na rota exata da origem da API é uma recomendação protegida
   const rota = api + '/locais/recomendacoes';
   assert.equal(classificar(rota + '?bairro=Pituba&pagina=2'), 'recomendacao');
   assert.equal(classificar(rota, 'POST'), null);
-  for (const url of [rota + '/', rota + '/1', rota + '-publicas', api + '/locais', '/api/locais/recomendacoes',
+  assert.equal(classificar(api + '/locais'), 'consulta-locais');
+  for (const url of [rota + '/', rota + '/1', rota + '-publicas', '/api/locais/recomendacoes',
     'http://api.sensorial.test/api/locais/recomendacoes', 'https://api.sensorial.test:444/api/locais/recomendacoes',
     'https://api.sensorial.test.outra.test/api/locais/recomendacoes',
     'https://credencial@api.sensorial.test/api/locais/recomendacoes',

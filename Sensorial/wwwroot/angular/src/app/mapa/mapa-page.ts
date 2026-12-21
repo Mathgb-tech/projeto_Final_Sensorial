@@ -85,7 +85,8 @@ export class MapaPage {
   private limites = REGIAO_INICIAL;
   private pagina = 1;
   private ultimaConsulta?: Consulta;
-  private readonly contagens = new ContagensLocais();
+  private contagens = new ContagensLocais();
+  private tokenDemonstracao = this.auth.tokenDemonstracao();
   readonly retomarAvaliacao = signal<number | null>(null);
 
   readonly tipos = TIPOS_PESQUISA;
@@ -210,7 +211,18 @@ export class MapaPage {
     effect(() => {
       const sessao = this.sessaoRecomendacao();
       const atual = this.auth.token();
-      if (sessao && sessao !== atual) untracked(() => this.voltarAoPublico(atual ? null : 'sessao'));
+      const demonstracao = this.auth.tokenDemonstracao();
+      const mudouDemonstracao = this.tokenDemonstracao !== demonstracao;
+      this.tokenDemonstracao = demonstracao;
+      untracked(() => {
+        if (mudouDemonstracao) {
+          this.contagens = new ContagensLocais();
+          this.recemCadastrado.set(null);
+          this.limparDetalhe();
+        }
+        if (sessao && sessao !== atual) this.voltarAoPublico(atual ? null : 'sessao');
+        else if (mudouDemonstracao) this.reiniciarResultados();
+      });
     });
 
     let ultimoAlvoMobile: number | null = null;

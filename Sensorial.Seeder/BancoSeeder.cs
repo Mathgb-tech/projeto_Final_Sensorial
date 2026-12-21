@@ -9,7 +9,7 @@ namespace Sensorial.Seeder;
 internal record DistribuicaoSeeder(string Categoria, int Locais, int Avaliacoes);
 internal record CenarioSeeder(int LocalId, Cenario Cenario);
 internal record RelatorioSeeder(string Estado, int Locais, int Usuarios, int Avaliacoes,
-    DistribuicaoSeeder[] PorCategoria, CenarioSeeder[] Cenarios, int? Semente = null, DateTime? ReferenciaUtc = null);
+    DistribuicaoSeeder[] PorCategoria, CenarioSeeder[] Cenarios, int? Semente = null, DateTime? ReferenciaUtc = null, bool DemonstracaoRemota = false);
 
 internal sealed class BancoSeeder(AppDbContext db)
 {
@@ -27,20 +27,22 @@ internal sealed class BancoSeeder(AppDbContext db)
         // Durante a limpeza, impede novos vínculos enquanto verifica e remove os registros.
         if (opcoes.Modo == ModoSeeder.Limpar)
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT id FROM public.usuarios WHERE email = ANY({emails}) ORDER BY id FOR UPDATE", ct);
+                $"SELECT id FROM public.usuarios WHERE lower(email) = ANY({emails}) ORDER BY id FOR UPDATE", ct);
 
-        var cadastrados = await db.Usuarios.AsNoTracking().Where(u => emails.Contains(u.Email))
+        var cadastrados = await db.Usuarios.AsNoTracking().Where(u => emails.Contains(u.Email.ToLower()))
             .Select(u => new { u.Id, u.Email, u.Nome }).ToArrayAsync(ct);
         if (cadastrados.Any(u => !PlanoSeeder.Contas.Any(c => c.Email == u.Email && c.Nome == u.Nome)))
             throw new InvalidOperationException("Uma conta reservada já está ocupada.");
 
         var ids = cadastrados.Select(u => u.Id).Order().ToArray();
+        var emailsAutores = emails.Take(PlanoSeeder.QuantidadeAvaliadores).ToArray();
+        var idsAutores = cadastrados.Where(u => emailsAutores.Contains(u.Email)).Select(u => u.Id).ToArray();
         RelatorioSeeder relatorio;
         if (opcoes.Modo == ModoSeeder.Limpar)
-            relatorio = await LimparAsync(ids, ct);
+            relatorio = await LimparAsync(ids, idsAutores, ct);
         else if (ids.Length > 0)
         {
-            relatorio = await ResumoPersistidoAsync("Dados sintéticos já existentes; nenhuma inserção realizada.", ids, ct);
+            relatorio = await ResumoPersistidoAsync("Dados sintéticos já existentes; nenhuma inserção realizada.", ids, idsAutores, ct);
         }
         else
         {
@@ -82,23 +84,25 @@ internal sealed class BancoSeeder(AppDbContext db)
         }
     }
 
-    private IQueryable<Avaliacao> AvaliacoesMarcadas(int[] ids) =>
-        db.Avaliacoes.Where(a => ids.Contains(a.UsuarioId) && a.Comentario == PlanoSeeder.Comentario);
+    private IQueryable<Avaliacao> TodasAvaliacoes => db.Avaliacoes.IgnoreQueryFilters([DadosDemonstracao.FiltroAvaliacoes]);
 
-    private async Task<RelatorioSeeder> ResumoPersistidoAsync(string estado, int[] ids, CancellationToken ct)
+    private IQueryable<Avaliacao> AvaliacoesMarcadas(int[] ids) =>
+        TodasAvaliacoes.Where(a => ids.Contains(a.UsuarioId) && a.Comentario == PlanoSeeder.Comentario);
+
+    private async Task<RelatorioSeeder> ResumoPersistidoAsync(string estado, int[] ids, int[] idsAutores, CancellationToken ct)
     {
-        var locais = await AvaliacoesMarcadas(ids)
+        var locais = await AvaliacoesMarcadas(idsAutores)
             .GroupBy(a => new { a.LocalId, a.Local.Categoria })
             .Select(g => new { g.Key.Categoria, Avaliacoes = g.Count() }).ToArrayAsync(ct);
         return new(estado, locais.Length, ids.Length, locais.Sum(l => l.Avaliacoes),
             Distribuir(locais.Select(l => (l.Categoria, l.Avaliacoes))), []);
     }
 
-    private async Task<RelatorioSeeder> LimparAsync(int[] ids, CancellationToken ct)
+    private async Task<RelatorioSeeder> LimparAsync(int[] ids, int[] idsAutores, CancellationToken ct)
     {
-        var resumo = await ResumoPersistidoAsync("Limpeza concluída", ids, ct);
-        var avaliacoes = await AvaliacoesMarcadas(ids).ExecuteDeleteAsync(ct);
-        var usuarios = await db.Usuarios.Where(u => ids.Contains(u.Id) && !u.Avaliacoes.Any() &&
+        var resumo = await ResumoPersistidoAsync("Limpeza concluída", ids, idsAutores, ct);
+        var avaliacoes = await AvaliacoesMarcadas(idsAutores).ExecuteDeleteAsync(ct);
+        var usuarios = await db.Usuarios.Where(u => ids.Contains(u.Id) && !TodasAvaliacoes.Any(a => a.UsuarioId == u.Id) &&
             !db.Locais.Any(l => l.UsuarioId == u.Id)).ExecuteDeleteAsync(ct);
         return resumo with
         {

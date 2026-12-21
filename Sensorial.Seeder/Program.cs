@@ -15,8 +15,9 @@ internal static class ExecutarSeeder
         {
             Console.WriteLine("""
                 Sensorial.Seeder [--dry-run|--insert|--cleanup] [--seed inteiro]
-                                 [--limit 1..2000] [--reference-utc AAAA-MM-DD]
+                                 [--limit 1..2000] [--reference-utc AAAA-MM-DD] [--demo]
                 Configure SENSORIAL_SEEDER_CONNECTION para um PostgreSQL isolado via loopback.
+                --demo usa SENSORIAL_SEEDER_DEMO_CONNECTION e SENSORIAL_SEEDER_DEMO_PROJECT_REF.
                 --insert exige SENSORIAL_SEEDER_PASSWORD para as duas contas de cenários.
                 """);
             return 0;
@@ -33,7 +34,10 @@ internal static class ExecutarSeeder
         {
             var agora = DateTime.UtcNow;
             var opcoes = OpcoesSeeder.Ler(args, agora);
-            var conexao = OpcoesSeeder.ConexaoIsolada(Environment.GetEnvironmentVariable("SENSORIAL_SEEDER_CONNECTION"));
+            var conexao = opcoes.Demonstracao
+                ? OpcoesSeeder.ConexaoDemonstracao(Environment.GetEnvironmentVariable("SENSORIAL_SEEDER_DEMO_CONNECTION"),
+                    Environment.GetEnvironmentVariable("SENSORIAL_SEEDER_DEMO_PROJECT_REF"))
+                : OpcoesSeeder.ConexaoIsolada(Environment.GetEnvironmentVariable("SENSORIAL_SEEDER_CONNECTION"));
             var senha = Environment.GetEnvironmentVariable("SENSORIAL_SEEDER_PASSWORD");
             if (opcoes.Modo == ModoSeeder.Inserir &&
                 (senha is null || senha.Length < 12 || senha.Contains('\0') || Encoding.UTF8.GetByteCount(senha) > 72))
@@ -41,7 +45,7 @@ internal static class ExecutarSeeder
 
             await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(conexao).Options);
             var relatorio = await new BancoSeeder(db).ExecutarAsync(opcoes, agora, senha, cancelamento.Token);
-            Console.WriteLine(JsonSerializer.Serialize(relatorio, new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            Console.WriteLine(JsonSerializer.Serialize(relatorio with { DemonstracaoRemota = opcoes.Demonstracao }, new JsonSerializerOptions(JsonSerializerDefaults.Web)
             {
                 WriteIndented = true
             }));
@@ -59,7 +63,7 @@ internal static class ExecutarSeeder
         }
         catch (Exception ex) when (ex is NpgsqlException or DbUpdateException or TimeoutException or InvalidOperationException)
         {
-            Console.Error.WriteLine("Operação interrompida. Confira a conexão isolada, o esquema, as permissões e as contas reservadas.");
+            Console.Error.WriteLine("Operação interrompida. Confira a conexão dedicada, o esquema, as permissões e as contas reservadas.");
             return 1;
         }
     }
@@ -67,7 +71,7 @@ internal static class ExecutarSeeder
 
 internal enum ModoSeeder { Simular, Inserir, Limpar }
 
-internal record OpcoesSeeder(ModoSeeder Modo, int Semente, int Limite, DateTime Referencia)
+internal record OpcoesSeeder(ModoSeeder Modo, int Semente, int Limite, DateTime Referencia, bool Demonstracao = false)
 {
     public static OpcoesSeeder Ler(string[] args, DateTime agora)
     {
@@ -75,6 +79,7 @@ internal record OpcoesSeeder(ModoSeeder Modo, int Semente, int Limite, DateTime 
         var semente = 42;
         var limite = 2000;
         var referencia = agora.Date;
+        var demonstracao = false;
         var vistos = new HashSet<string>(StringComparer.Ordinal);
 
         for (var i = 0; i < args.Length; i++)
@@ -92,6 +97,9 @@ internal record OpcoesSeeder(ModoSeeder Modo, int Semente, int Limite, DateTime 
                         "--cleanup" => ModoSeeder.Limpar,
                         _ => ModoSeeder.Simular
                     };
+                    break;
+                case "--demo":
+                    demonstracao = true;
                     break;
                 case "--seed" when i + 1 < args.Length &&
                     int.TryParse(args[i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out semente):
@@ -112,24 +120,16 @@ internal record OpcoesSeeder(ModoSeeder Modo, int Semente, int Limite, DateTime 
             }
         }
 
-        if (modo == ModoSeeder.Limpar && args.Length != 1)
+        if (modo == ModoSeeder.Limpar && args.Length != (demonstracao ? 2 : 1))
             throw ArgumentosInvalidos();
 
-        return new(modo, semente, limite, referencia);
+        return new(modo, semente, limite, referencia, demonstracao);
     }
 
     public static string ConexaoIsolada(string? valor)
     {
         const string mensagem = "Configure SENSORIAL_SEEDER_CONNECTION com host loopback e banco sensorial_teste_* ou sensorial_homologacao.";
-        var conexao = new NpgsqlConnectionStringBuilder();
-        try
-        {
-            conexao.ConnectionString = valor ?? "";
-        }
-        catch (ArgumentException)
-        {
-            throw new ArgumentException(mensagem);
-        }
+        var conexao = LerConexao(valor, mensagem);
         if (conexao.Host is not ("localhost" or "127.0.0.1" or "::1") ||
             !(conexao.Database == "sensorial_homologacao" ||
               conexao.Database is { Length: > 16 } banco && banco.StartsWith("sensorial_teste_", StringComparison.Ordinal)) ||
@@ -137,6 +137,38 @@ internal record OpcoesSeeder(ModoSeeder Modo, int Semente, int Limite, DateTime 
             throw new ArgumentException(mensagem);
 
         return conexao.ConnectionString;
+    }
+
+    public static string ConexaoDemonstracao(string? valor, string? projeto)
+    {
+        const string mensagem = "Configure a conexão dedicada de demonstração para a referência Supabase informada, com SSL Mode=VerifyFull e porta 5432.";
+        var conexao = LerConexao(valor, mensagem);
+        if (projeto is not { Length: 20 } || !projeto.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9') ||
+            conexao.Host is not { } host || conexao.Database != "postgres" || conexao.Port != 5432 ||
+            conexao.SslMode != SslMode.VerifyFull || conexao.Multiplexing ||
+            string.IsNullOrWhiteSpace(conexao.Username) || string.IsNullOrWhiteSpace(conexao.Password))
+            throw new ArgumentException(mensagem);
+
+        var direto = host == $"db.{projeto}.supabase.co";
+        var pooler = Uri.CheckHostName(host) == UriHostNameType.Dns &&
+            host.EndsWith(".pooler.supabase.com", StringComparison.Ordinal) &&
+            conexao.Username.EndsWith("." + projeto, StringComparison.Ordinal);
+        if (!direto && !pooler)
+            throw new ArgumentException(mensagem);
+
+        return conexao.ConnectionString;
+    }
+
+    private static NpgsqlConnectionStringBuilder LerConexao(string? valor, string mensagem)
+    {
+        try
+        {
+            return new NpgsqlConnectionStringBuilder(valor ?? "");
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentException(mensagem);
+        }
     }
 
     private static ArgumentException ArgumentosInvalidos() => new("Argumentos inválidos. Use --help.");

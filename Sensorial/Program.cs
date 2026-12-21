@@ -91,13 +91,24 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         options.TokenValidationParameters = jwt.CriarParametrosValidacao();
         options.Events = new JwtBearerEvents
         {
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
                 var sub = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
                 if (!int.TryParse(sub, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+                {
                     context.Fail("Identificador de usuário inválido.");
+                    return;
+                }
 
-                return Task.CompletedTask;
+                var servicos = context.HttpContext.RequestServices;
+                if (!context.Principal!.HasClaim(DadosDemonstracao.Claim, "1") ||
+                    !servicos.GetRequiredService<IConfiguration>().GetValue<bool>("Demonstracao:Habilitada"))
+                    return;
+
+                var db = servicos.GetRequiredService<AppDbContext>();
+                var conta = await db.Usuarios.AsNoTracking().Where(u => u.Id == id)
+                    .Select(u => new { u.Email, u.Nome }).SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+                db.ModoDemonstracao = conta is not null && DadosDemonstracao.PerfilAutorizado(conta.Email, conta.Nome);
             }
         };
     });
@@ -123,6 +134,19 @@ if (!noRender)
 app.UseCors();
 
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var metodo = context.Request.Method;
+    if (context.User.HasClaim(DadosDemonstracao.Claim, "1") &&
+        !(HttpMethods.IsGet(metodo) || HttpMethods.IsHead(metodo) || HttpMethods.IsOptions(metodo)))
+    {
+        await Results.Problem(statusCode: StatusCodes.Status403Forbidden,
+            title: "A sessão de demonstração permite somente consultas.").ExecuteAsync(context);
+        return;
+    }
+
+    await next(context);
+});
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();

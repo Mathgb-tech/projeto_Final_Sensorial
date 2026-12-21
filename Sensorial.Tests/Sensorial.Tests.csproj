@@ -13,5 +13,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
     <ProjectReference Include="../Sensorial/Sensorial.csproj" />
     <ProjectReference Include="../Sensorial.Importer/Sensorial.Importer.csproj" />
+    <ProjectReference Include="../Sensorial.Seeder/Sensorial.Seeder.csproj" />
   </ItemGroup>
 </Project>

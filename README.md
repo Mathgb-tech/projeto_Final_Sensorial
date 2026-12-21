@@ -49,6 +49,10 @@ Acesse o Swagger em [https://localhost:7201/swagger](https://localhost:7201/swag
 
 O banco deve estar preparado antes da execução. Consulte a documentação do esquema em `Sensorial-documentacao/docs/locais.md` e `Sensorial-documentacao/docs/database.sql`. O SQL de referência não deve ser executado diretamente no banco existente. Não versione credenciais.
 
+### Dados sintéticos de homologação
+
+O console .NET 10 seleciona estabelecimentos existentes e gera usuários e avaliações fictícias em um banco isolado. Consulte o [guia do Seeder](Sensorial-documentacao/docs/seeder.md) para simular, inserir ou limpar a massa.
+
 ### Front-end
 
 Em outro terminal, a partir da raiz do repositório, execute:

@@ -67,6 +67,7 @@ public class AvaliacoesController(AvaliacaoService avaliacoes) : ControllerBase
 
     [HttpGet("avaliacoes")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EndpointSummary("Lista as avaliações públicas e os comentários de um local ativo.")]
     [EndpointDescription("Array por data de registro e ID decrescentes. Use pagina a partir de 1 e limite de 1 a 100. O limite padrão é 20.")]
     [ProducesResponseType<IReadOnlyList<AvaliacaoPublica>>(StatusCodes.Status200OK)]
@@ -77,6 +78,7 @@ public class AvaliacoesController(AvaliacaoService avaliacoes) : ControllerBase
 
     [HttpGet("perfil-sensorial")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EndpointSummary("Calcula o perfil sensorial do local ativo indicado pelo ID.")]
     [EndpointDescription("Médias por estímulo e frequência das respostas booleanas. A ausência de respostas válidas gera média ou percentual null.")]
     [ProducesResponseType<PerfilSensorial>(StatusCodes.Status200OK)]

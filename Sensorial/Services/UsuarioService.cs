@@ -1,3 +1,4 @@
+using Sensorial.Data;
 using System.Text;
 using Sensorial.DTOs;
 using Sensorial.Models;
@@ -33,14 +34,18 @@ public class UsuarioService(IUsuarioRepository usuarios, TimeProvider relogio)
         await usuarios.AdicionarAsync(usuario, ct);
     }
 
-    public async Task<int?> AutenticarAsync(LoginUsuario entrada, CancellationToken ct)
+    public async Task<(int Id, bool Demonstracao)?> AutenticarAsync(LoginUsuario entrada, CancellationToken ct)
     {
         if (!SenhaCompativel(entrada.Senha))
             return null;
 
         var usuario = await usuarios.BuscarPorEmailAsync(NormalizarEmail(entrada.Email), ct);
         var senhaValida = BCrypt.Net.BCrypt.Verify(entrada.Senha, usuario?.SenhaHash ?? HashReserva);
-        return senhaValida ? usuario?.Id : null;
+        if (!senhaValida || usuario is null)
+            return null;
+
+        var demonstracao = DadosDemonstracao.PerfilAutorizado(usuario.Email, usuario.Nome);
+        return (usuario.Id, demonstracao);
     }
 
     public async Task<PerfilUsuario> ConsultarAsync(int id, CancellationToken ct) =>
@@ -92,7 +97,7 @@ public class UsuarioService(IUsuarioRepository usuarios, TimeProvider relogio)
 
     private async Task VerificarEmailAsync(Usuario usuario, CancellationToken ct)
     {
-        if (await usuarios.EmailEmUsoAsync(usuario.Email, usuario.Id, ct))
+        if (DadosDemonstracao.EmailReservado(usuario.Email) || await usuarios.EmailEmUsoAsync(usuario.Email, usuario.Id, ct))
             throw new UsuarioConflitoException("E-mail já cadastrado.");
     }
 

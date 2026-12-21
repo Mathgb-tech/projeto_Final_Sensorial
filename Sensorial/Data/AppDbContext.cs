@@ -14,6 +14,8 @@ namespace Sensorial.Data
         public DbSet<Local> Locais { get; set; }
         public DbSet<Avaliacao> Avaliacoes { get; set; }
 
+        internal bool ModoDemonstracao { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -113,6 +115,9 @@ namespace Sensorial.Data
             modelBuilder.Entity<Avaliacao>(entity =>
             {
                 entity.ToTable("avaliacoes");
+                entity.HasQueryFilter(DadosDemonstracao.FiltroAvaliacoes, a => ModoDemonstracao ||
+                    a.Comentario != DadosDemonstracao.MarcadorAvaliacao ||
+                    !DadosDemonstracao.EmailsAvaliadores.Contains(a.Usuario.Email));
                 entity.HasKey(a => a.Id);
 
                 entity.Property(a => a.Id).HasColumnName("id").UseIdentityByDefaultColumn();

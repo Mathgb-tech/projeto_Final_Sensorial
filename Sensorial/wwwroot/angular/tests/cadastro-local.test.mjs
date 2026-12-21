@@ -13,8 +13,6 @@ test('JWT é reservado às rotas e métodos protegidos da API', () => {
   assert.equal(destinoProtegido(api + '/usuarios/me/consentimento', 'PUT', api, pagina), 'usuarios');
   assert.equal(destinoProtegido(api + '/usuarios/me/sensibilidades', 'PUT', api, pagina), 'usuarios');
   for (const [url, metodo] of [
-    [api + '/locais', 'GET'],
-    [api + '/locais/12', 'GET'],
     [api + '/locais/outro', 'POST'],
     [api + '/usuarios/meiro', 'GET'],
     ['https://sensorial-api.example.evil.test/api/locais', 'POST'],

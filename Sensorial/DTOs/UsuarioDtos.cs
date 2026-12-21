@@ -35,6 +35,7 @@ public record PerfilUsuario(
     short? NivelSuporte,
     Sensibilidades Sensibilidades,
     DateTime? ConsentimentoPerfilEm,
-    DateTime DataCadastro);
+    DateTime DataCadastro,
+    bool ModoDemonstracao = false);
 
 public record TokenAcesso(string AccessToken, DateTime ExpiresAt);

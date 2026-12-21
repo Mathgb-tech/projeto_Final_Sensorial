@@ -1,8 +1,16 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Sensorial.Data;
 using Sensorial.DTOs;
 using Sensorial.Models;
-using Sensorial.Repositories;
 using Sensorial.Seeder;
 using Sensorial.Services;
 using Xunit;
@@ -33,6 +41,28 @@ public class SeederTests
     [InlineData("Database=sensorial_homologacao;Username=teste")]
     public void RejeitaConexoesSemIdentificacaoIsolada(string? conexao) =>
         Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoIsolada(conexao));
+
+    [Fact]
+    public void DemonstraçãoExigeSupabaseCorrespondenteETlsVerificado()
+    {
+        const string projeto = "abcdefghijklmnopqrst";
+        const string direto = $"Host=db.{projeto}.supabase.co;Database=postgres;Username=seeder;Password=ficticia;SSL Mode=VerifyFull";
+        const string pooler = $"Host=aws-0-sa-east-1.pooler.supabase.com;Database=postgres;Username=seeder.{projeto};Password=ficticia;SSL Mode=VerifyFull";
+
+        Assert.True(OpcoesSeeder.Ler(["--demo"], Agora).Demonstracao);
+        Assert.Equal(ModoSeeder.Simular, OpcoesSeeder.Ler(["--demo"], Agora).Modo);
+        Assert.Equal(ModoSeeder.Limpar, OpcoesSeeder.Ler(["--cleanup", "--demo"], Agora).Modo);
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.Ler(["--cleanup", "--demo", "--seed", "42"], Agora));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoIsolada(direto));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoDemonstracao(direto, null));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoDemonstracao(direto, "tsrqponmlkjihgfedcba"));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoDemonstracao(direto.Replace("VerifyFull", "Require"), projeto));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoDemonstracao(pooler.Replace(projeto, "tsrqponmlkjihgfedcba"), projeto));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoDemonstracao(pooler + ";Port=6543", projeto));
+        Assert.Throws<ArgumentException>(() => OpcoesSeeder.ConexaoDemonstracao(direto.Replace(".supabase.co", ".supabase.co.example.org"), projeto));
+        Assert.Contains("VerifyFull", OpcoesSeeder.ConexaoDemonstracao(direto, projeto));
+        Assert.Contains("VerifyFull", OpcoesSeeder.ConexaoDemonstracao(pooler, projeto));
+    }
 
     [Fact]
     public void SelecionaComPrioridadeDiversidadeEControleMesmoComListaInvertida()
@@ -103,7 +133,7 @@ public class SeederTests
             Bairro = $"Bairro fictício {i % 3}", Tipo = i == 10 ? "PontoSensorial" : "Estabelecimento",
             Ativo = i != 9, DataCadastro = Agora, DataAtualizacao = Agora
         }).ToArray();
-        var terceiro = AvaliacoesTests.NovoUsuario("Autor fora do Seeder");
+        var terceiro = RecomendacoesTests.UsuarioComPerfil("Autor fora do Seeder", ruido: 5);
         db.AddRange(locais);
         db.Add(terceiro);
         db.Avaliacoes.Add(new Avaliacao
@@ -134,24 +164,67 @@ public class SeederTests
         Assert.Equal(plano.PorCategoria, inserido.PorCategoria);
         Assert.Equal(plano.Cenarios, inserido.Cenarios);
         Assert.Equal(10, await db.Usuarios.CountAsync());
-        Assert.Equal(inserido.Avaliacoes + 1, await db.Avaliacoes.CountAsync());
+        Assert.Equal(inserido.Avaliacoes + 1, await db.Avaliacoes.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(1, await db.Avaliacoes.CountAsync());
         Assert.False(await db.Avaliacoes.AnyAsync(a => a.LocalId == locais[8].Id || a.LocalId == locais[9].Id));
 
         var perfilRuido = await db.Usuarios.SingleAsync(u => u.Email == PlanoSeeder.Contas[7].Email);
         var perfilIluminacao = await db.Usuarios.SingleAsync(u => u.Email == PlanoSeeder.Contas[8].Email);
         Assert.True(BCrypt.Net.BCrypt.Verify(senha, perfilRuido.SenhaHash));
-        var recomendacao = new RecomendacaoService(new LocalRepository(db), new UsuarioRepository(db));
+        using var baseApp = new ApiDeTeste();
+        using var app = CriarApi(baseApp, conexao, habilitada: true);
+        using var desabilitada = CriarApi(baseApp, conexao, habilitada: false);
+        using var publica = AvaliacoesTests.CriarCliente(app);
+        using var comum = AvaliacoesTests.CriarCliente(app, terceiro.Id);
+        comum.DefaultRequestHeaders.Add("X-Sensorial-Demo", "true");
+        using var ruido = await FazerLoginAsync(app, perfilRuido.Email, senha);
+        using var iluminacao = await FazerLoginAsync(app, perfilIluminacao.Email, senha);
+        using var semModo = await FazerLoginAsync(desabilitada, perfilRuido.Email, senha);
+
         var cenarios = inserido.Cenarios.ToDictionary(c => c.LocalId, c => c.Cenario);
-        foreach (var perfil in new[] { perfilRuido, perfilIluminacao })
+        foreach (var (cliente, porRuido) in new[] { (ruido, true), (iluminacao, false) })
         {
-            var encontrados = (await recomendacao.ListarAsync(perfil.Id, new FiltroLocais(), default))
-                .Where(r => cenarios.ContainsKey(r.Local.Id)).ToArray();
+            Assert.True((await cliente.GetFromJsonAsync<PerfilUsuario>("/api/usuarios/me"))!.ModoDemonstracao);
+            var recomendados = (await cliente.GetFromJsonAsync<LocalRecomendado[]>("/api/locais/recomendacoes"))!;
+            var encontrados = recomendados.Where(r => cenarios.ContainsKey(r.Local.Id)).ToArray();
             Assert.Equal(new decimal?[] { 100, 50, 0, null, null }, encontrados.Select(r => r.Compatibilidade));
             Assert.Equal(encontrados.Select(r => r.Compatibilidade), encontrados.Select(r => (decimal?)
-                (perfil.Id == perfilRuido.Id ? cenarios[r.Local.Id].PerfilRuido : cenarios[r.Local.Id].PerfilIluminacao)));
+                (porRuido ? cenarios[r.Local.Id].PerfilRuido : cenarios[r.Local.Id].PerfilIluminacao)));
             Assert.Equal(0, encontrados.Single(r => r.Local.Id == inserido.Cenarios[0].LocalId).Local.TotalAvaliacoes);
             Assert.Equal(5, encontrados.Single(r => r.Local.Id == inserido.Cenarios[^1].LocalId).Local.TotalAvaliacoes);
         }
+
+        Assert.False((await comum.GetFromJsonAsync<PerfilUsuario>("/api/usuarios/me"))!.ModoDemonstracao);
+        Assert.False((await semModo.GetFromJsonAsync<PerfilUsuario>("/api/usuarios/me"))!.ModoDemonstracao);
+        var localControlado = inserido.Cenarios[1].LocalId;
+        foreach (var cliente in new[] { publica, comum, semModo, ruido })
+        {
+            var espera = cliente == ruido ? 5 : 0;
+            var url = $"/api/locais/{localControlado}";
+            var perfil = (await cliente.GetFromJsonAsync<PerfilSensorial>(url + "/perfil-sensorial"))!;
+            Assert.Equal(espera, perfil.TotalAvaliacoes);
+            Assert.Equal(espera == 0 ? (decimal?)null : 1m, perfil.Ruido.Media);
+            Assert.Equal(espera, (await cliente.GetFromJsonAsync<AvaliacaoPublica[]>(url + "/avaliacoes"))!.Length);
+            foreach (var caminho in new[] { "/api/locais", "/api/locais?latitude=0&longitude=0&raioMetros=100" })
+            {
+                using var resposta = await cliente.GetAsync(caminho);
+                Assert.True(resposta.Headers.CacheControl!.NoStore);
+                var itens = (await resposta.Content.ReadFromJsonAsync<LocalResposta[]>())!;
+                Assert.Equal(espera, itens.Single(l => l.Id == localControlado).TotalAvaliacoes);
+            }
+            Assert.Equal(espera, (await cliente.GetFromJsonAsync<LocalResposta>(url))!.TotalAvaliacoes);
+        }
+
+        var ordinarias = (await comum.GetFromJsonAsync<LocalRecomendado[]>("/api/locais/recomendacoes"))!;
+        Assert.All(ordinarias.Where(r => cenarios.ContainsKey(r.Local.Id)), r =>
+        {
+            Assert.Null(r.Compatibilidade);
+            Assert.Equal(0, r.Local.TotalAvaliacoes);
+        });
+        Assert.Equal(50m, ordinarias.Single(r => r.Local.Id == locais[0].Id).Compatibilidade);
+        Assert.Single((await publica.GetFromJsonAsync<AvaliacaoPublica[]>($"/api/locais/{locais[0].Id}/avaliacoes"))!);
+        using var bloqueio = await ruido.PostAsJsonAsync($"/api/locais/{localControlado}/avaliacoes", new { });
+        Assert.Equal(HttpStatusCode.Forbidden, bloqueio.StatusCode);
 
         // Uma avaliação manual de conta fictícia e um local com autoria fictícia devem permanecer.
         db.Avaliacoes.Add(new Avaliacao { LocalId = locais[0].Id, UsuarioId = perfilRuido.Id,
@@ -170,6 +243,28 @@ public class SeederTests
         Assert.Equal(perfilIluminacao.Id, (await db.Locais.FindAsync(locais[9].Id))!.UsuarioId);
         Assert.Equal(0, (await banco.ExecutarAsync(opcoes with { Modo = ModoSeeder.Limpar }, Agora, null)).Avaliacoes);
     }
+    private static WebApplicationFactory<Program> CriarApi(ApiDeTeste baseApp, string conexao, bool habilitada) =>
+        baseApp.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Demonstracao:Habilitada"] = habilitada.ToString() }));
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
+                services.AddDbContext<AppDbContext>(options => options.UseNpgsql(conexao));
+            });
+        });
+
+    private static async Task<HttpClient> FazerLoginAsync(WebApplicationFactory<Program> app, string email, string senha)
+    {
+        var cliente = AvaliacoesTests.CriarCliente(app);
+        using var resposta = await cliente.PostAsJsonAsync("/api/auth/login", new { email, senha });
+        resposta.EnsureSuccessStatusCode();
+        var token = (await resposta.Content.ReadFromJsonAsync<TokenAcesso>())!;
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        return cliente;
+    }
+
 }
 
 public sealed class SeederPostgresFactAttribute : FactAttribute

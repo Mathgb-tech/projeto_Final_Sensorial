@@ -11,6 +11,7 @@ using Npgsql;
 using Sensorial.Data;
 using Sensorial.DTOs;
 using Sensorial.Models;
+using Sensorial.Services;
 using Xunit;
 
 namespace Sensorial.Tests;
@@ -49,6 +50,17 @@ public class ProximidadeTests
         await VerificarPesquisa(app);
     }
 
+    [Theory]
+    [InlineData(50)]
+    [InlineData(100)]
+    [InlineData(250)]
+    [InlineData(500)]
+    public async Task IncluiApenasOLocalImediatamenteDentroDoRaio(int raio)
+    {
+        using var app = new ApiDeTeste();
+        await VerificarBordaDoRaio(app, raio);
+    }
+
     [PostgresLocalFact]
     public async Task PostgreSqlCalculaFiltraOrdenaEPaginaProximidade()
     {
@@ -62,6 +74,50 @@ public class ProximidadeTests
             services.AddDbContext<AppDbContext>(opcoes => opcoes.UseNpgsql(conexao.ConnectionString));
         }));
         await VerificarPesquisa(app);
+        foreach (var raio in new[] { 50, 100, 250, 500 })
+            await VerificarBordaDoRaio(app, raio);
+    }
+
+    private static async Task VerificarBordaDoRaio(WebApplicationFactory<Program> app, int raio)
+    {
+        const decimal latitude = -13m;
+        const decimal longitude = -38m;
+        var lote = Guid.NewGuid().ToString("N");
+        // Pontos em diagonal mantêm o local de fora dentro da caixa envolvente.
+        var dentro = CriarNaDiagonal("Dentro", raio - 0.25);
+        var fora = CriarNaDiagonal("Fora", raio + 0.25);
+        Assert.InRange(DuplicidadeLocal.Distancia(latitude, longitude, fora.Latitude, fora.Longitude),
+            raio + 0.1, raio + 0.4);
+
+        var pessoa = RecomendacoesTests.UsuarioComPerfil("Pessoa fictícia", ruido: 5);
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.AddRange(dentro, fora, pessoa);
+            await db.SaveChangesAsync();
+        }
+
+        var filtro = FormattableString.Invariant($"?latitude={latitude}&longitude={longitude}&raioMetros={raio}&nome={lote}");
+        using var publico = AvaliacoesTests.CriarCliente(app);
+        using var pessoal = AvaliacoesTests.CriarCliente(app, pessoa.Id);
+        var resultado = Assert.Single((await publico.GetFromJsonAsync<LocalResposta[]>(Url + filtro))!);
+        Assert.Equal(dentro.Id, resultado.Id);
+        Assert.InRange(resultado.DistanciaMetros!.Value, raio - 0.4, raio - 0.1);
+
+        var recomendado = Assert.Single(await RecomendacoesTests.Consultar(pessoal, filtro));
+        Assert.Equal(dentro.Id, recomendado.Local.Id);
+        Assert.Equal(resultado.DistanciaMetros, recomendado.Local.DistanciaMetros);
+
+        Local CriarNaDiagonal(string nome, double distancia)
+        {
+            const double metrosPorGrau = 111_195;
+            var deslocamento = distancia / Math.Sqrt(2);
+            var cosLatitude = Math.Cos((double)latitude * Math.PI / 180);
+            var local = RecomendacoesTests.NovoLocal($"{nome} {lote}");
+            local.Latitude = decimal.Round(latitude + (decimal)(deslocamento / metrosPorGrau), 6);
+            local.Longitude = decimal.Round(longitude + (decimal)(deslocamento / (metrosPorGrau * cosLatitude)), 6);
+            return local;
+        }
     }
 
     private static async Task VerificarPesquisa(WebApplicationFactory<Program> app)

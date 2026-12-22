@@ -2,6 +2,8 @@
 
 O `Sensorial.Seeder` é um console .NET 10 executado manualmente, separado do Render. Por padrão, use um PostgreSQL isolado com o esquema do Sensorial já preparado e estabelecimentos ativos já cadastrados. O console grava somente em usuários e avaliações. Ele dispensa migrations e preserva os registros dos estabelecimentos.
 
+Para preparar a demonstração diretamente pelo Supabase, veja os [scripts do SQL Editor](seeder-sql/README.md).
+
 ## Configuração e comandos
 
 Configure `SENSORIAL_SEEDER_CONNECTION` no ambiente local com uma conexão PostgreSQL dedicada que informe o host, o banco e o usuário explicitamente. O host deve ser `127.0.0.1`, `::1` ou `localhost`, e o nome do banco deve ser `sensorial_homologacao` ou começar com `sensorial_teste_`. Para um banco remoto de homologação, use um túnel autorizado em loopback com destino ao ambiente isolado. Confirme o destino antes de abrir o túnel. O console ignora `ConnectionStrings__DefaultConnection` e User Secrets de outros projetos.
